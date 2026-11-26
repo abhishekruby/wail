@@ -1,6 +1,6 @@
 # 04 · Product requirements (PRD)
 
-Stage status: done · Owner: Abhishek · **Version 2.0 (Nov 26, 2026): Wail becomes Séance, a party game played through sound.** Approved design: `docs/planning/11-seance-game-design.md`. v1.x (Nov 20–25) was a disaster-broadcast app; the radio check showed one-room range and slow, eerie sound, which are weak for a disaster tool and right for a room game. The engine (specs 01, 02, 03) is unchanged.
+Stage status: done · Owner: Abhishek · **Version 2.1 (Nov 26, 2026): the game is now called HUSH; requirements R28–R32 (challenges, clue types, dawn, events, XP) are in `12-hush-game-design.md`.** Version 2.0: Wail becomes Séance, a party game played through sound. Approved design: `docs/planning/11-seance-game-design.md`. v1.x (Nov 20–25) was a disaster-broadcast app; the radio check showed one-room range and slow, eerie sound, which are weak for a disaster tool and right for a room game. The engine (specs 01, 02, 03) is unchanged.
 
 ## 1. Summary
 

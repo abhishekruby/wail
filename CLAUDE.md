@@ -4,7 +4,7 @@ Context for Claude Code. Read this first, then `docs/planning/00-README.md`.
 
 ## What this is
 
-Wail: Séance, a Halloween party game where a host's speaker ("the ghost") sends secret roles and clues to every phone in the room as sound (ggwave), with no internet. Design: `docs/planning/11-seance-game-design.md`. Entry for Kiroween 2026, category Resurrection. Deadline we work to: Dec 3, 2026, 11:00 PM IST.
+HUSH (repo name: wail), a ghost game for friends in one room: a phone in the middle ("the Ghost") sends secret roles and clues to every phone as sound (ggwave), with no internet. Design: `docs/planning/12-hush-game-design.md`; feel prototype: `spikes/feel.html`. Entry for Kiroween 2026, category Resurrection. Deadline we work to: Dec 3, 2026, 11:00 PM IST.
 
 ## Your role here: helper, not builder
 

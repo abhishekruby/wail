@@ -4,23 +4,26 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#050605" />
-    <title>Possessed (prototype)</title>
+    <title>HUSH (prototype)</title>
     <style>
       :root {
         --bg: #050605;
         --green: #7cff9e;
         --green-dim: #56a86e;
         --text: #eef7f0;
+        --muted: #a3afa6;
         --candle: #ffb347;
         --red: #ff5c5c;
-        --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-        --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+        --panel: rgba(8, 11, 9, 0.82);
+        --line: rgba(255, 255, 255, 0.12);
+        --display: 'Cinzel', Georgia, serif;
+        --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
       }
       * { box-sizing: border-box; }
       html, body { margin: 0; height: 100%; background: var(--bg); }
       body {
         color: var(--text);
-        font: 17px/1.45 var(--font);
+        font: 16px/1.45 var(--font);
         overflow: hidden;
         -webkit-tap-highlight-color: transparent;
         user-select: none;
@@ -29,6 +32,7 @@
       }
       #three { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
       #labels { position: fixed; inset: 0; pointer-events: none; z-index: 3; transition: opacity 0.6s ease; }
+      #votes { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 
       .layer {
         position: fixed;
@@ -38,117 +42,144 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 18px;
-        padding: max(22px, env(safe-area-inset-top)) 20px max(22px, env(safe-area-inset-bottom));
+        gap: 16px;
+        padding: max(20px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom));
         text-align: center;
         opacity: 0;
         visibility: hidden;
-        transition: opacity 0.7s ease, visibility 0s linear 0.7s;
+        transition: opacity 0.6s ease, visibility 0s linear 0.6s;
       }
-      .layer.on { opacity: 1; visibility: visible; transition: opacity 0.7s ease; }
-      .dim { background: radial-gradient(ellipse at center, rgba(5, 6, 5, 0.55), rgba(5, 6, 5, 0.92)); }
+      .layer.on { opacity: 1; visibility: visible; transition: opacity 0.6s ease; }
+      .dim { background: radial-gradient(ellipse at center, rgba(5, 6, 5, 0.6), rgba(5, 6, 5, 0.94)); }
 
       .logo {
-        font: 800 clamp(46px, 14vw, 104px) / 1 var(--font);
-        letter-spacing: 0.08em;
-        margin-right: -0.08em;
-        color: var(--red);
-        text-shadow: 0 0 30px rgba(255, 92, 92, 0.55), 0 0 2px #fff;
-        animation: throb 4s ease-in-out infinite;
+        font: 700 clamp(64px, 22vw, 150px) / 1 var(--display);
+        letter-spacing: 0.18em;
+        margin-right: -0.18em;
+        color: var(--text);
+        text-shadow: 0 0 40px rgba(124, 255, 158, 0.45), 0 0 2px #fff;
+        animation: breathe 5s ease-in-out infinite;
       }
-      .lead { font-size: 19px; max-width: 30ch; opacity: 0.92; }
-      .small { font-size: 14px; color: var(--green-dim); max-width: 32ch; }
+      .tagline { font: 400 15px/1.4 var(--display); letter-spacing: 0.28em; color: var(--green); text-transform: uppercase; }
+      .lead { font-size: 18px; max-width: 30ch; color: var(--text); opacity: 0.92; }
+      .small { font-size: 13px; color: var(--muted); max-width: 34ch; }
+      .stack { display: flex; flex-direction: column; gap: 10px; align-items: center; }
 
       .btn {
-        font: 700 18px/1 var(--font);
+        font: 700 17px/1 var(--font);
         color: #06110a;
         background: var(--green);
         border: 0;
         border-radius: 999px;
-        min-height: 56px;
-        padding: 0 34px;
+        min-height: 54px;
+        min-width: 220px;
+        padding: 0 30px;
         cursor: pointer;
-        box-shadow: 0 0 30px rgba(124, 255, 158, 0.35);
+        box-shadow: 0 0 30px rgba(124, 255, 158, 0.3);
       }
-      .btn.ghosty { color: var(--green); background: rgba(124, 255, 158, 0.08); box-shadow: none; border: 1px solid var(--green-dim); }
+      .btn.ghosty { color: var(--text); background: rgba(255, 255, 255, 0.06); box-shadow: none; border: 1px solid var(--line); }
+      .btn.small-btn { min-width: 0; min-height: 44px; font-size: 15px; padding: 0 18px; }
       .btn:active { transform: scale(0.97); }
-      .btn:focus-visible, .seal:focus-visible, .tag:focus-visible { outline: 3px solid var(--candle); outline-offset: 4px; }
-      .corner { position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); right: 12px; z-index: 60; min-height: 40px; padding: 0 14px; font-size: 13px; }
+      .btn:disabled { opacity: 0.4; }
+      .btn:focus-visible, .seal:focus-visible, .tag:focus-visible, .chip:focus-visible, .rune:focus-visible, .choice:focus-visible { outline: 3px solid var(--candle); outline-offset: 3px; }
+      .corner { position: fixed; bottom: max(8px, env(safe-area-inset-bottom)); right: 10px; z-index: 60; min-width: 0; min-height: 38px; padding: 0 12px; font-size: 12px; }
+      .skip { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; min-width: 0; min-height: 38px; padding: 0 14px; font-size: 13px; }
 
-      /* How to play */
-      .card { max-width: 340px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
-      .card .icon { font-size: 64px; line-height: 1; filter: drop-shadow(0 0 18px rgba(124, 255, 158, 0.35)); }
-      .card h2 { margin: 0; font-size: 26px; }
-      .card p { margin: 0; font-size: 19px; }
+      /* Slides */
+      .slide { max-width: 360px; display: flex; flex-direction: column; align-items: center; gap: 12px; animation: rise 0.5s ease both; }
+      .slide .icon { font-size: 72px; line-height: 1; filter: drop-shadow(0 0 20px rgba(124, 255, 158, 0.35)); animation: float 3s ease-in-out infinite; }
+      .slide h2 { margin: 0; font: 700 26px/1.2 var(--display); }
+      .slide p { margin: 0; font-size: 18px; color: var(--text); }
       .dots { display: flex; gap: 8px; }
-      .dots i { width: 9px; height: 9px; border-radius: 50%; background: #2c3a30; }
+      .dots i { width: 9px; height: 9px; border-radius: 50%; background: #2c3a30; transition: background 0.3s; }
       .dots i.on { background: var(--green); }
+      .steps { text-align: left; display: grid; gap: 12px; max-width: 360px; font-size: 17px; }
+      .steps b { color: var(--green); font-family: var(--display); }
 
-      /* In-game HUD */
+      /* HUD */
       #hud { justify-content: space-between; pointer-events: none; }
       #hud > * { pointer-events: auto; }
+      .top { display: flex; flex-direction: column; align-items: center; gap: 8px; }
       .status {
-        font-size: 14px;
+        font-size: 13px;
         font-weight: 600;
-        letter-spacing: 0.04em;
+        letter-spacing: 0.03em;
         color: var(--green);
-        background: rgba(5, 6, 5, 0.7);
+        background: var(--panel);
         border: 1px solid rgba(86, 168, 110, 0.5);
         border-radius: 999px;
-        padding: 7px 16px;
-        min-height: 34px;
+        padding: 7px 15px;
         opacity: 0;
         transition: opacity 0.4s ease;
       }
       .status.on { opacity: 1; }
-      .bottom { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
+      .event { font: 700 14px/1.3 var(--display); letter-spacing: 0.08em; color: var(--candle); text-transform: uppercase; min-height: 1.3em; }
+      .bottom { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; max-width: 520px; }
+      .chat { width: 100%; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+      .msg {
+        align-self: flex-start;
+        max-width: 88%;
+        text-align: left;
+        font-size: 15px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px 14px 14px 4px;
+        padding: 7px 12px;
+        animation: rise 0.35s ease both;
+      }
+      .msg b { color: var(--candle); font-weight: 600; }
+      .msg.me { align-self: flex-end; border-radius: 14px 14px 4px 14px; border-color: rgba(124, 255, 158, 0.4); }
+      .msg.me b { color: var(--green); }
+      .msg.ghost { align-self: center; border-color: rgba(124, 255, 158, 0.5); color: var(--green); text-align: center; border-radius: 14px; }
       .say {
-        font-size: clamp(21px, 5.6vw, 30px);
-        font-weight: 700;
+        font: 700 clamp(21px, 5.6vw, 28px) / 1.25 var(--display);
         max-width: 22ch;
-        min-height: 1.4em;
+        min-height: 1.3em;
         text-shadow: 0 2px 16px #000, 0 0 2px #000;
       }
       .say.ghost { color: var(--green); text-shadow: 0 0 18px rgba(124, 255, 158, 0.5), 0 2px 12px #000; }
-      .bubble {
-        font-size: 16px;
-        max-width: 30ch;
-        min-height: 2.4em;
-        background: rgba(5, 6, 5, 0.75);
-        border-radius: 14px;
-        padding: 8px 14px;
-        opacity: 0;
-        transition: opacity 0.4s ease;
+      #actions { min-height: 54px; display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+      .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+      .chip {
+        font: 600 14px/1 var(--font);
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        min-height: 44px;
+        padding: 0 14px;
+        cursor: pointer;
       }
-      .bubble.on { opacity: 1; }
-      .bubble b { color: var(--candle); }
-      #actions { min-height: 60px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-      .timer { font: 700 46px/1 var(--mono); color: var(--candle); text-shadow: 0 0 20px rgba(255, 179, 71, 0.4); }
+      .chip.on { border-color: var(--candle); color: var(--candle); }
+      .timer { font: 700 40px/1 var(--display); color: var(--candle); text-shadow: 0 0 20px rgba(255, 179, 71, 0.4); }
 
-      /* Player tags over the 3D candles */
+      /* Name tags over the 3D candles */
       .tag {
         position: absolute;
         transform: translate(-50%, -100%);
         font: 600 14px/1 var(--font);
         color: var(--text);
-        background: rgba(5, 6, 5, 0.72);
-        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: var(--panel);
+        border: 1px solid var(--line);
         border-radius: 999px;
         padding: 7px 11px;
         white-space: nowrap;
         pointer-events: none;
-        transition: background 0.3s, border-color 0.3s, opacity 0.4s;
+        transition: background 0.3s, border-color 0.3s, opacity 0.4s, box-shadow 0.3s;
       }
-      .tag small { color: #9aa59d; font-weight: 400; }
+      .tag small { color: var(--muted); font-weight: 400; }
+      .tag .count { display: none; margin-left: 6px; background: var(--red); color: #fff; border-radius: 999px; padding: 2px 7px; font-size: 12px; }
+      .tag .count.on { display: inline-block; }
       .tag.you { color: var(--candle); border-color: rgba(255, 179, 71, 0.6); }
-      .tag.talk { border-color: var(--candle); box-shadow: 0 0 18px rgba(255, 179, 71, 0.45); }
-      .tag.out { opacity: 0.45; text-decoration: line-through; }
-      .tag.pick { pointer-events: auto; cursor: pointer; background: rgba(255, 92, 92, 0.22); border-color: var(--red); padding: 12px 16px; font-size: 16px; animation: bob 1.2s ease-in-out infinite; }
+      .tag.talk { border-color: var(--candle); box-shadow: 0 0 18px rgba(255, 179, 71, 0.5); }
+      .tag.out { opacity: 0.4; text-decoration: line-through; }
+      .tag.pick { pointer-events: auto; cursor: pointer; background: rgba(255, 92, 92, 0.2); border-color: var(--red); padding: 12px 16px; font-size: 16px; animation: bob 1.2s ease-in-out infinite; }
+      .tag.pick.soft { background: rgba(124, 255, 158, 0.16); border-color: var(--green); }
 
       /* Hold to reveal */
       .seal {
-        width: 150px;
-        height: 150px;
+        width: 140px;
+        height: 140px;
         border-radius: 50%;
         border: 0;
         cursor: pointer;
@@ -156,7 +187,7 @@
         background: radial-gradient(circle at 36% 30%, #c84646 0%, #7a1f1f 50%, #330909 100%);
         box-shadow: 0 0 0 8px rgba(122, 31, 31, 0.3), 0 14px 40px rgba(0, 0, 0, 0.85), inset 0 -10px 20px rgba(0, 0, 0, 0.45);
         color: #ffd9d0;
-        font: 700 16px/1.2 var(--font);
+        font: 700 15px/1.25 var(--font);
         padding: 0 18px;
         animation: pulse 2.2s ease-in-out infinite;
       }
@@ -169,35 +200,79 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 16px;
+        gap: 14px;
         padding: 24px;
         text-align: center;
         pointer-events: none;
         background: radial-gradient(circle at 50% 50%, #170707 0%, #050605 75%);
-        clip-path: circle(0% at 50% 60%);
+        clip-path: circle(0% at 50% 70%);
         transition: clip-path 0.25s ease-in;
       }
-      .fate.open { clip-path: circle(150% at 50% 60%); transition: clip-path 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
-      .fate .big { font: 800 clamp(46px, 14vw, 96px) / 1 var(--font); letter-spacing: 0.06em; }
+      .fate.open { clip-path: circle(150% at 50% 70%); transition: clip-path 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
+      .fate .big { font: 700 clamp(44px, 13vw, 92px) / 1.05 var(--display); letter-spacing: 0.05em; }
       .fate .big.red { color: var(--red); text-shadow: 0 0 34px rgba(255, 92, 92, 0.65); }
       .fate .big.green { color: var(--green); text-shadow: 0 0 34px rgba(124, 255, 158, 0.55); }
-      .fate .big.clue { font-size: clamp(28px, 8vw, 46px); letter-spacing: 0; }
-      .fate .why { font-size: 19px; max-width: 24ch; }
-      .fate .hint { font-size: 13px; color: var(--green-dim); text-transform: uppercase; letter-spacing: 0.12em; }
+      .fate .big.clue { font-size: clamp(26px, 7vw, 42px); letter-spacing: 0; max-width: 18ch; white-space: pre-line; }
+      .fate .why { font-size: 18px; max-width: 26ch; }
+      .fate .hint { font-size: 12px; color: var(--green-dim); text-transform: uppercase; letter-spacing: 0.14em; }
 
-      .verdict { font: 800 clamp(40px, 12vw, 80px) / 1.05 var(--font); letter-spacing: 0.04em; }
+      /* Challenges */
+      #l-challenge { z-index: 30; }
+      .ch-title { font: 700 28px/1.2 var(--display); color: var(--candle); }
+      .ch-hint { font-size: 17px; min-height: 1.5em; }
+      .ch-area { width: min(92vw, 420px); min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; position: relative; }
+      .rune-grid { display: grid; grid-template-columns: repeat(2, 110px); gap: 14px; }
+      .rune {
+        height: 110px;
+        font-size: 46px;
+        color: var(--green);
+        background: rgba(124, 255, 158, 0.06);
+        border: 1px solid rgba(124, 255, 158, 0.35);
+        border-radius: 22px;
+        cursor: pointer;
+        transition: background 0.12s, transform 0.12s, box-shadow 0.12s;
+      }
+      .rune.lit { background: rgba(124, 255, 158, 0.5); color: #06110a; box-shadow: 0 0 40px rgba(124, 255, 158, 0.6); transform: scale(1.05); }
+      .rune.wrong { background: rgba(255, 92, 92, 0.5); }
+      .door { font-size: 110px; transition: transform 0.08s; }
+      .door.hit { transform: scale(1.08) rotate(-2deg); }
+      .choice-row { display: flex; gap: 12px; }
+      .choice { width: 84px; height: 84px; border-radius: 20px; font: 700 34px/1 var(--display); color: var(--text); background: rgba(255, 255, 255, 0.07); border: 1px solid var(--line); cursor: pointer; }
+      .choice.right { background: rgba(124, 255, 158, 0.5); color: #06110a; }
+      .choice.wrong { background: rgba(255, 92, 92, 0.5); }
+      .field { position: relative; width: 100%; height: 280px; border: 1px dashed rgba(255, 255, 255, 0.12); border-radius: 20px; }
+      .wisp { position: absolute; width: 72px; height: 72px; margin: -36px 0 0 -36px; font-size: 44px; background: radial-gradient(circle, rgba(124, 255, 158, 0.35), rgba(124, 255, 158, 0) 70%); border: 0; border-radius: 50%; cursor: pointer; animation: appear 0.15s ease-out; }
+      .wisp.got { transform: scale(1.6); opacity: 0; transition: transform 0.25s, opacity 0.25s; }
+      .ch-result { font: 700 20px/1.3 var(--display); min-height: 1.3em; }
+      .ch-result.ok { color: var(--green); }
+      .ch-result.bad { color: var(--red); }
+
+      /* End */
+      .verdict { font: 700 clamp(40px, 12vw, 78px) / 1.05 var(--display); letter-spacing: 0.04em; }
       .verdict.red { color: var(--red); text-shadow: 0 0 30px rgba(255, 92, 92, 0.6); }
       .verdict.green { color: var(--green); text-shadow: 0 0 30px rgba(124, 255, 158, 0.5); }
+      .roles { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-size: 16px; max-width: 420px; }
+      .roles .r { color: var(--red); }
+      .roles .g { color: var(--green); }
+      .xp { width: min(80vw, 320px); }
+      .xp-top { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); }
+      .xp-top b { color: var(--green); }
+      .bar { height: 10px; border-radius: 999px; background: #1a231c; overflow: hidden; margin-top: 6px; }
+      .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--green-dim), var(--green)); transition: width 1.4s cubic-bezier(0.2, 0.7, 0.2, 1); }
+      .badges { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+      .badge { font-size: 14px; background: rgba(255, 179, 71, 0.14); border: 1px solid rgba(255, 179, 71, 0.55); color: var(--candle); border-radius: 999px; padding: 6px 12px; animation: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+
       .flash { position: fixed; inset: 0; background: var(--red); opacity: 0; pointer-events: none; z-index: 45; }
       .flash.go { animation: flash 0.9s ease-out; }
       .shake { animation: shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
-      .roles { display: grid; gap: 6px; font-size: 17px; }
-      .roles .r { color: var(--red); }
-      .roles .g { color: var(--green); }
 
-      @keyframes throb { 0%, 100% { opacity: 0.85; } 50% { opacity: 1; } }
+      @keyframes breathe { 0%, 100% { opacity: 0.85; } 50% { opacity: 1; } }
+      @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+      @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
       @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 8px rgba(122, 31, 31, 0.3), 0 14px 40px rgba(0, 0, 0, 0.85), inset 0 -10px 20px rgba(0, 0, 0, 0.45); } 50% { box-shadow: 0 0 0 18px rgba(122, 31, 31, 0.1), 0 14px 40px rgba(0, 0, 0, 0.85), inset 0 -10px 20px rgba(0, 0, 0, 0.45); } }
       @keyframes bob { 0%, 100% { margin-top: 0; } 50% { margin-top: -5px; } }
+      @keyframes appear { from { transform: scale(0.3); opacity: 0; } to { transform: none; opacity: 1; } }
+      @keyframes pop { from { transform: scale(0.5); opacity: 0; } to { transform: none; opacity: 1; } }
       @keyframes flash { 0% { opacity: 0.5; } 100% { opacity: 0; } }
       @keyframes shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-8px); } 40%, 60% { transform: translateX(8px); } }
       body.calm *, body.calm *::before { animation: none !important; }
@@ -206,41 +281,74 @@
   </head>
   <body>
     <canvas id="three" aria-hidden="true"></canvas>
-    <div id="labels"></div>
+    <div id="labels"><svg id="votes" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff5c5c" /></marker></defs></svg></div>
     <div class="flash" id="flash"></div>
 
     <section class="layer dim on" id="l-title">
-      <div class="logo">POSSESSED</div>
-      <p class="lead">A ghost game for your friends. The ghost talks to every phone with sound. No internet.</p>
-      <button class="btn" id="play">Play now</button>
-      <p class="small">Prototype: you play with 4 bots on this phone. Turn the sound up.</p>
+      <div class="logo">HUSH</div>
+      <div class="tagline">The ghost is listening</div>
+      <p class="lead">A ghost game for friends in one room. The ghost talks to every phone with sound. No internet.</p>
+      <div class="stack">
+        <button class="btn" id="play">Play now</button>
+        <button class="btn ghosty" id="friends">Play with friends</button>
+      </div>
+      <p class="small" id="record"></p>
+    </section>
+
+    <section class="layer dim" id="l-friends">
+      <div class="logo" style="font-size: 54px">HUSH</div>
+      <div class="steps">
+        <div><b>1.</b> Put one phone or laptop in the middle of the table. It becomes <b>the Ghost</b>.</div>
+        <div><b>2.</b> Everyone opens HUSH and taps <b>Join</b>. Hold your phone near the Ghost for 3 seconds. It hears you.</div>
+        <div><b>3.</b> Sit in a circle and talk out loud. The Ghost sends each phone its secret by sound.</div>
+        <div><b>4.</b> No internet. No Wi-Fi. No accounts. Just sound.</div>
+      </div>
+      <p class="small">Multiplayer is being built now. Tap Play now to try the full game with 4 bots.</p>
+      <button class="btn" id="friends-back">Got it</button>
     </section>
 
     <section class="layer dim" id="l-howto" aria-live="polite">
-      <div class="card">
+      <button class="btn ghosty skip" id="h-skip">Skip</button>
+      <div class="slide" id="slide">
         <div class="icon" id="h-icon"></div>
         <h2 id="h-title"></h2>
         <p id="h-text"></p>
       </div>
-      <div class="dots" id="h-dots"><i></i><i></i><i></i></div>
+      <div class="dots" id="h-dots"><i></i><i></i><i></i><i></i></div>
       <button class="btn" id="h-next">Next</button>
     </section>
 
     <section class="layer" id="hud">
-      <div class="status" id="status" aria-live="polite"></div>
+      <div class="top">
+        <div class="status" id="status" aria-live="polite"></div>
+        <div class="event" id="event"></div>
+      </div>
       <div class="bottom">
-        <div class="bubble" id="bubble" aria-live="polite"></div>
+        <div class="chat" id="chat" aria-live="polite"></div>
         <div class="say" id="say" aria-live="polite"></div>
         <div id="actions"></div>
       </div>
+    </section>
+
+    <section class="layer dim" id="l-challenge" aria-live="polite">
+      <div class="small">Win to get a clear clue</div>
+      <div class="ch-title" id="ch-title"></div>
+      <div class="ch-hint" id="ch-hint"></div>
+      <div class="ch-area" id="ch-area"></div>
+      <div class="ch-result" id="ch-result"></div>
     </section>
 
     <section class="layer dim" id="l-end">
       <div class="verdict" id="end-title"></div>
       <p class="lead" id="end-line"></p>
       <div class="roles" id="roles"></div>
-      <p class="small">Everything the ghost said was real data sent as sound. With friends, every phone hears it at once and only opens its own secret.</p>
+      <div class="xp">
+        <div class="xp-top"><span id="xp-level"></span><b id="xp-gain"></b></div>
+        <div class="bar"><i id="xp-bar"></i></div>
+      </div>
+      <div class="badges" id="badges"></div>
       <button class="btn" id="again">Play again</button>
+      <p class="small" id="tease"></p>
     </section>
 
     <div class="fate" id="fate" aria-live="assertive">

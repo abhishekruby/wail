@@ -1,6 +1,6 @@
 # 11 · Wail: Séance (game design, draft for Abhishek's OK)
 
-Status: **approved by Abhishek, Nov 26, 2026.** PRD v2.0, 06, 09 and 10 now follow this page.
+Status: **superseded Nov 26 by `12-hush-game-design.md` (HUSH).** Kept as history.
 
 ## One line
 
