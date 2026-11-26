@@ -70,6 +70,8 @@ Humans win a bit more often, which suits a party game. 6 to 8 players (2 Possess
 | R30 | WHEN the second vote ends with the Possessed still in the game (5 players), THE SYSTEM SHALL end the night with the Ghost winning ("dawn"). |
 | R31 | FROM round 2, THE Ghost SHALL announce at most one random event per round (blackout, truth, double, silence), never the same event twice in a row. |
 | R32 | WHEN a game ends, THE SYSTEM SHALL add XP (50 played, +120 win, +40 per challenge won, +60 per correct vote), update the level (300 XP each) and award new badges, stored only on the device. |
+| R33 | WHEN anything goes wrong or a screen is empty (mic blocked, sound off, no one joined, offline first load), THE Ghost SHALL say it in one short, playful line with one plain next step and a button for that step. |
+| R34 | THE app SHALL include "How does the Ghost talk?": a short explainer (frames, whitening, CRC, broadcast repeats, per-player keys) for learners, linked from the title screen. |
 
 ## Scope with the credits we have (about 50 on Dec 1)
 

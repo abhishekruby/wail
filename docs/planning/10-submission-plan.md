@@ -11,7 +11,26 @@ All items come from the official rules: https://kiroween.devpost.com/rules
 | Official deadline | Dec 4, 2026, 2:00 PM PT = Dec 5, 3:30 AM IST |
 | Our deadline | Dec 3, 2026, 11:00 PM IST |
 
-## Demo video (under 3:00, public on YouTube, no third-party music)
+## What the judges told us (Devpost emails, Nov 23 and Nov 26)
+
+Five equal criteria: **Potential Impact** (a real problem for a real audience), **Technological Implementation** (how well Kiro is used, a thoughtful AI development strategy), **Design** (a complete, polished product, not a proof of concept), **Innovation**, **Presentation** (video shows it working end to end with a clear pitch).
+
+| Judge said | What HUSH does about it |
+| --- | --- |
+| "Scare me, then make it easy… a ghost that guides me or an error message that makes me laugh." (Floor Mesters, Kiro UX) | The Ghost is the guide: it speaks every instruction, and the step bar always shows what to tap next. **Add R33:** every error and empty state is said by the Ghost with a joke and a plain next step (mic blocked: "It's rude to ignore a ghost. Tap Allow microphone."; sound off: "I refuse to whisper into silence. Turn your volume up."). |
+| "Solves a real problem… 'I wouldn't have imagined building this before Kiro.'" (Vivek Velso) | Pitch: phones in one room share secrets with no network, no accounts, no app store (camps, classrooms, villages without data); the same engine sends emergency notices offline. Kiro story: property tests found ggwave's silent corruption and our signed CRC-32 bug before a single phone test. |
+| "Things that outlive the hackathon: open-source tools, resources for learners." (Sameer Ali) | Publish the sound engine (`src/protocol`, `src/modem`, `src/pipeline`) as a documented, reusable part of the repo with a "use it in your app" README section, plus an in-app **"How does the Ghost talk?"** explainer for learners. |
+| "Show me how you used specs, steering and hooks… bonus if Kiro surprised you." (Geethanjali Jayakumar Uma) | Hooks and the custom agent (T1.8, T1.10) must exist before Dec 1 (creating them is free). The write-up already lists real surprises: a fix Kiro reported but never saved, caught by our own property test. |
+| "Simple, focused solutions… clean interface." (Sergio Rodriguez Inclan) | Play alone first, one clear flow, plain words. |
+| "Breadth across Kiro surfaces… a demo that articulates the problem." (Dustin Ellis) | IDE + CLI + steering + specs + hooks + custom agent + property tests, each shown in the write-up; video opens with the problem in one line. |
+
+Make Kiro impossible to miss: name the Kiro features in the description, add Kiro to "Built With", show a spec, a hook and steering on screen in the video, keep `.kiro/` at the root (it is not in `.gitignore`). No API keys exist in this project; `.env` is ignored anyway.
+
+Video rules from the email: under 3 minutes, working product in the first 10 to 15 seconds, no sign-up or loading on screen, no live typing, jump cuts, on-screen text, no music we don't own. The 30-second test: a stranger must understand what HUSH is, who it is for and why it matters from the top of the Devpost page.
+
+Credits: Devpost confirmed (auto-reply, Nov 25) that every request sent before Dec 1, 12:00 PM PT will be reviewed, but reviews resume only on **Dec 2**. Plan on the 50 free credits that reset on Dec 1.
+
+
 
 | Time | Shot | What is shown or said |
 | --- | --- | --- |
