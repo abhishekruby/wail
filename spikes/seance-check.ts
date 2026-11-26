@@ -4,10 +4,34 @@
 import { buildFrame, decodeFrame } from '../src/protocol/index';
 import { GgwaveModem } from '../src/modem/ggwave-modem';
 import { getAudioContext, resumeAudio } from '../src/audio/audio-context';
-import { startMic, type MicCapture } from '../src/audio/mic-capture';
+import workletUrl from '../src/audio/mic-worklet.ts?worker&url';
 import { playSamples } from '../src/audio/playback';
 
 const subtle = globalThis.crypto.subtle;
+
+// Test-only mic path: like src/audio/mic-capture.ts, plus an auto-gain switch and a software boost,
+// to find out why the laptop hears phones only at arm's length.
+type MicCapture = { stop(): void };
+async function startTestMic(ctx: AudioContext, agc: boolean, boost: number, onBlock: (s: Float32Array) => void): Promise<MicCapture> {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: agc, channelCount: 1 },
+  });
+  const src = ctx.createMediaStreamSource(stream);
+  const gain = ctx.createGain();
+  gain.gain.value = boost;
+  await ctx.audioWorklet.addModule(workletUrl);
+  const node = new AudioWorkletNode(ctx, 'wail-mic');
+  src.connect(gain).connect(node);
+  node.port.onmessage = (e: MessageEvent<Float32Array>) => onBlock(e.data);
+  return {
+    stop() {
+      node.disconnect();
+      gain.disconnect();
+      src.disconnect();
+      for (const t of stream.getAudioTracks()) t.stop();
+    },
+  };
+}
 const JOIN = 1; // game message type "join" (docs/planning/06-architecture.md)
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const log = (s: string) => ($('log').textContent = `${new Date().toLocaleTimeString()}  ${s}\n` + $('log').textContent);
@@ -79,8 +103,17 @@ $('summon').onclick = async () => {
   const modem = await modemFor(ctx);
   heard.clear();
   $('candles').textContent = 'Candles lit: 0';
+  const agc = $<HTMLInputElement>('agc').checked;
+  const boost = Number($<HTMLSelectElement>('boost').value);
+  let peak = 0;
+  const meter = setInterval(() => {
+    const db = peak > 0 ? Math.round(20 * Math.log10(peak)) : -99;
+    $('level').textContent = `mic peak ${db} dBFS ${'█'.repeat(Math.max(0, Math.min(30, Math.round((db + 60) / 2))))}${peak >= 1 ? '  CLIPPING' : ''}`;
+    peak = 0;
+  }, 300);
   try {
-    mic = await startMic(ctx, (samples) => {
+    mic = await startTestMic(ctx, agc, boost, (samples) => {
+      for (const v of samples) peak = Math.max(peak, Math.abs(v));
       for (const raw of modem.feed(samples)) {
         const frame = decodeFrame(raw);
         if (!frame) {
@@ -111,11 +144,17 @@ $('summon').onclick = async () => {
       }
     });
   } catch (e) {
-    log(`mic error: ${(e as { code?: string }).code ?? 'unknown'} ${(e as Error).message}`);
+    clearInterval(meter);
+    log(`mic error: ${(e as Error).name} ${(e as Error).message}`);
     return;
   }
+  const stopMic = mic.stop;
+  mic.stop = () => {
+    clearInterval(meter);
+    stopMic();
+  };
   $('summon').textContent = 'Stop';
-  log(`summoning: listening at ${ctx.sampleRate} Hz`);
+  log(`summoning: listening at ${ctx.sampleRate} Hz, auto gain ${agc ? 'on' : 'off'}, boost ×${boost}`);
 };
 
 $('answer').onclick = async () => {

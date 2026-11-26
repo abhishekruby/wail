@@ -22,11 +22,16 @@
     <div id="ecdh"></div>
 
     <h2>2 · Join chirp</h2>
-    <label>Volume <select id="vol"><option value="30">30</option><option value="50" selected>50</option><option value="100">100 (max)</option></select></label>
+    <label>Volume <select id="vol"><option value="30">30</option><option value="50">50</option><option value="100" selected>100 (max)</option></select></label>
+    <div>
+      <label><input type="checkbox" id="agc" /> Mic auto gain (laptop)</label>
+      <label>Boost <select id="boost"><option value="1" selected>×1</option><option value="4">×4</option><option value="10">×10</option></select></label>
+    </div>
     <div>
       <button id="summon">Summon (laptop)</button>
       <button id="answer">Answer (phone)</button>
     </div>
+    <div id="level"></div>
     <div id="candles"></div>
     <div id="log"></div>
     <script type="module" src="./seance-check.ts"></script>
