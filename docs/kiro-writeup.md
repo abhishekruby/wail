@@ -25,6 +25,8 @@ Fill this in as you build. Judges look for each of these. Add screenshots to `do
 
 ## Custom agent
 
+`protocol-auditor` (`.kiro/agents/protocol-auditor.json`), created Nov 27 with `kiro-cli agent create` and validated with `kiro-cli agent validate`. Read-only (`fs_read` only) reviewer that loads the protocol, tech and audio steering files and checks changes in `src/protocol`, `src/modem`, `src/pipeline` and `src/game` against nine rules (frame size limits, CRC-16 then CRC-32 before use, a new salt per repeat, constants in one file, no browser APIs in pure layers, `>>> 0` on 32-bit reads, decoders that never throw, clue rules, property tests). What it caught: (fill in after each run)
+
 ## MCP servers and what they enabled
 
 ## Property-based testing and what it caught
