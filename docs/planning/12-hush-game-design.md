@@ -1,6 +1,6 @@
 # 12 · HUSH game design (v3)
 
-Status: Nov 26, 2026. Replaces `11-seance-game-design.md` (the Séance draft). Name chosen by Abhishek: **HUSH**. The feel prototype is `spikes/feel.html` (one device, you + 4 bots). Kiro builds the product from this page; the prototype is a design reference, not product code.
+Status: Nov 26, 2026. Replaces `11-seance-game-design.md` (the Séance draft). Name chosen by Abhishek: **HUSH**. The feel prototype is `spikes/feel.html` (one device, you + 4 bots). v4 (Nov 27) adds the look and pacing Kiro should copy: a first-person seat at the table with hooded figures, bloom glow, a step bar (Role, Clue, Talk, Vote), the clue pinned during talk, a Ready + 3-2-1 before each challenge, bots that pressure a quiet player, a Defend button, ghost taunts, a cinematic reveal (all candles dim but the accused, heartbeat, then a glitch jump-scare and red eyes when the Possessed is caught), and 35-second talk for Play alone. Kiro builds the product from this page; the prototype is a design reference, not product code.
 
 ## One line
 

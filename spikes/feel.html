@@ -153,6 +153,27 @@
       .chip.on { border-color: var(--candle); color: var(--candle); }
       .timer { font: 700 40px/1 var(--display); color: var(--candle); text-shadow: 0 0 20px rgba(255, 179, 71, 0.4); }
 
+      /* Step bar and pinned clue */
+      .steps-bar { display: flex; gap: 6px; }
+      .steps-bar span { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: rgba(8, 11, 9, 0.6); }
+      .steps-bar span.on { color: #06110a; background: var(--green); border-color: var(--green); }
+      .steps-bar span.done { color: var(--green-dim); }
+      .myclue { display: none; max-width: 340px; font-size: 14px; text-align: left; background: rgba(124, 255, 158, 0.1); border: 1px solid rgba(124, 255, 158, 0.45); border-radius: 12px; padding: 7px 12px; color: var(--text); }
+      .myclue.on { display: block; }
+      .myclue b { color: var(--green); }
+      .count3 { font: 700 96px/1 var(--display); color: var(--candle); text-shadow: 0 0 40px rgba(255, 179, 71, 0.5); animation: pop 0.5s ease both; }
+      .rule { font-size: 18px; max-width: 28ch; }
+      .msg, .tag, .status, .myclue, .steps-bar span { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+      body.glitch #three, body.glitch #labels, body.glitch #hud { animation: glitch 0.45s steps(2) both; }
+      @keyframes glitch {
+        0% { filter: none; transform: none; }
+        20% { filter: invert(1) hue-rotate(90deg); transform: translate(-12px, 4px) skewX(8deg); }
+        40% { filter: contrast(3) saturate(4) hue-rotate(-60deg); transform: translate(10px, -6px); }
+        60% { filter: invert(1); transform: translate(-6px, 8px) scale(1.04); }
+        80% { filter: contrast(2) brightness(1.6); transform: translate(4px, -2px); }
+        100% { filter: none; transform: none; }
+      }
+
       /* Name tags over the 3D candles */
       .tag {
         position: absolute;
@@ -275,6 +296,14 @@
       @keyframes pop { from { transform: scale(0.5); opacity: 0; } to { transform: none; opacity: 1; } }
       @keyframes flash { 0% { opacity: 0.5; } 100% { opacity: 0; } }
       @keyframes shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-8px); } 40%, 60% { transform: translateX(8px); } }
+      @media (max-aspect-ratio: 9/10) {
+        .msg { font-size: 13px; padding: 5px 10px; }
+        .say { font-size: 20px; }
+        .timer { font-size: 32px; }
+        .chip { min-height: 40px; font-size: 13px; padding: 0 11px; }
+        .steps-bar span { font-size: 11px; padding: 4px 8px; }
+        .myclue { font-size: 13px; }
+      }
       body.calm *, body.calm *::before { animation: none !important; }
       @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } }
     </style>
@@ -320,10 +349,12 @@
 
     <section class="layer" id="hud">
       <div class="top">
-        <div class="status" id="status" aria-live="polite"></div>
+        <div class="steps-bar" id="steps" aria-label="Game steps"><span>Role</span><span>Clue</span><span>Talk</span><span>Vote</span></div>
         <div class="event" id="event"></div>
+        <div class="status" id="status" aria-live="polite"></div>
       </div>
       <div class="bottom">
+        <div class="myclue" id="myclue"></div>
         <div class="chat" id="chat" aria-live="polite"></div>
         <div class="say" id="say" aria-live="polite"></div>
         <div id="actions"></div>

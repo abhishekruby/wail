@@ -88,7 +88,10 @@ export class Bots {
         if (line.target === b) sus[speaker]! += 1.6; // you accuse me? I suspect you
         else sus[line.target]! += 1.1 * w;
       } else if (line.kind === 'trust') sus[line.target]! -= 0.8 * w;
-      else if (line.kind === 'defend') sus[line.blame]! += 0.6 * w;
+      else if (line.kind === 'defend') {
+        sus[line.blame]! += 0.6 * w;
+        sus[speaker]! -= 0.4 * w; // a calm defence earns a little trust
+      }
     }
   }
 
