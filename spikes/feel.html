@@ -4,199 +4,163 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#050605" />
-    <title>Wail · Séance (feel prototype)</title>
+    <title>Possessed (prototype)</title>
     <style>
       :root {
         --bg: #050605;
-        --bg-2: #0b0f0c;
-        --phosphor: #7cff9e;
-        --phosphor-dim: #56a86e;
-        --text: #d9ffe4;
-        --ember: #ffb347;
-        --blood: #ff5c5c;
-        --wax: #7a1f1f;
-        --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+        --green: #7cff9e;
+        --green-dim: #56a86e;
+        --text: #eef7f0;
+        --candle: #ffb347;
+        --red: #ff5c5c;
+        --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
       }
       * { box-sizing: border-box; }
-      html, body { margin: 0; height: 100%; }
+      html, body { margin: 0; height: 100%; background: var(--bg); }
       body {
-        background: radial-gradient(ellipse at 50% 38%, #101812 0%, var(--bg) 68%);
         color: var(--text);
-        font: 16px/1.5 var(--mono);
+        font: 17px/1.45 var(--font);
         overflow: hidden;
         -webkit-tap-highlight-color: transparent;
         user-select: none;
         -webkit-user-select: none;
         touch-action: manipulation;
       }
-      /* CRT scanlines and vignette, off in calm mode */
-      body::after {
-        content: '';
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-        background:
-          repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.06) 2px 3px),
-          radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.7) 100%);
-        z-index: 50;
-      }
-      body.calm::after { background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.6) 100%); }
+      #three { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+      #labels { position: fixed; inset: 0; pointer-events: none; z-index: 3; transition: opacity 0.6s ease; }
 
-      #waterfall {
+      .layer {
         position: fixed;
         inset: 0;
-        width: 100%;
-        height: 100%;
-        opacity: 0;
-        transition: opacity 1.2s ease;
-        z-index: 0;
-        filter: blur(10px) saturate(1.3);
-        -webkit-mask-image: radial-gradient(ellipse at 50% 42%, #000 18%, transparent 68%);
-        mask-image: radial-gradient(ellipse at 50% 42%, #000 18%, transparent 68%);
-      }
-      #waterfall.on { opacity: 0.28; }
-
-      .scene {
-        position: fixed;
-        inset: 0;
+        z-index: 5;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 22px;
-        padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+        gap: 18px;
+        padding: max(22px, env(safe-area-inset-top)) 20px max(22px, env(safe-area-inset-bottom));
         text-align: center;
         opacity: 0;
         visibility: hidden;
-        transition: opacity 0.9s ease, visibility 0s linear 0.9s;
-        z-index: 2;
+        transition: opacity 0.7s ease, visibility 0s linear 0.7s;
       }
-      .scene.on { opacity: 1; visibility: visible; transition: opacity 0.9s ease; }
+      .layer.on { opacity: 1; visibility: visible; transition: opacity 0.7s ease; }
+      .dim { background: radial-gradient(ellipse at center, rgba(5, 6, 5, 0.55), rgba(5, 6, 5, 0.92)); }
 
-      h1 {
-        margin: 0;
-        font-size: clamp(60px, 19vw, 132px);
-        letter-spacing: 0.32em;
-        margin-right: -0.32em;
-        color: var(--phosphor);
-        text-shadow: 0 0 18px rgba(124, 255, 158, 0.55), 0 0 2px #fff;
-        animation: breathe 6s ease-in-out infinite;
+      .logo {
+        font: 800 clamp(46px, 14vw, 104px) / 1 var(--font);
+        letter-spacing: 0.08em;
+        margin-right: -0.08em;
+        color: var(--red);
+        text-shadow: 0 0 30px rgba(255, 92, 92, 0.55), 0 0 2px #fff;
+        animation: throb 4s ease-in-out infinite;
       }
-      .sub { letter-spacing: 0.6em; margin-right: -0.6em; color: var(--ember); font-size: 15px; }
-      .tagline { max-width: 30ch; color: var(--text); opacity: 0.85; font-size: 17px; }
-      .hint { color: var(--phosphor-dim); font-size: 14px; max-width: 34ch; }
+      .lead { font-size: 19px; max-width: 30ch; opacity: 0.92; }
+      .small { font-size: 14px; color: var(--green-dim); max-width: 32ch; }
 
       .btn {
-        font: inherit;
-        font-size: 15px;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        color: var(--phosphor);
-        background: rgba(124, 255, 158, 0.06);
-        border: 1px solid var(--phosphor-dim);
-        border-radius: 8px;
-        min-height: 52px;
-        padding: 14px 26px;
-        cursor: pointer;
-        box-shadow: 0 0 24px rgba(124, 255, 158, 0.08) inset;
-      }
-      .btn:active { transform: scale(0.98); }
-      .btn:focus-visible, .seal:focus-visible, .candle-slot:focus-visible { outline: 2px solid var(--ember); outline-offset: 4px; }
-      .btn.quiet { color: var(--phosphor-dim); border-color: transparent; background: transparent; box-shadow: none; font-size: 13px; }
-      .corner { position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); right: 12px; z-index: 60; }
-
-      /* Ritual lines */
-      .ritual-line { font-size: clamp(22px, 6vw, 34px); color: var(--text); opacity: 0; transition: opacity 1.4s ease; max-width: 20ch; }
-      .ritual-line.on { opacity: 1; }
-
-      /* Ghost voice text */
-      .ghost {
-        color: var(--phosphor);
-        font-size: clamp(20px, 5.4vw, 28px);
-        max-width: 24ch;
-        min-height: 3em;
-        text-shadow: 0 0 14px rgba(124, 255, 158, 0.5);
-      }
-      .caption { color: var(--phosphor-dim); font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; min-height: 1.5em; }
-
-      /* Candle circle */
-      .circle { position: relative; flex-shrink: 0; width: min(82vw, 420px, 52dvh); aspect-ratio: 1; }
-      .orb {
-        position: absolute;
-        left: 50%;
-        top: 50%;
-        width: 26%;
-        aspect-ratio: 1;
-        transform: translate(-50%, -50%);
-        border-radius: 50%;
-        background: radial-gradient(circle, rgba(124, 255, 158, 0.55) 0%, rgba(124, 255, 158, 0.12) 45%, rgba(124, 255, 158, 0) 70%);
-        animation: breathe 5s ease-in-out infinite;
-      }
-      .orb.speaking { animation: speak 0.18s ease-in-out infinite alternate; }
-      .candle-slot {
-        position: absolute;
-        width: 64px;
-        height: 104px;
-        margin: -52px 0 0 -32px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: flex-end;
-        background: none;
+        font: 700 18px/1 var(--font);
+        color: #06110a;
+        background: var(--green);
         border: 0;
-        padding: 0;
-        color: inherit;
-        font: inherit;
-        cursor: default;
+        border-radius: 999px;
+        min-height: 56px;
+        padding: 0 34px;
+        cursor: pointer;
+        box-shadow: 0 0 30px rgba(124, 255, 158, 0.35);
       }
-      .candle-slot.pickable { cursor: pointer; }
-      .candle-slot.pickable .wax-body { box-shadow: 0 0 0 1px rgba(255, 179, 71, 0.5), 0 0 22px rgba(255, 179, 71, 0.25); }
-      .wax-body { position: relative; width: 22px; height: 50px; border-radius: 4px 4px 2px 2px; background: linear-gradient(90deg, #cdbb94, #f4ead2 45%, #b9a57c); }
-      .flame {
-        position: absolute;
-        left: 50%;
-        bottom: 100%;
-        width: 14px;
-        height: 26px;
-        margin-left: -7px;
-        margin-bottom: 2px;
-        border-radius: 50% 50% 45% 45% / 62% 62% 38% 38%;
-        background: radial-gradient(circle at 50% 72%, #fffbe6 0%, #ffd27a 28%, var(--ember) 52%, rgba(255, 110, 20, 0) 72%);
-        box-shadow: 0 0 26px 8px rgba(255, 170, 60, 0.35);
-        transform-origin: 50% 90%;
+      .btn.ghosty { color: var(--green); background: rgba(124, 255, 158, 0.08); box-shadow: none; border: 1px solid var(--green-dim); }
+      .btn:active { transform: scale(0.97); }
+      .btn:focus-visible, .seal:focus-visible, .tag:focus-visible { outline: 3px solid var(--candle); outline-offset: 4px; }
+      .corner { position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); right: 12px; z-index: 60; min-height: 40px; padding: 0 14px; font-size: 13px; }
+
+      /* How to play */
+      .card { max-width: 340px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+      .card .icon { font-size: 64px; line-height: 1; filter: drop-shadow(0 0 18px rgba(124, 255, 158, 0.35)); }
+      .card h2 { margin: 0; font-size: 26px; }
+      .card p { margin: 0; font-size: 19px; }
+      .dots { display: flex; gap: 8px; }
+      .dots i { width: 9px; height: 9px; border-radius: 50%; background: #2c3a30; }
+      .dots i.on { background: var(--green); }
+
+      /* In-game HUD */
+      #hud { justify-content: space-between; pointer-events: none; }
+      #hud > * { pointer-events: auto; }
+      .status {
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        color: var(--green);
+        background: rgba(5, 6, 5, 0.7);
+        border: 1px solid rgba(86, 168, 110, 0.5);
+        border-radius: 999px;
+        padding: 7px 16px;
+        min-height: 34px;
         opacity: 0;
         transition: opacity 0.4s ease;
       }
-      .lit .flame { opacity: 1; animation: flicker 2.3s ease-in-out infinite; }
-      .lit:nth-child(2n) .flame { animation-duration: 1.9s; }
-      .lit:nth-child(3n) .flame { animation-duration: 2.7s; }
-      .smoke { position: absolute; left: 50%; bottom: 100%; width: 6px; height: 40px; margin-left: -3px; opacity: 0; background: linear-gradient(to top, rgba(200, 200, 200, 0.5), rgba(200, 200, 200, 0)); filter: blur(3px); }
-      .out .smoke { animation: smoke 2.4s ease-out forwards; }
-      .candle-label { margin-top: 6px; font-size: 13px; color: var(--phosphor-dim); white-space: nowrap; }
-      .candle-slot.you .candle-label { color: var(--ember); }
-      .candle-slot.banished { opacity: 0.45; }
-      .whisper-line { min-height: 2.6em; max-width: 34ch; font-size: 15px; font-style: italic; color: var(--text); opacity: 0; transition: opacity 0.5s ease; }
-      .whisper-line.on { opacity: 0.9; }
-      .whisper-line b { color: var(--ember); font-style: normal; font-weight: 400; }
-      .talk .flame { transform: scale(1.4); filter: brightness(1.25); animation-duration: 0.6s !important; }
-      .talk .candle-label { color: var(--ember); }
+      .status.on { opacity: 1; }
+      .bottom { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
+      .say {
+        font-size: clamp(21px, 5.6vw, 30px);
+        font-weight: 700;
+        max-width: 22ch;
+        min-height: 1.4em;
+        text-shadow: 0 2px 16px #000, 0 0 2px #000;
+      }
+      .say.ghost { color: var(--green); text-shadow: 0 0 18px rgba(124, 255, 158, 0.5), 0 2px 12px #000; }
+      .bubble {
+        font-size: 16px;
+        max-width: 30ch;
+        min-height: 2.4em;
+        background: rgba(5, 6, 5, 0.75);
+        border-radius: 14px;
+        padding: 8px 14px;
+        opacity: 0;
+        transition: opacity 0.4s ease;
+      }
+      .bubble.on { opacity: 1; }
+      .bubble b { color: var(--candle); }
+      #actions { min-height: 60px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+      .timer { font: 700 46px/1 var(--mono); color: var(--candle); text-shadow: 0 0 20px rgba(255, 179, 71, 0.4); }
 
-      /* Hold-to-reveal seal */
+      /* Player tags over the 3D candles */
+      .tag {
+        position: absolute;
+        transform: translate(-50%, -100%);
+        font: 600 14px/1 var(--font);
+        color: var(--text);
+        background: rgba(5, 6, 5, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 999px;
+        padding: 7px 11px;
+        white-space: nowrap;
+        pointer-events: none;
+        transition: background 0.3s, border-color 0.3s, opacity 0.4s;
+      }
+      .tag small { color: #9aa59d; font-weight: 400; }
+      .tag.you { color: var(--candle); border-color: rgba(255, 179, 71, 0.6); }
+      .tag.talk { border-color: var(--candle); box-shadow: 0 0 18px rgba(255, 179, 71, 0.45); }
+      .tag.out { opacity: 0.45; text-decoration: line-through; }
+      .tag.pick { pointer-events: auto; cursor: pointer; background: rgba(255, 92, 92, 0.22); border-color: var(--red); padding: 12px 16px; font-size: 16px; animation: bob 1.2s ease-in-out infinite; }
+
+      /* Hold to reveal */
       .seal {
-        position: relative;
-        width: 168px;
-        height: 168px;
+        width: 150px;
+        height: 150px;
         border-radius: 50%;
         border: 0;
         cursor: pointer;
-        background: radial-gradient(circle at 38% 32%, #b33a3a 0%, var(--wax) 48%, #3a0b0b 100%);
-        box-shadow: 0 0 0 6px rgba(122, 31, 31, 0.35), 0 10px 40px rgba(0, 0, 0, 0.8), inset 0 -8px 18px rgba(0, 0, 0, 0.45);
-        color: rgba(255, 220, 200, 0.75);
-        font: 700 46px/1 var(--mono);
         touch-action: none;
-        animation: pulse 2.4s ease-in-out infinite;
+        background: radial-gradient(circle at 36% 30%, #c84646 0%, #7a1f1f 50%, #330909 100%);
+        box-shadow: 0 0 0 8px rgba(122, 31, 31, 0.3), 0 14px 40px rgba(0, 0, 0, 0.85), inset 0 -10px 20px rgba(0, 0, 0, 0.45);
+        color: #ffd9d0;
+        font: 700 16px/1.2 var(--font);
+        padding: 0 18px;
+        animation: pulse 2.2s ease-in-out infinite;
       }
-      .seal.holding { animation: none; transform: scale(0.96); }
+      .seal.holding { animation: none; transform: scale(0.95); }
       .fate {
         position: fixed;
         inset: 0;
@@ -205,98 +169,87 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 18px;
+        gap: 16px;
         padding: 24px;
         text-align: center;
         pointer-events: none;
-        background: radial-gradient(circle at 50% 50%, #140606 0%, #050605 75%);
-        clip-path: circle(0% at 50% 50%);
+        background: radial-gradient(circle at 50% 50%, #170707 0%, #050605 75%);
+        clip-path: circle(0% at 50% 60%);
         transition: clip-path 0.25s ease-in;
       }
-      .fate.open { clip-path: circle(150% at 50% 50%); transition: clip-path 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
-      .fate .role { font-size: clamp(44px, 13vw, 92px); letter-spacing: 0.14em; margin-right: -0.14em; font-weight: 700; }
-      .fate .role.possessed { color: var(--blood); text-shadow: 0 0 28px rgba(255, 92, 92, 0.6); }
-      .fate .role.living { color: var(--phosphor); text-shadow: 0 0 28px rgba(124, 255, 158, 0.55); }
-      .fate .detail { max-width: 26ch; font-size: 18px; color: var(--text); }
-      .fate .release { color: var(--phosphor-dim); font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; }
+      .fate.open { clip-path: circle(150% at 50% 60%); transition: clip-path 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
+      .fate .big { font: 800 clamp(46px, 14vw, 96px) / 1 var(--font); letter-spacing: 0.06em; }
+      .fate .big.red { color: var(--red); text-shadow: 0 0 34px rgba(255, 92, 92, 0.65); }
+      .fate .big.green { color: var(--green); text-shadow: 0 0 34px rgba(124, 255, 158, 0.55); }
+      .fate .big.clue { font-size: clamp(28px, 8vw, 46px); letter-spacing: 0; }
+      .fate .why { font-size: 19px; max-width: 24ch; }
+      .fate .hint { font-size: 13px; color: var(--green-dim); text-transform: uppercase; letter-spacing: 0.12em; }
 
-      /* Reveal */
-      .verdict { font-size: clamp(34px, 10vw, 64px); letter-spacing: 0.1em; font-weight: 700; min-height: 1.3em; }
-      .verdict.possessed { color: var(--blood); text-shadow: 0 0 26px rgba(255, 92, 92, 0.6); }
-      .verdict.living { color: var(--phosphor); text-shadow: 0 0 26px rgba(124, 255, 158, 0.5); }
-      .shake { animation: shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
-      .flash { position: fixed; inset: 0; background: var(--blood); opacity: 0; pointer-events: none; z-index: 45; }
+      .verdict { font: 800 clamp(40px, 12vw, 80px) / 1.05 var(--font); letter-spacing: 0.04em; }
+      .verdict.red { color: var(--red); text-shadow: 0 0 30px rgba(255, 92, 92, 0.6); }
+      .verdict.green { color: var(--green); text-shadow: 0 0 30px rgba(124, 255, 158, 0.5); }
+      .flash { position: fixed; inset: 0; background: var(--red); opacity: 0; pointer-events: none; z-index: 45; }
       .flash.go { animation: flash 0.9s ease-out; }
+      .shake { animation: shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+      .roles { display: grid; gap: 6px; font-size: 17px; }
+      .roles .r { color: var(--red); }
+      .roles .g { color: var(--green); }
 
-      .timer { font-size: 44px; color: var(--ember); font-variant-numeric: tabular-nums; }
-      .roles-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 16px; width: min(90vw, 420px); font-size: 15px; }
-      .roles-list .p { color: var(--blood); }
-      .roles-list .l { color: var(--phosphor); }
-
-      @keyframes breathe { 0%, 100% { opacity: 0.78; } 50% { opacity: 1; } }
-      @keyframes speak { from { transform: translate(-50%, -50%) scale(0.92); } to { transform: translate(-50%, -50%) scale(1.25); } }
-      @keyframes flicker {
-        0%, 100% { transform: scale(1, 1) rotate(-1deg); opacity: 1; }
-        22% { transform: scale(0.94, 1.06) rotate(2deg); opacity: 0.92; }
-        48% { transform: scale(1.03, 0.95) rotate(-2deg); }
-        71% { transform: scale(0.97, 1.08) rotate(1deg); opacity: 0.88; }
-      }
-      @keyframes smoke { 0% { opacity: 0.7; transform: translateY(0) scaleX(1); } 100% { opacity: 0; transform: translateY(-50px) scaleX(2.4); } }
-      @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 6px rgba(122, 31, 31, 0.35), 0 10px 40px rgba(0, 0, 0, 0.8), inset 0 -8px 18px rgba(0, 0, 0, 0.45); } 50% { box-shadow: 0 0 0 14px rgba(122, 31, 31, 0.12), 0 10px 40px rgba(0, 0, 0, 0.8), inset 0 -8px 18px rgba(0, 0, 0, 0.45); } }
+      @keyframes throb { 0%, 100% { opacity: 0.85; } 50% { opacity: 1; } }
+      @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 8px rgba(122, 31, 31, 0.3), 0 14px 40px rgba(0, 0, 0, 0.85), inset 0 -10px 20px rgba(0, 0, 0, 0.45); } 50% { box-shadow: 0 0 0 18px rgba(122, 31, 31, 0.1), 0 14px 40px rgba(0, 0, 0, 0.85), inset 0 -10px 20px rgba(0, 0, 0, 0.45); } }
+      @keyframes bob { 0%, 100% { margin-top: 0; } 50% { margin-top: -5px; } }
+      @keyframes flash { 0% { opacity: 0.5; } 100% { opacity: 0; } }
       @keyframes shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-8px); } 40%, 60% { transform: translateX(8px); } }
-      @keyframes flash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
-
       body.calm *, body.calm *::before { animation: none !important; }
-      body.calm .lit .flame { opacity: 1; }
-      @media (prefers-reduced-motion: reduce) {
-        *, *::before { animation: none !important; }
-        .lit .flame { opacity: 1; }
-      }
+      @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } }
     </style>
   </head>
   <body>
-    <canvas id="waterfall" aria-hidden="true"></canvas>
+    <canvas id="three" aria-hidden="true"></canvas>
+    <div id="labels"></div>
     <div class="flash" id="flash"></div>
 
-    <section class="scene on" id="s-title" aria-label="Title">
-      <h1>WAIL</h1>
-      <div class="sub">SÉANCE</div>
-      <p class="tagline">A ghost will speak to every phone in this room. No internet. No Wi-Fi. Only sound.</p>
-      <button class="btn" id="begin">Begin the séance</button>
-      <p class="hint">Feel prototype: you and 4 spirits on this one device. Sound on, headphones off.</p>
+    <section class="layer dim on" id="l-title">
+      <div class="logo">POSSESSED</div>
+      <p class="lead">A ghost game for your friends. The ghost talks to every phone with sound. No internet.</p>
+      <button class="btn" id="play">Play now</button>
+      <p class="small">Prototype: you play with 4 bots on this phone. Turn the sound up.</p>
     </section>
 
-    <section class="scene" id="s-ritual" aria-live="polite">
-      <div class="ritual-line" id="r1">Dim the lights.</div>
-      <div class="ritual-line" id="r2">Sit in a circle.</div>
-      <div class="ritual-line" id="r3">Place your phone face down.</div>
-      <div class="ritual-line" id="r4">Say nothing.</div>
+    <section class="layer dim" id="l-howto" aria-live="polite">
+      <div class="card">
+        <div class="icon" id="h-icon"></div>
+        <h2 id="h-title"></h2>
+        <p id="h-text"></p>
+      </div>
+      <div class="dots" id="h-dots"><i></i><i></i><i></i></div>
+      <button class="btn" id="h-next">Next</button>
     </section>
 
-    <section class="scene" id="s-circle">
-      <div class="caption" id="caption" aria-live="polite"></div>
-      <div class="circle" id="circle"><div class="orb" id="orb"></div></div>
-      <div class="whisper-line" id="whisper" aria-live="polite"></div>
-      <div class="ghost" id="ghost" aria-live="polite"></div>
-      <div id="actions"></div>
+    <section class="layer" id="hud">
+      <div class="status" id="status" aria-live="polite"></div>
+      <div class="bottom">
+        <div class="bubble" id="bubble" aria-live="polite"></div>
+        <div class="say" id="say" aria-live="polite"></div>
+        <div id="actions"></div>
+      </div>
     </section>
 
-    <section class="scene" id="s-end">
+    <section class="layer dim" id="l-end">
       <div class="verdict" id="end-title"></div>
-      <p class="tagline" id="end-line"></p>
-      <div class="roles-list" id="roles-list"></div>
-      <p class="hint">Everything you heard was the real Wail modem. On a real night, five phones hear it at once and each opens only its own secret.</p>
-      <button class="btn" id="again">Summon again</button>
+      <p class="lead" id="end-line"></p>
+      <div class="roles" id="roles"></div>
+      <p class="small">Everything the ghost said was real data sent as sound. With friends, every phone hears it at once and only opens its own secret.</p>
+      <button class="btn" id="again">Play again</button>
     </section>
 
     <div class="fate" id="fate" aria-live="assertive">
-      <div class="role" id="fate-role"></div>
-      <div class="detail" id="fate-detail"></div>
-      <div class="release">Let go to hide it</div>
+      <div class="big" id="fate-big"></div>
+      <div class="why" id="fate-why"></div>
+      <div class="hint">Let go to hide it</div>
     </div>
 
-    <button class="btn quiet corner" id="calm" aria-pressed="false">Calm mode: off</button>
-
+    <button class="btn ghosty corner" id="calm" aria-pressed="false">Calm mode: off</button>
     <script type="module" src="./feel.ts"></script>
   </body>
 </html>
