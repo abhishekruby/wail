@@ -16,6 +16,7 @@ Everything decided before development starts, in the order it was done. Read top
 | 10 | Submission plan | [10-submission-plan.md](10-submission-plan.md) | Ready |
 | 11 | Séance game design (new direction) | [11-seance-game-design.md](11-seance-game-design.md) | Superseded by 12 |
 | 12 | HUSH game design v3 (current) | [12-hush-game-design.md](12-hush-game-design.md) | Nov 26 |
+| 13 | Gap analysis vs the 5 judging criteria, day plan to Dec 4 | [13-gap-analysis.md](13-gap-analysis.md) | Nov 28 |
 
 **Revised Nov 20** after two outside checks in [`docs/research/`](../research/): an offline phone-codec simulation and a judge-style review. Main changes: broadcast is the headline, Nedagram is named as prior art, a solo demo and a call-mode decision rule were added, the dim text colour was fixed, and the Crew app starts earlier.
 

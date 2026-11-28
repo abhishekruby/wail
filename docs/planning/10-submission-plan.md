@@ -28,7 +28,7 @@ Make Kiro impossible to miss: name the Kiro features in the description, add Kir
 
 Video rules from the email: under 3 minutes, working product in the first 10 to 15 seconds, no sign-up or loading on screen, no live typing, jump cuts, on-screen text, no music we don't own. The 30-second test: a stranger must understand what HUSH is, who it is for and why it matters from the top of the Devpost page.
 
-Credits: Devpost confirmed (auto-reply, Nov 25) that every request sent before Dec 1, 12:00 PM PT will be reviewed, but reviews resume only on **Dec 2**. Plan on the 50 free credits that reset on Dec 1.
+Credits: the rules give a one-time allotment of **4,000 Kiro credits** per entrant (request by Dec 1, 12:00 PM PT; redeem by Dec 4; review takes up to 48 business hours). Devpost's auto-reply (Nov 25) says reviews resume on **Dec 2**. Use the 50 free credits that reset on Dec 1 for steering and specs, and the 4,000 for the UI build. Gap analysis and day plan: `13-gap-analysis.md`.
 
 
 

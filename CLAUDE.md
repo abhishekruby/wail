@@ -35,4 +35,4 @@ npm run build
 
 ## Current phase
 
-Séance plan in `docs/planning/09-task-breakdown.md` (top section). Engine specs 01–03 are built. Next Kiro prompts: 6 to 10 in `docs/kiro-prompts.md`.
+HUSH. Engine specs 01–03 and game rules (spec 10) are built by Kiro; the game UI is not yet (only the `spikes/` prototype). Gaps and the day-by-day plan to Dec 4: `docs/planning/13-gap-analysis.md`.
