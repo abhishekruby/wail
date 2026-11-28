@@ -1,18 +1,63 @@
-# Wail
+<p align="center"><img src="public/icons/icon-192.png" width="120" alt="HUSH icon: a hooded watcher with glowing eyes holding a candle"></p>
 
-**Séance: a Halloween party game where a ghost speaks to every phone in the room through sound. No app, no Wi-Fi, no join code, no internet.**
+# HUSH
 
-The host's laptop on a speaker is the ghost. Players open the link and "answer the summons" with a short chirp. Then the ghost screams in modem tones, and every phone shows a secret role at the same moment: Living or Possessed. Each round it whispers private clues; players argue, banish someone, and the ghost reveals the truth.
+**A ghost game for friends in one room. One phone becomes the Ghost and speaks to every phone with sound: no internet, no app, no accounts.**
 
-Everyone hears the same sound, yet roles stay secret: each phone makes its own key when it joins, so it can open only its own part of the broadcast.
+One of you is secretly Possessed. Every round the Ghost screams in old dial-up modem tones, and every phone in the room lights up at the same second. Everyone hears the same sound, yet each phone shows a different secret clue. Win a quick challenge to get a clear clue. Then argue, accuse and vote, out loud and face to face, before dawn.
 
-> The dial-up modem died in the 2000s. We dug it up and gave it to a ghost.
+> The dial-up modem died 20 years ago. We dug it up and gave it to a ghost.
 
-Entry for **Kiroween 2026**, category **Resurrection**. Game design: [docs/planning/11-seance-game-design.md](docs/planning/11-seance-game-design.md).
+Entry for **Kiroween 2026**, category **Resurrection**. Built with **Kiro** (specs, steering, hooks, a custom agent, MCP, property-based tests). Repo name `wail` is from the project's first idea.
 
-## Status
+## Why
 
-Nov 26, 2026: the sound engine (packet protocol, modem, audio, encryption) is built with Kiro and covered by 86 tests. The game layer and screens are next. Earlier plans for a disaster-broadcast app are kept in `docs/planning/` as history.
+- **Loneliness is common:** about 1 in 6 people feel lonely, 1 in 4 in low-income countries and 1 in 5 young people (WHO, June 2025).
+- **The internet is missing where it is worst:** 2.2 billion people are offline, and only 58% of people in rural areas use the internet (ITU, Nov 2025).
+- Almost every phone party game needs Wi-Fi or data, an account or a shared TV. HUSH loads once, then works in airplane mode. The phones become secret role cards and the game happens face to face, so phones bring people together instead of pulling them apart.
+
+Who it is for: friends and families at gatherings, college hostels, school and youth groups, camps and treks, long train rides. Sources: [`docs/research/hush-impact-facts.md`](docs/research/hush-impact-facts.md).
+
+## How a night plays
+
+1. One phone or laptop taps **Be the Ghost**. Everyone else taps **Join** and holds their phone near it for 3 seconds. The phone chirps its key, and a candle lights.
+2. **Hush.** The Ghost speaks, and every phone shows your role only while you hold your finger on it: **Human** or **Possessed**.
+3. Each round you play a 10-second challenge (repeat the Ghost's song, count the knocks, or catch the spirit). Win and the Ghost's next scream gives you a clear clue; lose and it is foggy. The Possessed may get lies, and may secretly **Curse** the Ghost's voice by playing ghost tones from their own phone so the players around them miss their clue.
+4. Talk, accuse and point. The Ghost reveals Human or Possessed. After 2 votes, dawn comes: if the Possessed is still at the table, the Ghost wins.
+
+**Judges and solo players:** tap **Play alone** on any laptop. You play against 4 bots, and the Ghost's sound still runs through the real modem, in memory.
+
+## How the Ghost talks
+
+Message → split into frames of 12 to 128 bytes → each frame salted, whitened and sealed with a CRC-16 → [ggwave](https://github.com/ggerganov/ggwave) turns it into tones → speaker → air → microphone → frames checked and reassembled → CRC-32 check → shown only if exact.
+
+The secret part: each phone makes its own key pair when it joins (ECDH P-256). The Ghost seals every player's part of a broadcast with AES-GCM under that player's key. One public scream, a private message for each phone.
+
+What we measured (details in [`docs/field-tests.md`](docs/field-tests.md)):
+- ggwave can return **wrong bytes with no error**. A property test found it, so every frame is whitened and CRC-checked.
+- Some frames never decode on one particular salt, so every broadcast repeat uses a new salt.
+- In simulation, ghost-like tones as loud as the Ghost block a frame 10 times out of 10. That is the Curse.
+
+## Use the sound engine in your own app
+
+The engine is plain TypeScript and runs in the browser and in Node: `src/protocol` (frames, CRCs, reassembly), `src/modem` (ggwave wrapper) and `src/pipeline` (encryption). A full working example is in [`examples/hello-sound.test.ts`](examples/hello-sound.test.ts):
+
+```ts
+const tx = await GgwaveModem.create({ sampleRate: 48000, speed: 'normal', volume: 10 });
+const split = splitPayload(new TextEncoder().encode('Hush.'), { kind: 0, flags: { compressed: false, locked: false, broadcast: true } });
+if (!split.ok) throw new Error(split.error);
+const audio = split.frames.map((f) => tx.encode(resaltFrame(f, Math.floor(Math.random() * 256))));
+// each result is { ok: true, samples }: play the samples. On the listening side:
+for (const bytes of rx.feed(micSamples)) {
+  const frame = decodeFrame(bytes);                  // null if the CRC-16 fails
+  const result = frame && reassembler.feed(frame);   // 'complete' only if the CRC-32 matches
+  if (result?.status === 'complete') show(result.payload);
+}
+```
+
+```bash
+npx vitest run examples   # sends a message through the real modem and checks it arrives exactly
+```
 
 ## Run it
 
@@ -20,43 +65,31 @@ Nov 26, 2026: the sound engine (packet protocol, modem, audio, encryption) is bu
 nvm use            # Node 22
 npm install
 npm run dev        # http://localhost:5173
-npm run dev:phone  # HTTPS on your LAN, so a phone can use the mic
+npm run dev:phone  # HTTPS on your LAN, so phones can use the microphone
 npm test           # unit + property tests
 ```
 
-Kill test: open `/spikes/kill-test.html` on two devices, press Listen on one and Send on the other, and log the results in [docs/field-tests.md](docs/field-tests.md).
+## Status (Nov 28, 2026)
 
-## How it works
-
-Message → serialise → compress → (optional lock with AES-GCM) → split into frames of 12 to 128 bytes, each whitened with a per-repeat salt and sealed with a CRC-16 → ggwave turns each frame into tones → speaker → air → microphone → ggwave → reassemble → CRC-32 check → shown only if exact. Details: [docs/planning/06-architecture.md](docs/planning/06-architecture.md).
-
-## Measured so far
-
-Lab baseline (Nov 20): ggwave carries up to 140 bytes per transmission, is binary-safe, decoded 64-byte frames 10/10 down to −5 dB SNR of white noise, and was caught returning wrong bytes with no error for short or low-entropy payloads. Wail's whitening and per-frame CRC exist because of that finding.
-
-Codec simulation (Nov 20): ggwave's default audible modes pass VoLTE (AMR-WB) and WhatsApp-style Opus 10/10 but fail old narrowband calls (AMR-NB) 0/10; its low-frequency mode at higher volume passes all of them 10/10 in the lab. Real calls are tested next. See [docs/research/codec-sim.md](docs/research/codec-sim.md).
-
-Field results will be added as they are measured. See [docs/field-tests.md](docs/field-tests.md).
-
-## Prior art, and how Wail differs
-
-Sending data as sound is not new, and we build on that work:
-
-- [ggwave](https://github.com/ggerganov/ggwave) and its app Waver: the modem library Wail uses.
-- [Nedagram](https://github.com/shayanb/Nedagram): an offline PWA that sends text over sound or a phone call from one person to another, with encryption and error correction, aimed at sharing configs, passwords and keys.
-- Chirp (acquired by Sonos in 2020, SDK withdrawn), Quiet.js, Fldigi/AndFlmsg for radio operators.
-
-Phone party games today need internet, a shared screen and a room code. Wail's focus is different: **a game played through sound alone**, one speaker to a whole room, a repeating broadcast that late listeners can still complete, and per-player secrets on a channel everyone hears.
+- **Built by Kiro and tested:** the sound engine (packet protocol, modem, audio, encryption) and the game rules, covered by 110 tests, many of them property tests.
+- **Being built by Kiro, Dec 1–4:** the game screens, Play alone and multiplayer, from the prompts in [`docs/kiro-prompts-hush.md`](docs/kiro-prompts-hush.md).
+- **Prototype:** the look and feel of the game is prototyped in [`spikes/feel.html`](spikes/feel.html), as a design reference only.
+- **Design:** [`docs/planning/12-hush-game-design.md`](docs/planning/12-hush-game-design.md).
 
 ## Built with Kiro
 
-Specs, steering, hooks and MCP settings live in [`.kiro/`](.kiro/). The write-up is in [docs/kiro-writeup.md](docs/kiro-writeup.md).
+Specs, steering, hooks, a custom agent and MCP settings live in [`.kiro/`](.kiro/). The full story, including what property tests caught and where Kiro surprised us, is in [`docs/kiro-writeup.md`](docs/kiro-writeup.md).
+
+## Prior art, and how HUSH differs
+
+Data over sound is not new: [ggwave](https://github.com/ggerganov/ggwave) and its app Waver (the modem we use), [Nedagram](https://github.com/shayanb/Nedagram) (offline text over sound between two people), Chirp (SDK withdrawn after Sonos bought it in 2020) and Quiet.js. Phone party games like Jackbox, Among Us and Werewolf apps need internet, a shared screen or a room code.
+
+HUSH is a game played **through** sound: one speaker for the whole room, a private secret for each phone inside one public broadcast, and sound as a move in the game itself (the Curse).
 
 ## Credits and disclosure
 
-- Data-over-sound modem: [ggwave](https://github.com/ggerganov/ggwave) by Georgi Gerganov (MIT).
-- `spikes/` holds throwaway test code written during planning. It is not part of the product.
-- Planning docs, steering drafts, `spikes/` and `docs/research/` were prepared before Kiro credits arrived, with help from Claude and Gemini (Antigravity). Product code in `src/` is built with Kiro; see [docs/kiro-writeup.md](docs/kiro-writeup.md).
+- Modem: [ggwave](https://github.com/ggerganov/ggwave) by Georgi Gerganov (MIT). Fonts: Cinzel and Inter (SIL OFL), self-hosted.
+- Product code in `src/` is built with Kiro. Planning docs, `spikes/` (prototypes and simulations), `examples/`, icons and research were made with Claude Code and Gemini (Antigravity). Every exception is listed in [`docs/kiro-writeup.md`](docs/kiro-writeup.md).
 
 ## Licence
 

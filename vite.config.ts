@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => ({
     },
   },
   test: {
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.ts', 'examples/**/*.test.ts'],
     testTimeout: 30_000,
   },
 }));

@@ -51,7 +51,7 @@ for (const [name, make] of Object.entries(jams)) {
       const sig = toF(new Int8Array(gg.encode(inst, msg, NORMAL, 10)));
       const jam = make(sig.length);
       const k = (rms(sig) / rms(jam)) * 10 ** (jsrDb / 20);
-      if (decodes(sig.map((v, i) => v + jam[i] * k), msg)) ok++;
+      if (decodes(sig.map((v, i) => v + jam[i]! * k), msg)) ok++;
     }
     row.push(`${jsrDb} dB: ${ok}/${TRIES}`);
   }
