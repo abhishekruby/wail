@@ -283,6 +283,42 @@
       .badges { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
       .badge { font-size: 14px; background: rgba(255, 179, 71, 0.14); border: 1px solid rgba(255, 179, 71, 0.55); color: var(--candle); border-radius: 999px; padding: 6px 12px; animation: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
 
+      /* Hush ritual (R35): the room goes quiet while the Ghost speaks */
+      .hush {
+        position: fixed;
+        inset: 0;
+        z-index: 35;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 24px;
+        text-align: center;
+        background: radial-gradient(circle at 50% 45%, rgba(10, 22, 14, 0.9) 0%, rgba(5, 6, 5, 0.97) 70%);
+        backdrop-filter: blur(6px);
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.35s, visibility 0.35s;
+      }
+      .hush.on { opacity: 1; visibility: visible; }
+      .hush-icon { font-size: 54px; }
+      .hush-word { font: 700 clamp(64px, 20vw, 140px) / 1 var(--display); letter-spacing: 0.18em; color: var(--text); text-shadow: 0 0 40px rgba(124, 255, 158, 0.35); }
+      .hush.on .hush-word { animation: breathe 1.6s ease-in-out infinite; }
+      .hush-sub { font-size: 17px; color: var(--muted); max-width: 28ch; }
+      .hush .curse-btn {
+        margin-top: 18px;
+        min-height: 52px;
+        padding: 0 22px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 92, 92, 0.7);
+        background: rgba(122, 31, 31, 0.55);
+        color: #ffd9d0;
+        font: 700 16px/1 var(--font);
+        cursor: pointer;
+      }
+      .hush .curse-btn[hidden] { display: none; }
+      .hush .curse-btn:focus-visible { outline: 3px solid var(--candle); outline-offset: 3px; }
       .flash { position: fixed; inset: 0; background: var(--red); opacity: 0; pointer-events: none; z-index: 45; }
       .flash.go { animation: flash 0.9s ease-out; }
       .shake { animation: shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
@@ -381,6 +417,13 @@
       <button class="btn" id="again">Play again</button>
       <p class="small" id="tease"></p>
     </section>
+
+    <div class="hush" id="hush" role="status" aria-live="assertive">
+      <div class="hush-icon" aria-hidden="true">🤫</div>
+      <div class="hush-word">HUSH</div>
+      <div class="hush-sub" id="hush-sub">Stay silent while the Ghost speaks</div>
+      <button class="curse-btn" id="hush-curse" hidden>🕯️ Curse the Ghost’s words</button>
+    </div>
 
     <div class="fate" id="fate" aria-live="assertive">
       <div class="big" id="fate-big"></div>

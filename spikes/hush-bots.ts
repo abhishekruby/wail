@@ -100,6 +100,14 @@ export class Bots {
     for (const b of this.bots) if (!this.isPossessed(b)) this.apply(b, s, 1);
   }
 
+  /** The Curse: whoever cursed is one of the players who lost their clue, so humans suspect them a little. */
+  cursed(seats: readonly number[]): void {
+    for (const b of this.bots) {
+      if (this.isPossessed(b)) continue;
+      for (const s of seats) if (s !== b) this.sus[b]![s]! += 0.9;
+    }
+  }
+
   /** A bot (not the accused, not the accuser) that already suspects the target, if any. */
   agreer(target: number, accuser: number, alive: ReadonlySet<number>): number | null {
     let best: number | null = null;

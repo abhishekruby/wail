@@ -1,4 +1,4 @@
-// HUSH prototype v4 (spike, not product code). One device: you + 4 bots at a candle-lit séance table.
+// HUSH prototype v5 (spike, not product code). v5: Hush ritual (R35) and the Curse (R36). One device: you + 4 bots at a candle-lit séance table.
 // Scene: spikes/hush-scene.ts. Sound and the Ghost's real modem voice: spikes/hush-audio.ts.
 // Rules: real roles and win check from src/game/rules, clue engine spikes/hush-clues.ts, bots spikes/hush-bots.ts.
 // Design reference for Kiro (docs/planning/12-hush-game-design.md).
@@ -16,7 +16,8 @@ import { createScene } from './hush-scene';
 import * as sfx from './hush-audio';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const PACE = new URLSearchParams(location.search).has('fast') ? 0.15 : 1; // ?fast: for testing only
+const TEST = new URLSearchParams(location.search);
+const PACE = TEST.has('fast') ? 0.15 : 1; // ?fast: for testing only
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms * PACE));
 const rand = (n: number) => Math.floor(Math.random() * n);
 const pick = <T>(xs: readonly T[]): T => xs[rand(xs.length)]!;
@@ -181,10 +182,10 @@ function holdToSee(label: string, fill: () => void, minMs = 1000): Promise<void>
     seal.focus();
   });
 }
-function fillFate(big: string, cls: 'red' | 'green' | 'clue', why: string): void {
+function fillFate(big: string, cls: 'red' | 'green' | 'clue' | 'curse', why: string): void {
   const b = $('fate-big');
   b.textContent = big;
-  b.className = `big ${cls === 'clue' ? 'green clue' : cls}`;
+  b.className = `big ${cls === 'clue' ? 'green clue' : cls === 'curse' ? 'red clue' : cls}`;
   $('fate-why').textContent = why;
 }
 
@@ -231,6 +232,30 @@ function jolt(possessed: boolean): void {
   if (possessed) hud.classList.add('shake');
 }
 
+/** Hush ritual (R35): every phone shows HUSH while the Ghost speaks; talking can drown out a clue. */
+async function hush(voice: () => Promise<void>, sub = 'Stay silent while the Ghost speaks'): Promise<void> {
+  $('hush-sub').textContent = sub;
+  $('hush').classList.add('on');
+  sfx.vibrate(40);
+  try {
+    await sleep(700);
+    await voice();
+  } finally {
+    $('hush').classList.remove('on');
+    $<HTMLButtonElement>('hush-curse').hidden = true;
+  }
+}
+
+/** The Curse (R36): ghost-like tones from a player's phone, on top of the Ghost's voice. */
+function curseNoise(): void {
+  for (let k = 0; k < 3; k++) setTimeout(() => void sfx.ghostVoice(4), k * 260);
+  if (calm) return;
+  document.body.classList.remove('glitch');
+  void document.body.offsetWidth;
+  document.body.classList.add('glitch');
+  setTimeout(() => document.body.classList.remove('glitch'), 500);
+}
+
 // ---------------------------------------------------------------------
 // Varied text: no two nights sound the same
 // ---------------------------------------------------------------------
@@ -240,6 +265,7 @@ const GHOST_CHOSEN = ['One of you is not alone tonight.', 'Someone at this table
 const TAUNTS = [(n: string) => `${n}… I saw what you hid.`, (n: string) => `${n}, your candle trembles.`, () => 'Someone here is lying to you.', (n: string) => `Ask ${n} what they heard.`];
 const PRESSURE = ['You haven’t said a word. Why?', 'What’s your clue? Tell us.', 'You’re very quiet tonight…', 'Your hands are shaking. It’s you.'];
 const recent: string[] = [];
+let youCursed = false; // nobody asks a cursed player for their clue
 /** Pick a line nobody said in the last few messages. */
 function fresh(options: string[]): string {
   const left = options.filter((o) => !recent.includes(o));
@@ -253,7 +279,7 @@ const lineText = (l: Line): string => {
     case 'claim':
       return `My clue: ${words(l.s)}`;
     case 'accuse':
-      return l.target === YOU ? pick(PRESSURE) : fresh([`I don’t trust ${NAMES[l.target]!}.`, `${NAMES[l.target]!} is acting strange.`, `It’s ${NAMES[l.target]!}. I’m sure.`, `Watch ${NAMES[l.target]!}’s face.`, `${NAMES[l.target]!} changed the subject. Again.`, `My gut says ${NAMES[l.target]!}.`]);
+      return l.target === YOU ? fresh(PRESSURE.filter((p) => !(youCursed && p.includes('clue')))) : fresh([`I don’t trust ${NAMES[l.target]!}.`, `${NAMES[l.target]!} is acting strange.`, `It’s ${NAMES[l.target]!}. I’m sure.`, `Watch ${NAMES[l.target]!}’s face.`, `${NAMES[l.target]!} changed the subject. Again.`, `My gut says ${NAMES[l.target]!}.`]);
     case 'trust':
       return l.target === YOU ? 'I believe you.' : `${NAMES[l.target]!} is fine, I think.`;
     case 'defend':
@@ -324,6 +350,15 @@ async function game(): Promise<void> {
   const dealt = assignRoles(PLAYERS, Math.random);
   if (!dealt.ok) throw new Error(dealt.error);
   let state: GameState = dealt.state;
+  // ?role=possessed|human and ?curse: for testing only
+  const want = TEST.get('role');
+  if (want) {
+    const roles = [...state.roles];
+    const p = roles.indexOf('Possessed');
+    const target = want === 'possessed' ? YOU : p === YOU ? 1 : p;
+    [roles[p], roles[target]] = [roles[target]!, roles[p]!];
+    state = { ...state, roles };
+  }
   const myRole: Role = state.roles[YOU]!;
   const possessed = myRole === 'Possessed';
   const botSeats = [1, 2, 3, 4];
@@ -365,12 +400,8 @@ async function game(): Promise<void> {
   await say(pick(GHOST_CHOSEN), true);
 
   sfx.droneTo(0.03, 1);
-  await say('');
-  status('Shh…');
-  await sleep(1600);
-  status('The Ghost is talking to every phone');
-  await sfx.ghostVoice(10);
-  status('');
+  await say('When I speak, you hush.', true);
+  await hush(() => sfx.ghostVoice(10), 'Stay silent. Talking can drown out the Ghost.');
   sfx.droneTo(0.2, 2);
   sfx.vibrate([180, 90, 180, 90, 520]);
   step(0);
@@ -381,6 +412,8 @@ async function game(): Promise<void> {
 
   const challengeOrder = shuffle([...CHALLENGES]);
   let lastEvent: GhostEvent = 'none';
+  let curseUsed = false;
+  const possessedSeat = state.roles.indexOf('Possessed');
   for (let round = 1; ; round++) {
     let alive = aliveSet();
     const world: World = { roles: state.roles, alive };
@@ -415,28 +448,59 @@ async function game(): Promise<void> {
     // Clue
     step(1);
     let myClues: Statement[] = [];
+    // The Curse: the cursing phone and its neighbours at the table lose this clue (sound is local)
+    let cursed: number[] = [];
     if (dark !== YOU) {
       const won = await runChallenge(challengeOrder[(round - 1) % challengeOrder.length]!);
       score.challengesPlayed++;
       if (won) score.challengesWon++;
-      status('The Ghost is sending clues');
-      await sfx.ghostVoice(8);
-      status('');
-      sfx.vibrate([70, 60, 70]);
-      const n = event === 'double' && won ? 2 : 1;
-      for (let k = 0; k < n; k++) {
-        const c = makeClue(YOU, world, Math.random, !won);
-        if (c && !myClues.some((m) => JSON.stringify(m) === JSON.stringify(c))) myClues.push(c);
+      let curser = !curseUsed && possessedSeat !== YOU && alive.has(possessedSeat) && (TEST.has('curse') || Math.random() < 0.45) ? possessedSeat : -1;
+      await hush(async () => {
+        const voice = sfx.ghostVoice(8);
+        if (possessed && !curseUsed) {
+          const btn = $<HTMLButtonElement>('hush-curse');
+          btn.hidden = false;
+          btn.focus();
+          const r = await Promise.race([voice.then(() => 'done' as const), clicked(btn).then(() => 'curse' as const)]);
+          btn.hidden = true;
+          if (r === 'curse') {
+            curser = YOU;
+            curseNoise();
+          }
+        } else if (curser >= 0) setTimeout(curseNoise, 1500 * PACE);
+        await voice;
+      });
+      if (curser >= 0) {
+        curseUsed = true;
+        cursed = [curser - 1, curser, curser + 1].map((s) => (s + PLAYERS) % PLAYERS).filter((s) => alive.has(s) && s !== dark);
       }
-      const text = myClues.map(words).join('\n');
-      await holdToSee(myClues.length === 2 ? 'Hold to see your 2 clues' : 'Hold to see your clue', () =>
-        fillFate(text || 'The Ghost said nothing.', 'clue', possessed ? 'Your clue might be a lie. Use it.' : won ? 'Clues for humans are always true.' : 'A foggy clue. Still true, but vague.'),
-      );
-      pinClue(myClues.map(words).join(' '));
+      sfx.vibrate([70, 60, 70]);
+      if (cursed.includes(YOU)) {
+        await holdToSee('Hold to see your clue', () =>
+          fillFate(
+            'The Ghost’s words were cursed.',
+            'curse',
+            curser === YOU ? 'Your curse drowned your own clue too. Say it happened to you.' : 'A phone near you drowned out the Ghost. Whoever did it sits close to you.',
+          ),
+        );
+        pinClue('Cursed. No clue this round.');
+      } else {
+        const n = event === 'double' && won ? 2 : 1;
+        for (let k = 0; k < n; k++) {
+          const c = makeClue(YOU, world, Math.random, !won);
+          if (c && !myClues.some((m) => JSON.stringify(m) === JSON.stringify(c))) myClues.push(c);
+        }
+        const text = myClues.map(words).join('\n');
+        await holdToSee(myClues.length === 2 ? 'Hold to see your 2 clues' : 'Hold to see your clue', () =>
+          fillFate(text || 'The Ghost said nothing.', 'clue', possessed ? 'Your clue might be a lie. Use it.' : won ? 'Clues for humans are always true.' : 'A foggy clue. Still true, but vague.'),
+        );
+        pinClue(myClues.map(words).join(' '));
+      }
     }
     for (const b of botSeats) {
-      if (alive.has(b) && b !== dark && Math.random() < 0.5) bots.readClue(b, makeClue(b, world, Math.random, Math.random() < 0.3));
+      if (alive.has(b) && b !== dark && !cursed.includes(b) && Math.random() < 0.5) bots.readClue(b, makeClue(b, world, Math.random, Math.random() < 0.3));
     }
+    if (cursed.length) bots.cursed(cursed);
 
     if (event === 'silence') {
       const t = document.createElement('div');
@@ -453,7 +517,7 @@ async function game(): Promise<void> {
     // Talk
     step(2);
     bots.newRound();
-    await discussion(alive, myClues);
+    await discussion(alive, myClues, cursed);
 
     // Vote
     step(3);
@@ -476,7 +540,7 @@ async function game(): Promise<void> {
       sfx.heartbeat(0.6 + k * 0.2);
       await sleep(650 - k * 120);
     }
-    await sfx.ghostVoice(3);
+    await hush(() => sfx.ghostVoice(3));
     scene.clearArrows();
     if (caught) {
       sfx.scream();
@@ -540,8 +604,17 @@ async function game(): Promise<void> {
     return won;
   }
 
-  async function discussion(alive: ReadonlySet<number>, myClues: Statement[]): Promise<void> {
+  async function discussion(alive: ReadonlySet<number>, myClues: Statement[], cursed: readonly number[]): Promise<void> {
+    youCursed = cursed.includes(YOU);
     await say('Talk! Who is possessed?');
+    // Cursed players say so first; the curser (if a bot) blends in by saying the same
+    for (const b of shuffle(cursed.filter((s) => s !== YOU))) {
+      talk(b);
+      chat('bot', NAMES[b]!, fresh(['I got nothing! Something drowned out the Ghost.', 'My clue is gone. Someone cursed it.', 'Nothing came through. Who was making that noise?']));
+      await sleep(900);
+    }
+    if (cursed.includes(YOU)) chat('me', 'You', 'My clue is gone too!');
+    if (cursed.length) chat('ghost', '', '👻 Someone at this table cursed my words.');
     const timer = document.createElement('div');
     timer.className = 'timer';
     const chips = document.createElement('div');
@@ -638,7 +711,8 @@ async function game(): Promise<void> {
       lastBot = b;
       return b;
     };
-    const pressure = shuffle([...PRESSURE]); // each pressure line at most once per round
+    // each pressure line at most once per round; nobody asks a cursed player for their clue
+    const pressure = shuffle(PRESSURE.filter((p) => !(youCursed && p.includes('clue'))));
     let left = TALK_SECONDS;
     const stopHeart = sfx.heartLoop(() => 60 + (TALK_SECONDS - left) * 2, 0.4);
     let nextBot = 2;

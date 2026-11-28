@@ -68,7 +68,7 @@ Create a spec named 04-hush-app for HUSH. Source of truth: the "Screens" and "La
 Scope: src/main.tsx, src/ui/ (not src/ui/table/), index.html, public/.
 1. App shell in Preact: Title (HUSH logo, Play alone, Play with friends, How to play, How does the Ghost talk?, settings), How to play (4 slides, skippable), Settings (sound, calm mode, language), and screen routing without a router library. Play alone and Play with friends open placeholder screens that later specs fill.
 2. i18n: src/ui/i18n/en.ts and src/ui/i18n/hi.ts with identical keys, typed so a missing key fails the typecheck; language chosen on the title screen and remembered on the device (R37).
-3. Ghost voice (R33): one component that shows a Ghost line plus exactly one button for the next step. Cases: mic blocked, sound off or muted, nobody joined, offline first load, browser without Web Audio. The lines are playful and short; the button text is plain.
+3. Ghost voice (R33): one component that shows a Ghost line plus exactly one button for the next step. Cases: mic blocked, sound off or muted, nobody joined, offline first load, browser without Web Audio, browser without WebGL (the game still runs on the 2D table). The lines are playful and short; the button text is plain.
 4. "How does the Ghost talk?" (R34): 5 short animated cards (frames, whitening, CRC check, broadcast repeats, one key per player), plain words.
 5. Calm mode: no flashing, shaking or jump-scare anywhere; also follows prefers-reduced-motion.
 6. HUSH branding: page title, theme colour, favicon and the icons in public/icons/ (already there), fonts with @fontsource/cinzel and @fontsource/inter (already installed).
@@ -89,7 +89,8 @@ Scope: src/ui/table/ only.
 2. Controls the game needs: setNames, figure(i, 'idle' | 'talk' | 'gone' | 'possessed'), candle(i, on), focus(i), addArrow(from, to) / clearArrows for votes, orb('green' | 'red' | 'gold'), dispose().
 3. Low-power mode (R38): a pure function shouldGoLowPower(frameTimes) in src/ui/table/frame-rate.ts decides when the frame rate stayed under 40 FPS for 3 seconds; low power removes bloom and most particles and is reported once through a callback.
 4. Calm mode: no camera shake and no flashes.
-5. Portrait and landscape both look right from 360 px wide phones to desktop.
+5. No WebGL (some browsers, locked-down laptops): show a simple 2D candle table in CSS with the same controls instead of crashing, and report it once through the same callback. (Found Nov 28: the prototype crashes outright without WebGL.)
+6. Portrait and landscape both look right from 360 px wide phones to desktop.
 
 Tests: tests/ui/R38.low-power.prop.test.ts for shouldGoLowPower (never triggers on a steady 60 FPS, always triggers after 3 s under 40 FPS, never triggers twice).
 ```
