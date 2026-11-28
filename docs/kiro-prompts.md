@@ -1,3 +1,5 @@
+> **Nov 28: superseded for HUSH.** Use `docs/kiro-prompts-hush.md`. The prompts below are kept as history (1–6 were run; Séance 7–10 were replaced by HUSH H6–H9).
+
 # Kiro prompts, Phase 1 (ready for when credits arrive)
 
 Paste these into Kiro, one at a time, in order. They point Kiro at the PRD and steering instead of restating them, so the specs stay consistent with the plan. Keep this file: the write-up can quote it to show how the specs were driven.

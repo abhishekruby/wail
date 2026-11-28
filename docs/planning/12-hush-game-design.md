@@ -1,6 +1,6 @@
-# 12 · HUSH game design (v3)
+# 12 · HUSH game design (v5)
 
-Status: Nov 26, 2026. Replaces `11-seance-game-design.md` (the Séance draft). Name chosen by Abhishek: **HUSH**. The feel prototype is `spikes/feel.html` (one device, you + 4 bots). v4 (Nov 27) adds the look and pacing Kiro should copy: a first-person seat at the table with hooded figures, bloom glow, a step bar (Role, Clue, Talk, Vote), the clue pinned during talk, a Ready + 3-2-1 before each challenge, bots that pressure a quiet player, a Defend button, ghost taunts, a cinematic reveal (all candles dim but the accused, heartbeat, then a glitch jump-scare and red eyes when the Possessed is caught), and 35-second talk for Play alone. Kiro builds the product from this page; the prototype is a design reference, not product code.
+Status: Nov 26, 2026. Replaces `11-seance-game-design.md` (the Séance draft). Name chosen by Abhishek: **HUSH**. The feel prototype is `spikes/feel.html` (one device, you + 4 bots). v4 (Nov 27) adds the look and pacing Kiro should copy: a first-person seat at the table with hooded figures, bloom glow, a step bar (Role, Clue, Talk, Vote), the clue pinned during talk, a Ready + 3-2-1 before each challenge, bots that pressure a quiet player, a Defend button, ghost taunts, a cinematic reveal (all candles dim but the accused, heartbeat, then a glitch jump-scare and red eyes when the Possessed is caught), and 35-second talk for Play alone. v5 (Nov 28) adds the Hush ritual, the Curse, Hindi + English, accessibility, low-power mode and the full screen list; see the sections below and `13-gap-analysis.md`. Kiro builds the product from this page; the prototype is a design reference, not product code.
 
 ## One line
 
@@ -28,6 +28,19 @@ Sound is one-way after joining, so the design never needs a phone to talk back e
 4. **Dawn:** after **2 votes** the candles burn out. If the Possessed is still at the table, the Ghost wins.
 5. **End:** winner, every role, XP gained, level bar, new badges, a teaser for the next game.
 
+## The Hush ritual (v5)
+
+Whenever the Ghost is about to speak (roles, clues, events, reveal), every phone shows **HUSH** with a finger-to-lips icon, vibrates once, and the Ghost's line says "Hush…". Players must stay silent until the sound ends. The reason is real: speech covers part of the 2 to 6 kHz band the Ghost uses, so talking can cost someone their clue. In Play alone the screen does the same, so the habit is learned before the first real game.
+
+## The Curse (v5)
+
+Once per game, a Possessed player may tap **Curse** while the Ghost is speaking. Their phone then plays ghost-like tones (random ggwave bursts at full volume) for as long as the Ghost speaks. Phones near the cursed phone fail to decode that clue; phones further away still get theirs.
+
+- A phone that missed a clue shows "The Ghost's words were cursed." when the next Ghost message arrives, so it knows to say so out loud.
+- Nobody is told who cursed. The table must work out who sat near the phones that lost their clue.
+- Play alone: a Possessed bot may curse once; the in-memory waveform sent to the cursed players' decoders is mixed with the same tones, so the effect is the real modem failing, not a fake message.
+- Simulated (`docs/field-tests.md`, Nov 28): tones as loud as the Ghost block a 64 B frame 10/10; at one tenth the power, 3/10. Real-room test pending.
+
 ## Clue types
 
 | Clue | Clear or foggy | Example |
@@ -41,6 +54,19 @@ Sound is one-way after joining, so the design never needs a phone to talk back e
 Rules: a clue never names the player receiving it or a player already out. Humans' clues are always true. Checked over 4,000 random games (`spikes/hush-clues.ts`).
 
 **With friends**, the Ghost cannot know who won a challenge (phones do not send back). So the clue broadcast carries, for each player, one AES-GCM box with both a clear and a foggy clue (about 6 bytes + 16-byte tag); the phone shows the clear one only if its own challenge was won. For 5 players this is about 180 bytes: 2 data frames.
+
+## Game messages (HUSH, multiplayer)
+
+The first payload byte is the type. Every message goes through the existing pipeline (split into frames, CRC-16 per frame, CRC-32 per message, a new salt per repeat). Kiro's spec design picks the exact byte layout within these limits: each message fits in at most 3 data frames for 8 players, and per-player parts are found by the 4-byte key fingerprint and sealed with that player's AES-GCM key and a deterministic IV (`ivFor(type, round, candle)`), so no IV is sent on the air.
+
+| Type | Sent by | Holds |
+| --- | --- | --- |
+| join | each phone, once | its 65-byte ECDH public key |
+| roles | Ghost | game id; for each player: fingerprint + sealed role (a Possessed player also gets the other Possessed candle) |
+| hush | Ghost | round and what comes next (roles, clue, reveal, end), sent before every other Ghost message (R35) |
+| clue | Ghost | round, event of the round; for each player still in: fingerprint + one sealed box holding the clear clue and the foggy clue (none for a Blackout target; two clear clues on Double) |
+| reveal | Ghost | the candle voted out and its role |
+| end | Ghost | winner, every role, whether it was dawn |
 
 ## Balance (simulated, 3,000 bot games each)
 
@@ -61,6 +87,28 @@ Humans win a bit more often, which suits a party game. 6 to 8 players (2 Possess
 - **Progress:** XP, levels and badges (First win, Sharp eye, Master liar, Perfect memory, Ghost friend), saved on the device. A teaser on the end screen ("Can you win as the Possessed?").
 - **Social proof in the room:** every phone buzzes at the same second.
 
+## Screens (every state must be designed)
+
+| Screen | What it holds |
+| --- | --- |
+| Title | HUSH logo, Play alone, Play with friends, How to play, How does the Ghost talk?, settings (sound, calm mode, language) |
+| How to play | 4 short slides, skippable |
+| Play with friends | Be the Ghost / Join, then the candle circle as players join |
+| Table (in game) | first-person 3D table, name tags, step bar (Role, Clue, Talk, Vote), status line, pinned clue, chat (Play alone), action buttons |
+| Hold to see | role or clue, visible only while held |
+| Challenge | song, knocks or catch; Ready + 3-2-1; result |
+| Reveal | candles dim, heartbeat, HUMAN or POSSESSED; jump-scare on a caught Possessed (none in calm mode) |
+| End | winner, every role, XP, level bar, badges, Play again, teaser |
+| Errors and empty states | Ghost-voiced line + one button (R33) |
+| How does the Ghost talk? | short animated explainer (R34) |
+
+## Languages, accessibility, speed
+
+- English and Hindi. Every string lives in one file per language; a Kiro hook keeps them in sync.
+- Every sound event also appears as text and vibrates where supported. Calm mode removes flashing, shaking and the jump-scare. Buttons are at least 48 px, labelled for screen readers. Roles use shape and word as well as colour.
+- 60 FPS target on a mid-range Android; if the frame rate stays under 40 FPS for 3 seconds, switch to low-power mode (no bloom, fewer particles) and say so once.
+- Installable PWA; works in airplane mode after the first load.
+
 ## New requirements (add to the PRD)
 
 | ID | Requirement |
@@ -72,11 +120,16 @@ Humans win a bit more often, which suits a party game. 6 to 8 players (2 Possess
 | R32 | WHEN a game ends, THE SYSTEM SHALL add XP (50 played, +120 win, +40 per challenge won, +60 per correct vote), update the level (300 XP each) and award new badges, stored only on the device. |
 | R33 | WHEN anything goes wrong or a screen is empty (mic blocked, sound off, no one joined, offline first load), THE Ghost SHALL say it in one short, playful line with one plain next step and a button for that step. |
 | R34 | THE app SHALL include "How does the Ghost talk?": a short explainer (frames, whitening, CRC, broadcast repeats, per-player keys) for learners, linked from the title screen. |
+| R35 | WHEN the Ghost is about to broadcast, it SHALL first send a short hush frame; every phone that hears it SHALL show HUSH and vibrate, and clear it when the broadcast ends. |
+| R36 | WHILE the Ghost is broadcasting a clue, a Possessed player who has not yet cursed SHALL be able to tap Curse once per game; the phone SHALL play ghost-like tones until the broadcast ends. A phone that missed a clue SHALL say it was cursed when the next Ghost message arrives. |
+| R37 | THE app SHALL offer English and Hindi, chosen on the title screen and remembered on the device. |
+| R38 | IF the frame rate stays below 40 FPS for 3 seconds, THEN THE SYSTEM SHALL switch to low-power mode and tell the player once. |
 
-## Scope with the credits we have (about 50 on Dec 1)
+## Scope with the credits (50 free on Dec 1, then 4,000 from the hackathon)
 
 1. **Must:** Play alone (bots, challenges, clues, voting arrows, dawn), the 3D table, HUSH branding, offline PWA, live URL.
 2. **Should:** real multiplayer join + roles + clues over sound (specs 03 key exchange, 05 broadcast, 10 messages).
-3. **Could:** events, XP and badges, 6–8 players.
+3. **Should:** the Curse, Hindi, events, XP and badges.
+4. **Could:** 6–8 players.
 
 If credits run short, Play alone ships first: it is what a judge will try alone on a laptop.
