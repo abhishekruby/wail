@@ -1,57 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <!-- HUSH app icon: a hooded ghost whose face is a candle flame, speaking in sound waves.
-       Full-bleed for maskable PWA use; the flame and waves sit well inside the central 80% circle. -->
+  <!-- HUSH app icon: a hooded watcher with glowing eyes and a candle, like the figures at the table.
+       Full-bleed for maskable PWA use; hood tip, eyes and flame sit inside the central 80% circle. -->
   <defs>
-    <radialGradient id="room" cx="50%" cy="52%" r="60%">
-      <stop offset="0%" stop-color="#2a1a06" />
-      <stop offset="45%" stop-color="#0c0b07" />
-      <stop offset="100%" stop-color="#050605" />
-    </radialGradient>
-    <linearGradient id="hood" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#16231a" />
-      <stop offset="100%" stop-color="#070a08" />
-    </linearGradient>
-    <radialGradient id="cavity" cx="50%" cy="62%" r="62%">
-      <stop offset="0%" stop-color="#3a2408" />
-      <stop offset="55%" stop-color="#0a0603" />
-      <stop offset="100%" stop-color="#010101" />
-    </radialGradient>
-    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fff6d6" />
-      <stop offset="35%" stop-color="#ffcf6b" />
-      <stop offset="75%" stop-color="#ffb347" />
-      <stop offset="100%" stop-color="#ff7a1a" />
-    </linearGradient>
-    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="10" result="b" />
-      <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-    </filter>
-    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="4" result="b" />
-      <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-    </filter>
+    <radialGradient id="bg" cx="50%" cy="80%" r="75%"><stop offset="0%" stop-color="#3a2307"/><stop offset="50%" stop-color="#0d0a06"/><stop offset="100%" stop-color="#030303"/></radialGradient>
+    <linearGradient id="robe" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c2a20"/><stop offset="100%" stop-color="#050605"/></linearGradient>
+    <radialGradient id="face" cx="50%" cy="40%" r="60%"><stop offset="0%" stop-color="#000"/><stop offset="100%" stop-color="#020202"/></radialGradient>
+    <linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff6d6"/><stop offset="50%" stop-color="#ffcf6b"/><stop offset="100%" stop-color="#ff7a1a"/></linearGradient>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
   </defs>
-
-  <rect width="512" height="512" fill="url(#room)" />
-
-  <!-- hood, running off the bottom edge -->
-  <path d="M256 84 C170 84 128 166 124 262 C120 346 104 430 80 512 L432 512 C408 430 392 346 388 262 C384 166 342 84 256 84 Z"
-        fill="url(#hood)" stroke="#56a86e" stroke-width="7" stroke-opacity="0.9" filter="url(#soft)" />
-  <!-- face cavity -->
-  <path d="M256 146 C200 146 176 200 176 266 C176 330 208 374 256 374 C304 374 336 330 336 266 C336 200 312 146 256 146 Z"
-        fill="url(#cavity)" />
-
-  <!-- sound waves: the ghost speaks -->
-  <g fill="none" stroke="#7cff9e" stroke-linecap="round" filter="url(#soft)">
-    <path d="M206 232 A62 62 0 0 0 206 320" stroke-width="9" />
-    <path d="M306 232 A62 62 0 0 1 306 320" stroke-width="9" />
-    <path d="M190 214 A86 86 0 0 0 190 338" stroke-width="7" stroke-opacity="0.55" />
-    <path d="M322 214 A86 86 0 0 1 322 338" stroke-width="7" stroke-opacity="0.55" />
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- pointed hood and robe -->
+  <path d="M256 60 C232 86 168 120 150 210 C138 280 118 400 72 512 L440 512 C394 400 374 280 362 210 C344 120 280 86 256 60 Z" fill="url(#robe)" stroke="#56a86e" stroke-opacity="0.7" stroke-width="5"/>
+  <path d="M256 128 C206 140 186 190 186 240 C186 292 214 330 256 338 C298 330 326 292 326 240 C326 190 306 140 256 128 Z" fill="url(#face)"/>
+  <!-- glowing eyes -->
+  <g filter="url(#glow)" fill="#7cff9e">
+    <ellipse cx="226" cy="238" rx="15" ry="8" transform="rotate(12 226 238)"/>
+    <ellipse cx="286" cy="238" rx="15" ry="8" transform="rotate(-12 286 238)"/>
   </g>
-
-  <!-- the flame -->
-  <g filter="url(#glow)">
-    <path d="M256 190 C276 222 290 250 290 278 C290 304 275 322 256 322 C237 322 222 304 222 278 C222 250 236 222 256 190 Z" fill="url(#flame)" />
-    <path d="M256 240 C265 256 270 270 270 284 C270 298 264 306 256 306 C248 306 242 298 242 284 C242 270 247 256 256 240 Z" fill="#fff9e8" />
-  </g>
+  <!-- candle held in front -->
+  <rect x="238" y="392" width="36" height="120" rx="5" fill="#efe6cf"/>
+  <g filter="url(#glow)"><path d="M256 330 C268 350 274 364 274 376 C274 388 266 396 256 396 C246 396 238 388 238 376 C238 364 244 350 256 330 Z" fill="url(#fl)"/></g>
 </svg>
