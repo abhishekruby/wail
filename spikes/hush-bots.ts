@@ -101,10 +101,10 @@ export class Bots {
   }
 
   /** The Curse: whoever cursed is one of the players who lost their clue, so humans suspect them a little. */
-  cursed(seats: readonly number[]): void {
+  cursed(seats: readonly number[], weight = 0.5): void {
     for (const b of this.bots) {
       if (this.isPossessed(b)) continue;
-      for (const s of seats) if (s !== b) this.sus[b]![s]! += 0.9;
+      for (const s of seats) if (s !== b) this.sus[b]![s]! += weight;
     }
   }
 

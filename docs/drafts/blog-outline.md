@@ -1,3 +1,5 @@
+> **Nov 28: Wail-era draft.** Rewrite for HUSH in the Presentation phase. There is no Kiro Crew app (dropped Nov 28); remove those lines.
+
 # dev.to Blog Post Outline · Wail
 
 - **Working title options:**

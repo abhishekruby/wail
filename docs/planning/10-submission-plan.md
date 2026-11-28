@@ -7,7 +7,7 @@ All items come from the official rules: https://kiroween.devpost.com/rules
 | Field | Value |
 | --- | --- |
 | Category | Resurrection |
-| Bonus prizes | Best Kiro Crew App (link `wail-nightwatch`), Bonus Blog, Social Blitz. Best Demo is automatic for the top 10%. |
+| Bonus prizes | Bonus Blog, Social Blitz. Best Demo is automatic for the top 10%. No Kiro Crew app (dropped Nov 28, see doc 13). |
 | Official deadline | Dec 4, 2026, 2:00 PM PT = Dec 5, 3:30 AM IST |
 | Our deadline | Dec 3, 2026, 11:00 PM IST |
 
@@ -55,8 +55,8 @@ Audio: keep the modem sound, it is the ghost's voice, but lower it in the edit s
 - [ ] Live URL works with no login on Android Chrome and desktop Chrome
 - [ ] Description of features and how they work, with a "Prior art" paragraph naming ggwave, Chirp, Nedagram, Waver and internet-based phone party games, and how Wail differs
 - [ ] Testing instructions for judges start with Play alone: "On one laptop, tap Play alone"
-- [ ] Kiro write-up: surfaces used (IDE, CLI, Crew) and how they differed; custom agent; hooks; specs vs vibe coding; steering strategy; MCP; property-based testing and what it caught; powers if used
-- [ ] Category and bonus boxes ticked; `wail-nightwatch` repo linked
+- [ ] Kiro write-up: surfaces used (IDE, CLI, Web if tried) and how they differed; custom agent; hooks; specs vs vibe coding; steering strategy; MCP; property-based testing and what it caught; powers if used
+- [ ] Category and bonus boxes ticked
 - [ ] dev.to blog post saying it was written for the Kiroween 2026 hackathon
 - [ ] Social post beginning with #KiroweenHackathon26, naming a favourite Kiro feature and how it changed your approach
 - [ ] Credits requested by Dec 1, 12:00 PM PT and redeemed by Dec 4

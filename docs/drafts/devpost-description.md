@@ -1,3 +1,5 @@
+> **Nov 28: Wail-era draft.** Rewrite for HUSH in the Presentation phase. There is no Kiro Crew app (dropped Nov 28); remove those lines.
+
 # Wail
 
 > **Draft (Gemini, checked by Claude Code on Nov 25).** Every feature below must actually work before this is submitted; delete any line whose feature didn't ship. Fill every `[TBD]` from real results.

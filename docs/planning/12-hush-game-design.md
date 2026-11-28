@@ -40,6 +40,13 @@ Once per game, a Possessed player may tap **Curse** while the Ghost is speaking.
 - Nobody is told who cursed. The table must work out who sat near the phones that lost their clue.
 - Play alone: a Possessed bot may curse once; the in-memory waveform sent to the cursed players' decoders is mixed with the same tones, so the effect is the real modem failing, not a fake message.
 - Simulated (`docs/field-tests.md`, Nov 28): tones as loud as the Ghost block a 64 B frame 10/10; at one tenth the power, 3/10. Real-room test pending.
+- **It is a gamble, by design** (`spikes/balance-sim.test.ts`, 5 bots, 5,000 games per row, Nov 28). If nobody reacts, the Curse is strong: the Possessed wins 60% instead of 49%. But the curser is always one of the 3 players who lost their clue. The more the table suspects those 3, the worse it gets for the Possessed:
+
+  | Table reaction (extra suspicion on the 3 cursed seats) | +0 | +0.3 | +0.5 | +0.9 | +1.5 |
+  | --- | --- | --- | --- | --- | --- |
+  | Possessed wins (no Curse: 49%) | 60% | 50% | 42–44% | 30% | 20% |
+
+  The bots react with +0.5, a modest risk. In a real room, the Possessed must hide where the noise comes from (a sleeve, under the table), and a sharp table will catch them.
 
 ## Clue types
 
@@ -76,7 +83,7 @@ The first payload byte is the type. Every message goes through the existing pipe
 | Clues only for challenge winners (50%), more vote doubt | 15–21% | 23–28% |
 | Plus **dawn after 2 votes** (chosen) | **37%** | 27% |
 
-Humans win a bit more often, which suits a party game. 6 to 8 players (2 Possessed) need their own vote limit; simulate before shipping.
+Humans win a bit more often, which suits a party game. **Re-run Nov 28** with a saved, all-bot table (`spikes/balance-sim.test.ts`, 5 bots, 7 lines of talk per round, bots get a clue half the time): the Possessed wins **49%** with the dawn rule. The 37% above came from an earlier run whose script was not kept. Use the saved script from now on. 6 to 8 players (2 Possessed) need their own vote limit; simulate before shipping.
 
 ## Why people play again (psychology)
 

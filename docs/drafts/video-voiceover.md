@@ -1,3 +1,5 @@
+> **Nov 28: Wail-era draft.** Rewrite for HUSH in the Presentation phase. There is no Kiro Crew app (dropped Nov 28); remove those lines.
+
 # Wail · Demo Video Voiceover & Captions (2:50)
 
 Matches the shot table in `docs/planning/10-submission-plan.md` exactly.
