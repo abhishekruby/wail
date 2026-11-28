@@ -1,3 +1,5 @@
+> **Nov 28: HUSH icons replace these.** The HUSH app icons live in `public/icons/` (`icon.svg` 512 px maskable source, `icon-512.png`, `icon-192.png`, `apple-touch-icon.png` 180 px, `favicon.svg`, `favicon-32.png`). Design: a hooded ghost whose face is a candle flame (`--candle` #ffb347), speaking in sound waves (`--green` #7cff9e) on `--bg` #050605; all key shapes sit inside the central 80% circle so maskable crops keep them. PNGs are rendered from the SVGs with headless Chrome. The Wail assets below are kept as history; the og-card and Devpost cover are redone for HUSH later.
+
 # Wail Brand & Social Assets
 
 Hand-coded vector SVG assets and locally rasterized PNG exports matching Wail's **"1990s modem terminal at midnight"** design system (`docs/planning/07-ux-design-and-wireframes.md`). Zero external images, embedded web fonts, or third-party graphics are used.
