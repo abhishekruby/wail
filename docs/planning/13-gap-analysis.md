@@ -1,115 +1,140 @@
 # 13 · Gap analysis: what stops HUSH from winning (Nov 28, 2026)
 
-Sources: the official rules (read Nov 28 at kiroween.devpost.com/rules), the two Devpost judge emails (Nov 23, Nov 26), last year's winners (kiroween-2025.devpost.com), and an audit of this repo at commit f1c64db.
+**Goal: win a cash prize.** Target 10/10 in Impact, Design and Innovation first, Kiro use alongside, and Presentation last.
+
+Sources:
+- the official rules (read Nov 28 at kiroween.devpost.com/rules)
+- the two Devpost judge emails (Nov 23 and Nov 26)
+- last year's winners (kiroween-2025.devpost.com)
+- an audit of this repo at commit f1c64db
+- checked facts in `docs/research/hush-impact-facts.md`
 
 ## 1. The bar
 
-**How we are scored.** Stage One is pass/fail: does the project fit the theme and really use Kiro? "Insufficient use of Kiro will result in disqualification." Stage Two has five criteria, 10 points each:
+**How we are scored.** Stage One is pass/fail: does the project fit the theme, and does it really use Kiro? "Insufficient use of Kiro will result in disqualification." Stage Two has five criteria, 10 points each:
 
 | Criterion | What the rules actually ask |
 | --- | --- |
-| Potential Impact | A credible case for a real problem and a real audience. Is it useful, intuitive and accessible? "Would someone actually use this?" |
+| Potential Impact | A credible case for a real problem and a real audience. Useful, intuitive, accessible. "Would someone actually use this?" |
 | Technological Implementation | How thoroughly and skilfully Kiro is used. A thoughtful AI strategy, a variety of Kiro tools, deep understanding, experimentation. |
 | Design | A complete, coherent product, "not just a technical proof of concept". Intuitive, polished, intentional. |
 | Innovation | A creative, new concept that differs from existing ones. Unusual technologies combined in a unique way. |
 | Presentation | The video shows it working end to end. The pitch says what problem it solves, for whom, and why it matters. Creative and memorable. |
 
-**What last year's winners did.**
+**Cash prizes we can win** (one overall or one category prize, plus any bonuses):
+- 1st, 2nd or 3rd overall ($30k, $20k, $10k)
+- Best Resurrection ($5k)
+- Best Demo ($1k): the best Presentation score among the top 10% overall
+- Best Kiro Crew App ($1k): judged only among the top 50
 
-| Winner | Why it won |
-| --- | --- |
-| **InteractionKit**, 1st overall | A template that makes Kiro better for everyone else: hooks that wire up a new gesture automatically, steering, Context7 MCP, and two apps built on top. It outlives the hackathon. |
-| **Faxi**, Best Resurrection | Fax machines for offline seniors in Japan. It solves a real problem for a named audience, and it is live: judges can send a real fax and get one back. It had 16 specs, 4 hooks and 2 custom MCP servers, each described with what it did. |
+We are not eligible for Startup, Student or Ghost of Kiroween Past: this is Abhishek's first Kiroween, and he is a working professional.
 
-Both had a working product judges could try, a one-line problem, and a Kiro write-up that lists every surface and what it caught or saved.
+**What last year's winners did:**
+- **InteractionKit (1st overall).** A template that makes Kiro better for everyone else: hooks that wire up a new gesture automatically, steering, Context7 MCP, and two apps built on top. It outlives the hackathon.
+- **Faxi (Best Resurrection).** Fax machines for offline seniors in Japan. It solves a real problem for a named audience, and it is live: judges can send a real fax and get one back. It had 16 specs, 4 hooks and 2 custom MCP servers, each described by what it did.
 
 ## 2. Scorecard
 
-These are honest scores if we submitted today, next to what is reachable by Dec 4.
-
-| Criterion | Today | Reachable | Main reason for today's score |
+| Criterion | Today | Target | Main reason for today's score |
 | --- | --- | --- | --- |
-| Impact | 3 | 8 | A party game with no stated problem. No real players yet. Multiplayer over sound is not proven at table distance. |
-| Tech (Kiro) | 5 | 9 | Specs and property tests are strong. But there are no hooks and no Powers, MCP use is not shown, the agent has never run, and Kiro has not built the game UI. |
-| Design | 1 | 8 | The live product is a placeholder ("WAIL · Environment works"). The whole game lives in `spikes/`, which we ourselves call "not product code". |
-| Innovation | 7 | 9 | Strong idea: one sound, heard by everyone, carries a different secret for each phone. Nothing shows it yet. |
-| Presentation | 0 | 8 | There is no video, no HUSH description, no screenshots and no cover yet. |
+| Impact | 3 | 10 | A party game with no stated problem. Multiplayer over sound is not proven at table distance. |
+| Tech (Kiro) | 5 | 10 | Specs and property tests are strong. But there are no hooks and no Powers, MCP use is not shown, the agent has never run, and Kiro has not built the game UI. |
+| Design | 1 | 10 | The live product is a placeholder. The game lives only in `spikes/`. |
+| Innovation | 7 | 10 | The idea is strong, but sound is only the cable, not part of the play. |
+| Presentation | 0 | 10 (last) | Nothing exists yet. |
 
 ## 3. Showstoppers (each one alone can lose the hackathon)
 
-| # | Gap | Evidence | Fix | Who |
-| --- | --- | --- | --- | --- |
-| S1 | **No product in `src/`.** | `src/main.tsx` shows a placeholder. HUSH exists only in `spikes/feel.*` and `hush-*.ts` (about 2,000 lines, written by Claude Code). | Kiro builds the real game in `src/` from specs, using the prototype as a design reference only. Copying the spikes into `src/` would break our Kiro-only rule and risk disqualification. | Kiro (credits) |
-| S2 | **Steering describes a different product.** | `product.md` says "Wail: Séance". `haunted-ui.md` asks for a green phosphor terminal in IBM Plex Mono, but HUSH uses Cinzel, a 3D candlelit table and bloom. | First Kiro prompt on Dec 1: Kiro rewrites `product.md` and `haunted-ui.md` from doc 12 (it did the same for Séance in prompt 6, so this also counts as Kiro usage). If we skip this, Kiro will build the wrong look. | Kiro (cheap) |
-| S3 | **Sound may not reach the table.** | Your own phone test (Samsung, iQOO): messages arrived only at hand distance. The kill test and field-test tables in `docs/field-tests.md` are still empty. | Measure today. It is free and needs no credits. If 1 m fails at full volume, change the design so the limit becomes a ritual: **"Place your phones in a circle around the Ghost."** Phones lie about 20 to 30 cm from it, like a séance circle, and the Ghost speaks to all of them from there. Joining already works at arm's length. | Abhishek + Claude |
-| S4 | **No live URL.** | Nothing is deployed. The rules require "a URL to your functional application". | Deploy to Vercel (or GitHub Pages) as soon as Kiro's first screen lands. Then redeploy on every push. | Claude |
-| S5 | **Credits are 4,000, not 50, but they arrive late.** | The rules say "one-time allotment of 4,000 Kiro credits", reviewed within 48 business hours. The code is expected Dec 1 or 2 and must be redeemed by Dec 4. | Have every Kiro prompt written and reviewed **before** Dec 1, so build time goes into building. Use the 50 free credits on Dec 1 for steering and specs (CLI + Haiku), and the 4,000 for the UI. Move our own deadline from Dec 3 to **Dec 4, 11 PM IST** (the official deadline is Dec 5, 3:30 AM IST). | Claude (prompts), Abhishek (redeem) |
+| # | Gap | Fix | Who |
+| --- | --- | --- | --- |
+| S1 | **No product in `src/`.** `src/main.tsx` is a placeholder. HUSH lives only in `spikes/` (about 2,000 lines by Claude Code). | Kiro builds the real game in `src/` from specs. The prototype is a design reference only. Copying the spikes into `src/` would break our Kiro-only rule and risk disqualification. | Kiro (credits) |
+| S2 | **Steering describes a different product.** `product.md` says "Wail: Séance". `haunted-ui.md` asks for a green terminal in IBM Plex Mono. | First Kiro prompt on Dec 1: Kiro rewrites `product.md` and `haunted-ui.md` from doc 12. | Kiro (cheap) |
+| S3 | **Sound may not reach the table.** Abhishek's phone test worked only at hand distance. The kill test and field tests are empty. | Measure now (free). If 1 m fails at full volume, the rule becomes a ritual: "Place your phones in a circle around the Ghost," 20–30 cm away. | Abhishek + Claude |
+| S4 | **No live URL.** It is required. | Deploy to Vercel as soon as Kiro's first screen lands. Redeploy on every push. | Claude |
+| S5 | **Credits are 4,000, but they arrive around Dec 1–2** and must be redeemed by Dec 4. | Every Kiro prompt is written and reviewed before Dec 1. The 50 free credits go on steering and specs; the 4,000 go on the UI. Our deadline moves to **Dec 4, 11 PM IST** (the official deadline is Dec 5, 3:30 AM IST). | Claude, Abhishek |
 
-## 4. Gaps by criterion
+## 4. What a 10 looks like, and how we get there
 
-### Potential Impact (3 → 8)
+### Impact → 10
 
-1. **State a real problem in one line.** Party games today (Jackbox, Among Us, Werewolf apps) need Wi-Fi or data, a shared TV, an install or an account. At a camp, in a village, on a train, during a power cut, or with a grandparent's basic phone, they fail. HUSH needs one link that loads once and then works fully offline, with no accounts. The phones become private role cards, and the game stays face to face. Put this line at the top of README, Devpost and the video.
-2. **Name the audience.** Friends and families in one room, school and college groups, scout camps, travellers. Add one checked fact about low connectivity: offline gatherings in India, or mobile data cost. Keep the source in `docs/research/`.
-3. **Prove people use it (the biggest single gain).** Play 2 real games with friends or family before Dec 3. Record one short quote and the score ("5 players, 3 nights, the Possessed won once"). Faxi won because it was real. This is also our video footage.
-4. **Accessibility, said plainly.** Everything the Ghost says also appears as text, plus vibration and calm mode (no flashing). Players who are hard of hearing still play, because the phones do the listening. Add basic screen-reader labels to buttons.
-5. **Outlives the hackathon (this is what InteractionKit did).** Ship the sound engine as a reusable kit:
-   - a "Use it in your app" README section with a 10-line example
-   - the in-app explainer "How does the Ghost talk?" (R34)
-   - a **Kiro Power or steering pack for data-over-sound**, so other builders can ask Kiro to "send this over sound" and get our frame rules, CRC checks and tests
+A judge gives 10 when the problem is real and checked, the audience is clear, they could use it themselves right now, and it keeps helping after the hackathon.
 
-### Technological Implementation (5 → 9)
+1. **The problem, with checked facts.** About 1 in 6 people worldwide are lonely, rising to 1 in 4 in low-income countries and 1 in 5 young people (WHO, 2025). Yet 2.2 billion people are offline, and only 58% of rural people use the internet (ITU, 2025). Almost every phone party game (Jackbox, Among Us, Werewolf apps) needs internet, an account or a shared TV. Loneliness is highest exactly where those games fail.
+2. **One line:** "HUSH is a ghost game for friends in one room. One phone becomes the Ghost and speaks to every phone with sound, with no internet, no app and no accounts. The phones bring people together instead of pulling them apart."
+3. **The audience, named.** Friends and families at gatherings, college hostels, school and youth groups, scout and trek camps, travellers. Groups with kids benefit too: no accounts and no data ever leave the room.
+4. **They can use it right now.** Play alone starts in one tap on any laptop. Multiplayer needs any phone with a browser (Android and iPhone), installs as an app, and works in airplane mode after the first load.
+5. **Accessible by design:**
+   - every sound also appears as text, with vibration
+   - calm mode (no flashing, no jump-scare)
+   - large tap targets, screen-reader labels, colour-blind-safe roles
+   - **Hindi + English**, kept in sync by a Kiro hook (Faxi had an auto-translate hook too)
+6. **It outlives the hackathon.** Publish the sound engine as a kit: a "Use it in your app" README section with a 10-line example, the in-app explainer "How does the Ghost talk?" for learners (R34), and a **Kiro steering pack or Power for data-over-sound**, so any builder can ask Kiro to "send this over sound" and get our frame rules and tests.
+7. **Proof it works.** Fill in the field-test table with real distances and success rates. Optionally, play one game at home with family (no filming), and log the date, number of players and who won.
+
+### Design → 10
+
+A judge gives 10 when the product is complete, they never wonder what to tap, it feels made with care, and every choice has a reason.
+
+1. **Complete loop, every state designed.** Title → How to play (3 slides) → Play alone or Be the Ghost / Join → role → challenge → clue → talk → vote → reveal → dawn / end → Play again. Plus settings: sound, calm mode, language.
+2. **The Ghost is the guide.** It narrates every step in one short line, and the step bar always shows what's next. Round 1 teaches by playing, so nobody has to read rules.
+3. **Ghost-voiced errors and empty states (R33).** Mic blocked, sound off, nobody joined, offline first load: each gets one funny line and one button.
+4. **"Hush" is the ritual.** When the Ghost speaks, every phone shows **HUSH** and the room goes quiet. There is a real reason: talking in the 2 to 6 kHz band can block the sound. It gives the name a meaning, and it makes the most dramatic moment of every round.
+5. **Fix the v4 feedback** (looks, confusing, not fun, too slow) before Kiro builds. Run a 10-minute playtest with someone new, note every "what now?", and change doc 12.
+6. **Polish:**
+   - 60 FPS on a mid-range Android, with an automatic low-power mode (no bloom) below 40 FPS
+   - no layout bugs from 360 px phones to desktop
+   - sound design and haptics on every event
+   - one type system and colour set
+7. **HUSH everywhere.** Page title, icons, favicon, og-card, Devpost cover, GitHub description and README all still say Wail or Séance.
+
+### Innovation → 10
+
+A judge gives 10 when they have never seen it before and the unusual tech *is* the fun, not a hidden cable.
+
+1. **One scream, a different secret on every phone.** Per-player AES-GCM boxes inside one public sound broadcast. Show it on screen as it happens: the Ghost's spectrogram, then each phone opening only its own box.
+2. **Joining by sound.** Each phone chirps its public key (ECDH over the air): no codes, no QR, no Wi-Fi.
+3. **New: the Curse (sound as a weapon).** Once per game, the Possessed can secretly make their own phone play ghost-like tones while the Ghost speaks. Phones near them lose that clue. Everyone hears that something interfered, but not exactly from where, so the room has to work out who sat near the gap. Nobody has done this: real-world radio jamming as a social-deduction move.
+   - **Simulated Nov 28** (`spikes/curse-sim.ts`, 64 B frame, NORMAL, 10 tries per cell):
+     - ghost-like tones as loud as the Ghost block the clue **10 out of 10** times
+     - at one tenth of the Ghost's loudness they still block 3 in 10
+     - white noise needs 10 times the Ghost's power to block half, and 30 times to block all
+   - So a quiet, disguised jam works, and it hits only nearby phones. A real-room test is still needed (see `docs/field-tests.md`).
+   - The rules stay fair: the jammed players see "The Ghost's words were cursed." Humans can still win with the clues of the players further away.
+4. **Resurrection, told clearly.** It opens with a real 1990s dial-up handshake sound that turns into the Ghost's voice: "The modem died 20 years ago. We made it a ghost."
+5. **Prior art named** (ggwave, Chirp, Nedagram), and one line on why HUSH is different.
+
+### Technological Implementation → 10 (runs alongside)
 
 | Gap | Fix | Cost |
 | --- | --- | --- |
-| No hooks (`.kiro/hooks/` does not exist) | Create the 4 hooks in the Kiro IDE (steps already given). Then save a file and screenshot each hook firing. | Free, 15 min |
-| No Kiro Powers (named in the rules) | Install one Power in the Kiro IDE that fits our stack (testing, accessibility or web performance), use it once on the UI, and write down what it changed. Stretch goal: package our steering and tests as a data-over-sound Power. | Low |
-| MCP configured but never shown | Context7 and Playwright are in `.kiro/settings/mcp.json`. Have Kiro use Playwright MCP to play one full solo game and screenshot each step, and Context7 to check three.js usage. Log both in the write-up. | Low |
-| Custom agent never run | Run `protocol-auditor` after the multiplayer specs. Log every finding (file:line → fix). | Low |
-| Game UI not built by Kiro | Write new specs: `04-hush-ui` (screens and flow), `05-play-alone` (bots, challenges, clue engine R28–R29, dawn R30), `06-ghost-voice` (R33 errors), `07-multiplayer` (join key exchange, broadcast, per-player boxes). Then Kiro builds them task by task. | Most of the 4,000 credits |
-| Kiro Crew app `wail-nightwatch` does not exist | It is still named in doc 10, the blog outline and the video script. **Drop it**: it is worth $1,000 and only for the top 50, and time is better spent on S1. Remove every mention. | Free |
-| Kiro Web not tried | If the account has it, run one small task there and compare it with the IDE and CLI in the write-up (the rules ask "how did they differ"). | Low |
-| Write-up sections empty | Spec vs vibe-coding table, steering strategy, hooks, MCP and Powers are blank in `docs/kiro-writeup.md`. Fill each with real numbers: credits per spec, which model, what each tool caught. | Claude, Dec 3 |
+| No hooks | The 4 hooks in the Kiro IDE (steps given), plus a 5th that keeps the Hindi strings in sync. Screenshot each one firing. | Free / low |
+| No Kiro Powers | Install one that fits the stack (testing, accessibility or web performance), use it on the UI, and write down what it changed. Stretch goal: our data-over-sound steering pack as a Power. | Low |
+| MCP not shown | Playwright MCP: Kiro plays one full solo game and screenshots each step. Context7: three.js API checks. Log both. | Low |
+| Custom agent never run | Run `protocol-auditor` after the multiplayer specs and log each finding. | Low |
+| Game UI not built by Kiro | Specs `04-hush-ui`, `05-play-alone`, `06-ghost-voice` (R33), `07-multiplayer` (join, broadcast, per-player boxes, Curse). | Most of the 4,000 |
+| Kiro Crew app missing | Not planned. Remove every mention unless the main build finishes early (it is worth $1k, top 50 only). | Free |
+| Kiro Web untried | If the account has it, run one small task and compare it with the IDE and CLI. | Low |
+| Write-up gaps | Fill every section with real numbers on Dec 3. | Claude |
 
-What we already have and should show proudly: property tests that caught 3 real bugs (signed CRC-32, a ggwave salt that never decodes, clue order giving away the answer), the IDE vs CLI cost comparison, and Kiro reporting a fix it never saved (the "Kiro surprised us" moment the judges asked for).
+### Presentation (last, after the product is done)
 
-### Design (1 → 8)
+The video is **AI-made story scenes + real recordings of the app**: AI characters around a table and an AI voice-over tell the story. The rules still say the video "should include footage that shows the Project functioning on the device for which it was built", and judges score whether it shows the project "working end to end". So every scene where the app works must be a real screen recording (the phone screens, Play alone on a laptop, Kiro on screen), not AI-generated UI. Label the AI scenes as a dramatisation, and never present AI characters as real users. Use no music we don't own.
 
-1. **One complete loop, no dead ends.** Title → "How to play" (3 slides) → Play alone → role → challenge → clue → talk → vote → reveal → dawn/end → Play again. Plus Be the Ghost / Join for multiplayer. Every screen has one obvious next tap.
-2. **Fix what you already flagged on v4:** looks, confusing, not fun, too slow. Before Kiro builds, run one 10-minute playtest with someone who has never seen HUSH. Write down where they stop or ask "what now?" and fix those spots in the design doc.
-3. **Ghost-voiced errors (R33).** Judge Floor Mesters asked for exactly this. Mic blocked, sound off, nobody joined, offline first load: each gets one funny line and one button.
-4. **Speed on cheap Android.** The 3D table with bloom may stutter on a budget phone. Measure FPS on your phones. Add an automatic low-power mode (no bloom, fewer particles) below 40 FPS.
-5. **Offline PWA.** Installable, works in airplane mode after the first load. That is our whole pitch, so it must be true.
-6. **Rebrand everything to HUSH.** Today the page title, icons, favicon, og-card, Devpost cover, GitHub description ("Send short messages…") and README (Séance) all say Wail. Keep the repo name `wail`, and explain it once in the README.
-
-### Innovation (7 → 9)
-
-1. Make the hero moment visible: **everyone hears the same scream, yet each phone shows a different secret.** One 2-second animation in the app (the "How does the Ghost talk?" screen) and in the video.
-2. Lean into Resurrection: open with a real 1990s dial-up handshake sound that turns into the Ghost's voice. Then say "the modem died 20 years ago; we made it a ghost."
-3. Keep the "Prior art" paragraph (ggwave, Chirp, Nedagram) so judges see we know the field, and say in one line why HUSH is different.
-
-### Presentation (0 → 8)
-
-1. **Video (under 3 min, on YouTube).** It must show the working product in the first 10 seconds. Film real friends at a real table on **Dec 2 evening**: phones lighting up at the same second, someone's face reading POSSESSED, the reveal scream. Then show Play alone on a laptop, then Kiro on screen (a spec, a hook firing, a property test shrinking the CRC bug). Captions on every line, no music we don't own. Rewrite the Séance script in doc 10 for HUSH.
-2. **Devpost page passes the 30-second test.** Use the first two lines for what it is and who it is for, then a GIF. Name every Kiro feature, add Kiro to "Built With", and start the testing instructions with "On one laptop, tap Play alone."
-3. **Easy bonus prizes.** Write a blog post on dev.to: 100 entries win 2,000 credits each, so we only need to publish one that says "written for Kiroween 2026". Also a social post starting with `#KiroweenHackathon26`: 5 winners, judged on original thoughts, so it should be in your own words.
+Also:
+- a Devpost page that passes the 30-second test
+- a dev.to blog post (credits prize, low effort)
+- a social post starting with `#KiroweenHackathon26`, in Abhishek's own words
 
 ## 5. Plan to Dec 4
 
 | Day | Abhishek | Claude | Kiro |
 | --- | --- | --- | --- |
-| **Sat Nov 28** | Range test (S3): Ghost at full volume, phones at 0.3, 0.5, 1 and 1.5 m. Create the 4 hooks. | Run the range test with you. Write the HUSH Kiro prompts (steering refresh plus specs 04–07). Remove Crew mentions. Fix credits in doc 10. | none |
-| **Sun Nov 29** | 10-minute playtest of v4 with a new person. | Fold the playtest fixes into doc 12. Final review of the prompts. Vercel project set up with the placeholder. | none |
-| **Mon Nov 30** | Install and try one Kiro Power. Line up friends for filming on Dec 2. | HUSH branding assets (icon, cover, og-card), README rewrite, video script. | none |
-| **Tue Dec 1** | Redeem the credit code the moment it arrives. | Review every Kiro output and test it. Deploy. | Steering refresh, then specs 04 and 05 on the 50 free credits. |
-| **Wed Dec 2** | Evening: real game night, filmed. | Phone testing, auditor runs, write-up. | Build specs 04–06 (4,000 credits). |
-| **Thu Dec 3** | Record the voice-over, post on social. | Edit the video, write the Devpost text and the blog. | Build spec 07 (multiplayer), fixes. |
-| **Fri Dec 4** | Submit by 11 PM IST. | Final checklist (doc 10). | Last fixes only. |
+| **Sat Nov 28** | Range test (S3). Create the hooks. | Curse simulation (done). Write the HUSH Kiro prompts: steering refresh plus specs 04–07. | none |
+| **Sun Nov 29** | 10-minute playtest of v4 with a new person. Real-room Curse test with 2 phones. | Fold the playtest fixes, the Hush ritual and the Curse into doc 12 (v5). Add the Curse to the prototype. Set up Vercel. | none |
+| **Mon Nov 30** | Install and try one Kiro Power. | HUSH branding assets, README rewrite, the "Use it in your app" kit doc. | none |
+| **Tue Dec 1** | Redeem credits the moment they arrive. | Review and test every Kiro output. Deploy. | Steering refresh, then specs 04–05 (free credits). |
+| **Wed Dec 2** | Phone tests. | Auditor runs, write-up, Hindi strings review. | Build 04–06 (4,000 credits). |
+| **Thu Dec 3** | Make the AI video scenes and voice-over. Record real screen footage. | Video edit plan, Devpost text, blog. | Build 07 (multiplayer + Curse), fixes. |
+| **Fri Dec 4** | Social post. Submit by 11 PM IST. | Final checklist (doc 10). | Last fixes only. |
 
-**If the 4,000 credits do not arrive by Dec 2 noon:** Kiro builds Play alone only (spec 05 plus a minimal 04) on the free credits. Multiplayer stays a working demo page in `spikes/`, honestly labelled. The video still shows the real-room game from that page.
-
-## 6. Questions for Abhishek
-
-1. Did you register for **Kiroween 2025**? If yes, we can claim "Best Ghost of Kiroween Past" ($2,000, and few people qualify).
-2. Are you currently a **student**? If yes, "Best Student Project" (1-year Kiro Pro Max) is open to us.
-3. Who can play and be filmed on Dec 2 (4 or more people)?
+**If the 4,000 credits are late (not here by Dec 2 noon):** Kiro builds Play alone only (spec 05 plus a minimal 04) on the free credits. Multiplayer stays an honestly labelled demo page.

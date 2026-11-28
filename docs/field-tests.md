@@ -102,3 +102,14 @@ See the matrix in `docs/planning/06-architecture.md` (Testing strategy).
 
 | Date | Sender | Receiver | Channel | Distance | Room noise | Successes / tries | Avg time to receive |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+
+## Curse simulation: can one phone jam the Ghost? (Nov 28, 2026, Node, ggwave 0.4.0, 48 kHz)
+
+`spikes/curse-sim.ts`. A 64 B NORMAL frame (volume 10) is mixed with a jam signal at a set jam-to-signal ratio (JSR, jam power ÷ Ghost power at the victim phone). Only exact decodes of the Ghost's bytes count. 10 tries per cell.
+
+| Jam | No jam | −10 dB | 0 dB | +5 dB | +10 dB | +15 dB |
+| --- | --- | --- | --- | --- | --- | --- |
+| White noise | 10/10 | 10/10 | 10/10 | 10/10 | 5/10 | 0/10 |
+| Ghost-like tones (random ggwave bursts) | 10/10 | 7/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+
+In-band ghost-like tones block the frame at equal loudness, so a phone held near another phone can jam it quietly. No wrong bytes were returned. Next: a real-room test with the Ghost, one jamming phone and two listeners at different distances.
