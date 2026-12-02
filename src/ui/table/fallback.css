@@ -1,0 +1,48 @@
+/**
+ * Fallback table CSS (R38.7)
+ */
+
+.fallback-table {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+}
+
+.fallback-table .circle-container {
+  position: relative;
+  width: min(80vw, 80vh);
+  height: min(80vw, 80vh);
+}
+
+.fallback-table .circle {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  border: 2px solid var(--line);
+  transition: background 0.3s, border-color 0.3s;
+}
+
+.fallback-table .circle.lit {
+  background: var(--candle);
+  border-color: var(--candle);
+  box-shadow: 0 0 20px var(--candle);
+}
+
+.fallback-table .label {
+  position: absolute;
+  font-size: 14px;
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.fallback-table .label small {
+  color: var(--muted);
+  font-size: 12px;
+}

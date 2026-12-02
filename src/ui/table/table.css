@@ -1,0 +1,113 @@
+/**
+ * Haunted table CSS (R38.3, R38.4)
+ * Uses theme tokens from haunted-ui.md
+ */
+
+.table-root {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+.table-root canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Name tags */
+.tags {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.tags button {
+  position: absolute;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 8px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  font-family: Inter, sans-serif;
+  pointer-events: auto;
+  cursor: pointer;
+  transition:
+    transform 0.2s,
+    background 0.2s,
+    opacity 0.3s;
+  opacity: 0;
+  transform: translateX(-50%);
+}
+
+.tags button.visible {
+  opacity: 1;
+}
+
+.tags button:hover {
+  background: rgba(8, 11, 9, 0.95);
+  transform: translateX(-50%) scale(1.05);
+}
+
+.tags button:active {
+  transform: translateX(-50%) scale(0.97);
+}
+
+.tags button:focus-visible {
+  outline: 3px solid var(--candle);
+  outline-offset: 3px;
+}
+
+.tags button small {
+  color: var(--muted);
+  font-size: 12px;
+  margin-left: 4px;
+}
+
+.tags button.you {
+  border-color: var(--green-dim);
+  color: var(--green);
+}
+
+.tags button.talk {
+  border-color: var(--candle);
+  animation: talk-pulse 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes talk-pulse {
+  to {
+    border-color: var(--candle);
+    box-shadow: 0 0 12px var(--candle);
+  }
+}
+
+.tags button .count {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 8px;
+  padding: 2px 6px;
+  background: var(--red);
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: white;
+}
+
+/* Vote arrows SVG overlay */
+.arrows {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9;
+}
+
+.arrows line {
+  stroke-linecap: round;
+  stroke-width: 3;
+  opacity: 0.9;
+}

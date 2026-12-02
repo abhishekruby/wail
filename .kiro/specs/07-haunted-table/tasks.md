@@ -2,11 +2,11 @@
 
 **Do not implement any task.** This is a plan only.
 
-## Task 1: Create types and frame-rate utility
+## Task 1: Create types and frame-rate utility ✅
 
 **Files:**
-- `src/ui/table/types.ts` (create)
-- `src/ui/table/frame-rate.ts` (create)
+- `src/ui/table/types.ts` (create) ✅
+- `src/ui/table/frame-rate.ts` (create) ✅
 
 **Requirements:** R38.1, R38.6
 
@@ -23,10 +23,10 @@
 
 ---
 
-## Task 2: Create procedural textures
+## Task 2: Create procedural textures ✅
 
 **Files:**
-- `src/ui/table/textures.ts` (create)
+- `src/ui/table/textures.ts` (create) ✅
 
 **Requirements:** R38.2
 
@@ -45,10 +45,10 @@
 
 ---
 
-## Task 3: Create post-processing setup
+## Task 3: Create post-processing setup ✅
 
 **Files:**
-- `src/ui/table/effects.ts` (create)
+- `src/ui/table/effects.ts` (create) ✅
 
 **Requirements:** R38.2, R38.6
 
@@ -67,11 +67,11 @@
 
 ---
 
-## Task 4: Create WebGL fallback (2D CSS table)
+## Task 4: Create WebGL fallback (2D CSS table) ✅
 
 **Files:**
-- `src/ui/table/fallback.ts` (create)
-- `src/ui/table/fallback.css` (create, optional)
+- `src/ui/table/fallback.ts` (create) ✅
+- `src/ui/table/fallback.css` (create) ✅
 
 **Requirements:** R38.7
 
@@ -90,10 +90,10 @@
 
 ---
 
-## Task 5: Create the main three.js scene (structure only, no animation)
+## Task 5: Create the main three.js scene (structure only, no animation) ✅
 
 **Files:**
-- `src/ui/table/scene.ts` (create)
+- `src/ui/table/scene.ts` (create) ✅
 
 **Requirements:** R38.1, R38.2
 
@@ -120,10 +120,10 @@
 
 ---
 
-## Task 6: Create candles and figures
+## Task 6: Create candles and figures ✅
 
 **Files:**
-- `src/ui/table/scene.ts` (modify)
+- `src/ui/table/scene.ts` (modify) ✅
 
 **Requirements:** R38.2
 
@@ -147,10 +147,10 @@
 
 ---
 
-## Task 7: Create the ghost orb and dust particles
+## Task 7: Create the ghost orb and dust particles ✅
 
 **Files:**
-- `src/ui/table/scene.ts` (modify)
+- `src/ui/table/scene.ts` (modify) ✅
 
 **Requirements:** R38.2
 
@@ -172,10 +172,10 @@
 
 ---
 
-## Task 8: Implement the animation loop (candles, orb, dust)
+## Task 8: Implement the animation loop (candles, orb, dust) ✅
 
 **Files:**
-- `src/ui/table/scene.ts` (modify)
+- `src/ui/table/scene.ts` (modify) ✅
 
 **Requirements:** R38.2, R38.5
 
@@ -200,10 +200,10 @@
 
 ---
 
-## Task 9: Implement figure animation (fade in, talk, possessed)
+## Task 9: Implement figure animation (fade in, talk, possessed) ✅
 
 **Files:**
-- `src/ui/table/scene.ts` (modify)
+- `src/ui/table/scene.ts` (modify) ✅
 
 **Requirements:** R38.2, R38.5
 
@@ -223,10 +223,10 @@
 
 ---
 
-## Task 10: Implement candle control and smoke puffs
+## Task 10: Implement candle control and smoke puffs ✅
 
 **Files:**
-- `src/ui/table/scene.ts` (modify)
+- `src/ui/table/scene.ts` (modify) ✅
 
 **Requirements:** R38.2
 
@@ -250,10 +250,10 @@
 
 ---
 
-## Task 11: Implement name tags and vote arrows
+## Task 11: Implement name tags and vote arrows ✅
 
 **Files:**
-- `src/ui/table/scene.ts` (modify)
+- `src/ui/table/scene.ts` (modify) ✅
 
 **Requirements:** R38.3
 
@@ -281,10 +281,10 @@
 
 ---
 
-## Task 12: Implement responsive layout and resize handling
+## Task 12: Implement responsive layout and resize handling ✅
 
 **Files:**
-- `src/ui/table/scene.ts` (modify)
+- `src/ui/table/scene.ts` (modify) ✅
 
 **Requirements:** R38.4
 
@@ -307,10 +307,10 @@
 
 ---
 
-## Task 13: Implement focus and orb color control
+## Task 13: Implement focus and orb color control ✅
 
 **Files:**
-- `src/ui/table/scene.ts` (modify)
+- `src/ui/table/scene.ts` (modify) ✅
 
 **Requirements:** R38.1
 
@@ -331,10 +331,10 @@
 
 ---
 
-## Task 14: Implement low-power mode
+## Task 14: Implement low-power mode ✅
 
 **Files:**
-- `src/ui/table/scene.ts` (modify)
+- `src/ui/table/scene.ts` (modify) ✅
 
 **Requirements:** R38.6
 
@@ -358,10 +358,10 @@
 
 ---
 
-## Task 15: Implement disposal
+## Task 15: Implement disposal ✅
 
 **Files:**
-- `src/ui/table/scene.ts` (modify)
+- `src/ui/table/scene.ts` (modify) ✅
 
 **Requirements:** R38.8
 
@@ -385,12 +385,14 @@
 
 ---
 
-## Task 16: Write property tests for frame-rate utility
+## Task 16: Write property tests for frame-rate utility ✅
 
 **Files:**
-- `tests/ui/R38.low-power.prop.test.ts` (create)
+- `tests/ui/R38.low-power.prop.test.ts` (create) ✅
 
 **Requirements:** R38.6
+
+**Status:** ✅ COMPLETE - Fixed floating-point epsilon in comparison (1e-9) and corrected test bounds (max 89 frames for <3 seconds)
 
 **What:**
 - Write property tests with `fast-check`:
