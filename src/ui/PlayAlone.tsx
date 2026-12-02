@@ -44,6 +44,7 @@ interface PlayAloneProps {
 export function PlayAlone({ navigate }: PlayAloneProps) {
   const { t } = useI18n();
   const [phase, setPhase] = useState<Phase>('join');
+  const [loading, setLoading] = useState(true);
   const [myRole, setMyRole] = useState<Role | null>(null);
   const [names, setNames] = useState<string[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
@@ -165,6 +166,7 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
 
       // Subscribe to events (fix bug 2: handlers read liveRef.current)
       controller.on('roles-assigned', (e) => {
+        setLoading(false);
         setMyRole(e.myRole);
         setNames(e.names);
         setRoles(e.roles);
@@ -411,6 +413,23 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
   };
 
   const alive = !banished.has(0);
+
+  // Show loading screen while three.js and ggwave initialize
+  if (loading) {
+    const settings = loadSettings(
+      (k) => localStorage.getItem(k),
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+    return (
+      <div class="loading-screen">
+        <div class="loading-content">
+          <div class="loading-ghost-line">{t.loadingGhostLine}</div>
+          <div class={`loading-candle ${settings.calm ? '' : 'pulse'}`}>🕯️</div>
+          <div class="loading-subline">{t.loadingGhostSubline}</div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>

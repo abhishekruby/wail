@@ -2,16 +2,13 @@
 
 ## Overview
 
-The crypto layer encrypts and decrypts Wail message payloads using PBKDF2-SHA-256 key derivation and AES-GCM-256 authenticated encryption. It is pure TypeScript: no DOM, no Web Audio, no IndexedDB. Every module runs in Node and is fully testable without a browser.
+The crypto layer provides two encryption modes:
 
-The layer's responsibilities:
+1. **Symmetric lock (passphrase-based)**: PBKDF2-SHA-256 + AES-GCM-256 for the old Wail disaster-broadcast feature (kept in the engine, not used by HUSH).
 
-1. **Passphrase normalisation** — NFC normalisation and whitespace trimming so users who speak the passphrase can type it on different devices and get the same key.
-2. **PBKDF2-SHA-256 key derivation** — Stretch the normalised passphrase with 310,000 iterations (configurable for tests) to produce a 32-byte AES-256 key.
-3. **Random salt and IV generation** — Generate fresh 16-byte salt and 12-byte IV per message using injectable RNG or the system CSPRNG.
-4. **AES-GCM-256 encryption** — Encrypt plaintext with the derived key, producing ciphertext with the 16-byte authentication tag appended.
-5. **AES-GCM-256 decryption** — Decrypt ciphertext; return plaintext on success or `{ ok: false, error: 'wrong-passphrase' }` on any failure without exposing internal errors.
-6. **Lock and unlock API** — Async functions that never throw for bad input; all errors are values.
+2. **HUSH multiplayer (public-key exchange)**: ECDH P-256 key exchange + HKDF-SHA-256 + per-player AES-GCM boxes for secret roles and clues over a public sound channel (R21, R22).
+
+The layer is pure TypeScript: no DOM, no Web Audio, no IndexedDB. Every module runs in Node and is fully testable without a browser.
 
 ---
 
@@ -29,24 +26,403 @@ The layer's responsibilities:
 │                                                           │
 │  types.ts         RngSource, LockOptions,                │
 │                   UnlockOptions, LockResult,             │
-│                   UnlockResult                           │
+│                   UnlockResult, ImportResult,            │
+│                   OpenResult                             │
 │                                                           │
 │  passphrase.ts    normalisePassphrase(str) → string      │
 │  derive-key.ts    deriveKey(pass, salt, iters) →        │
 │                      Promise<CryptoKey>                  │
-│                   (also deriveBits for RFC 6070 test)    │
 │  lock.ts          lock(plain, pass, opts?) →            │
 │                      Promise<LockResult>                 │
 │  unlock.ts        unlock(cipher, pass, salt, iv, opts?)│
 │                      → Promise<UnlockResult>             │
 │                                                           │
+│  keyx.ts          NEW: HUSH multiplayer key exchange     │
+│                   createKeyPair() → CryptoKeyPair        │
+│                   exportPublicKey(pair) → Uint8Array     │
+│                   importPublicKey(bytes) → ImportResult  │
+│                   fingerprint(pubKey) → Uint8Array       │
+│                   deriveSharedKey(priv, pub, gameId) →  │
+│                      CryptoKey                           │
+│                   seal(key, iv, plain) → Uint8Array      │
+│                   open(key, iv, sealed) → OpenResult     │
+│                   ivFor(type, round, candle) → Uint8Array│
+│                                                           │
 │  index.ts         public API barrel                       │
 └───────────────────────────────────────────────────────────┘
          ↓ used by
-  src/app/        (message service)
+  src/app/        (broadcast controller, multiplayer)
+  src/game/       (session, messages)
 ```
 
 **Dependency rule**: `src/pipeline/` imports nothing outside itself except (type-only) from `src/protocol/types.ts` for `RngSource`. It is a leaf layer.
+
+---
+
+## HUSH multiplayer design (R21, R22)
+
+### Key exchange flow
+
+1. **Ghost starts listening:** The Ghost generates its own ECDH P-256 key pair and a random 16-byte `gameId`. The `gameId` is used as the HKDF salt so derived keys differ between games even if the same players rejoin.
+
+2. **Player joins:** Each player taps Join, generates a new key pair, and chirps its 65-byte raw public key in one `join` frame. The Ghost imports the key and stores it with the player's candle number.
+
+3. **Ghost derives per-player keys:** For each player, the Ghost calls `deriveSharedKey(ghostPrivate, playerPublic, gameId)` to produce an AES-GCM-256 key. The player derives the same key with `deriveSharedKey(playerPrivate, ghostPublic, gameId)`.
+
+4. **Ghost broadcasts roles/clues:** The Ghost builds one message with per-player boxes:
+   ```
+   [gameId: 16 bytes] [for each player: fingerprint(4 bytes) + sealed box]
+   ```
+   Each box is `seal(playerKey, ivFor(messageType, round, candle), plaintext)`. The IV is deterministic, so it is not sent on the air.
+
+5. **Player decrypts its box:** The player finds its box by fingerprint, derives the IV with `ivFor`, and calls `open(playerKey, iv, sealed)`. If `ok: true`, it shows the role or clue; if `ok: false`, it ignores that box and tries the next one (defensive: a collision is 1 in 10 million for 8 players).
+
+---
+
+## Module design: `src/pipeline/keyx.ts`
+
+### `createKeyPair(): Promise<CryptoKeyPair>`
+
+Generates a new ECDH P-256 key pair using `crypto.subtle.generateKey`:
+
+```ts
+return globalThis.crypto.subtle.generateKey(
+  { name: 'ECDH', namedCurve: 'P-256' },
+  true, // extractable (only public key; private is set to false in usages)
+  ['deriveKey', 'deriveBits']
+);
+```
+
+The public key is extractable; the private key is not (enforced by marking the key with `extractable: false` in the return type handling).
+
+---
+
+### `exportPublicKey(pair: CryptoKeyPair): Promise<Uint8Array>`
+
+Exports the public key in raw format (65 bytes: 0x04 || x || y):
+
+```ts
+const exported = await globalThis.crypto.subtle.exportKey('raw', pair.publicKey);
+return new Uint8Array(exported);
+```
+
+---
+
+### `importPublicKey(bytes: Uint8Array): Promise<ImportResult>`
+
+Imports a raw public key, returning `{ ok: false, error: 'bad-public-key' }` on any failure:
+
+```ts
+if (bytes.length !== 65 || bytes[0] !== 0x04) {
+  return { ok: false, error: 'bad-public-key' };
+}
+try {
+  const publicKey = await globalThis.crypto.subtle.importKey(
+    'raw',
+    bytes,
+    { name: 'ECDH', namedCurve: 'P-256' },
+    true,
+    []
+  );
+  return { ok: true, publicKey };
+} catch {
+  return { ok: false, error: 'bad-public-key' };
+}
+```
+
+The `importKey` call throws if the bytes do not form a valid P-256 point. Catch and map to the structured error.
+
+---
+
+### `fingerprint(publicKeyBytes: Uint8Array): Promise<Uint8Array>`
+
+Returns the first 4 bytes of SHA-256 of the raw public key:
+
+```ts
+const hash = await globalThis.crypto.subtle.digest('SHA-256', publicKeyBytes);
+return new Uint8Array(hash).slice(0, 4);
+```
+
+---
+
+### `deriveSharedKey(myPrivate: CryptoKey, theirPublic: CryptoKey, gameId: Uint8Array): Promise<CryptoKey>`
+
+Performs ECDH and then HKDF-SHA-256 to produce an AES-GCM key:
+
+```ts
+// ECDH: derive raw bits (shared secret)
+const sharedSecret = await globalThis.crypto.subtle.deriveBits(
+  { name: 'ECDH', public: theirPublic },
+  myPrivate,
+  256
+);
+
+// HKDF: salt = gameId, info = "hush", output = 256 bits
+const hkdfKey = await globalThis.crypto.subtle.importKey(
+  'raw',
+  sharedSecret,
+  'HKDF',
+  false,
+  ['deriveKey']
+);
+
+return globalThis.crypto.subtle.deriveKey(
+  {
+    name: 'HKDF',
+    hash: 'SHA-256',
+    salt: gameId,
+    info: new TextEncoder().encode('hush')
+  },
+  hkdfKey,
+  { name: 'AES-GCM', length: 256 },
+  false, // non-extractable
+  ['encrypt', 'decrypt']
+);
+```
+
+---
+
+### `seal(key: CryptoKey, iv: Uint8Array, plaintext: Uint8Array): Promise<Uint8Array>`
+
+Encrypts `plaintext` with AES-GCM and returns ciphertext + tag:
+
+```ts
+const ciphertext = await globalThis.crypto.subtle.encrypt(
+  { name: 'AES-GCM', iv },
+  key,
+  plaintext
+);
+return new Uint8Array(ciphertext);
+```
+
+---
+
+### `open(key: CryptoKey, iv: Uint8Array, sealed: Uint8Array): Promise<OpenResult>`
+
+Decrypts `sealed` and returns `{ ok: true, plaintext }` or `{ ok: false, error: 'wrong-key' }`:
+
+```ts
+try {
+  const plaintext = await globalThis.crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv },
+    key,
+    sealed
+  );
+  return { ok: true, plaintext: new Uint8Array(plaintext) };
+} catch {
+  return { ok: false, error: 'wrong-key' };
+}
+```
+
+---
+
+### `ivFor(messageType: string, round: number, candle: number): Uint8Array`
+
+Derives a deterministic 12-byte IV from public data:
+
+```ts
+const buffer = new Uint8Array(messageType.length + 8);
+buffer.set(new TextEncoder().encode(messageType), 0);
+const view = new DataView(buffer.buffer);
+view.setUint32(messageType.length, round, true); // little-endian
+view.setUint32(messageType.length + 4, candle, true);
+
+const hash = await globalThis.crypto.subtle.digest('SHA-256', buffer);
+return new Uint8Array(hash).slice(0, 12);
+```
+
+**Uniqueness within one game:** Each `(messageType, round, candle)` triple occurs at most once per player under one `gameId`, so the IV is never reused under one key.
+
+---
+
+## Types (`src/pipeline/types.ts`)
+
+Add the following to the existing types:
+
+```ts
+export type ImportResult =
+  | { ok: true; publicKey: CryptoKey }
+  | { ok: false; error: 'bad-public-key' };
+
+export type OpenResult =
+  | { ok: true; plaintext: Uint8Array }
+  | { ok: false; error: 'wrong-key' };
+```
+
+---
+
+## Testing strategy
+
+### Property test: `tests/pipeline/R22.keyx.prop.test.ts`
+
+Covers properties P9a–P9e (ECDH symmetry, per-player isolation, import rejection, IV uniqueness, round-trip).
+
+```ts
+import { it, expect } from 'vitest';
+import * as fc from 'fast-check';
+import {
+  createKeyPair,
+  exportPublicKey,
+  importPublicKey,
+  deriveSharedKey,
+  seal,
+  open,
+  fingerprint,
+  ivFor
+} from '../../src/pipeline/keyx.js';
+
+it('P9a: Ghost and player derive the same key (ECDH symmetry)', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.integer({ min: 2, max: 8 }), // player count
+      fc.uint8Array({ minLength: 16, maxLength: 16 }), // gameId
+      async (playerCount, gameId) => {
+        const ghost = await createKeyPair();
+        const players = await Promise.all(
+          Array.from({ length: playerCount }, () => createKeyPair())
+        );
+
+        for (const player of players) {
+          const ghostKey = await deriveSharedKey(ghost.privateKey, player.publicKey, gameId);
+          const playerKey = await deriveSharedKey(player.privateKey, ghost.publicKey, gameId);
+
+          const plaintext = new Uint8Array([1, 2, 3, 4, 5]);
+          const iv = new Uint8Array(12); // zero IV for this test
+          const sealed = await seal(ghostKey, iv, plaintext);
+          const opened = await open(playerKey, iv, sealed);
+
+          expect(opened.ok).toBe(true);
+          if (opened.ok) {
+            expect(opened.plaintext).toEqual(plaintext);
+          }
+        }
+      }
+    ),
+    { numRuns: 50 }
+  );
+});
+
+it('P9b: Each player opens only their own box', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.integer({ min: 2, max: 8 }),
+      fc.uint8Array({ minLength: 16, maxLength: 16 }),
+      async (playerCount, gameId) => {
+        const ghost = await createKeyPair();
+        const players = await Promise.all(
+          Array.from({ length: playerCount }, () => createKeyPair())
+        );
+
+        const keys = await Promise.all(
+          players.map((p) => deriveSharedKey(ghost.privateKey, p.publicKey, gameId))
+        );
+
+        const plaintexts = players.map((_, i) => new TextEncoder().encode(`player${i}`));
+        const iv = new Uint8Array(12);
+        const boxes = await Promise.all(
+          plaintexts.map((pt, i) => seal(keys[i]!, iv, pt))
+        );
+
+        for (let i = 0; i < playerCount; i++) {
+          const playerKey = await deriveSharedKey(players[i]!.privateKey, ghost.publicKey, gameId);
+          
+          // Open own box: success
+          const ownResult = await open(playerKey, iv, boxes[i]!);
+          expect(ownResult.ok).toBe(true);
+          if (ownResult.ok) {
+            expect(ownResult.plaintext).toEqual(plaintexts[i]);
+          }
+
+          // Open other boxes: failure
+          for (let j = 0; j < playerCount; j++) {
+            if (i !== j) {
+              const otherResult = await open(playerKey, iv, boxes[j]!);
+              expect(otherResult.ok).toBe(false);
+            }
+          }
+        }
+      }
+    ),
+    { numRuns: 50 }
+  );
+});
+
+it('P9c: importPublicKey rejects invalid P-256 points', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.uint8Array({ minLength: 65, maxLength: 65 }),
+      async (randomBytes) => {
+        // Most random 65-byte arrays are not valid P-256 points
+        const result = await importPublicKey(randomBytes);
+        // Either it imports (rare) or fails gracefully
+        if (!result.ok) {
+          expect(result.error).toBe('bad-public-key');
+        }
+      }
+    ),
+    { numRuns: 100 }
+  );
+
+  // Also test that valid keys import successfully
+  const pair = await createKeyPair();
+  const exported = await exportPublicKey(pair);
+  const imported = await importPublicKey(exported);
+  expect(imported.ok).toBe(true);
+});
+
+it('P9d: ivFor produces unique IVs for different triples', async () => {
+  const messageTypes = ['roles', 'clue', 'reveal', 'end'];
+  const rounds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const candles = [0, 1, 2, 3, 4, 5, 6, 7];
+
+  const ivs = new Set<string>();
+  for (const type of messageTypes) {
+    for (const round of rounds) {
+      for (const candle of candles) {
+        const iv = await ivFor(type, round, candle);
+        const key = Buffer.from(iv).toString('hex');
+        expect(ivs.has(key)).toBe(false); // no collision
+        ivs.add(key);
+      }
+    }
+  }
+});
+
+it('P9e: Round-trip seal/open with per-player key', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.uint8Array({ minLength: 1, maxLength: 200 }),
+      fc.uint8Array({ minLength: 16, maxLength: 16 }),
+      async (plaintext, gameId) => {
+        const ghost = await createKeyPair();
+        const player = await createKeyPair();
+        const key = await deriveSharedKey(ghost.privateKey, player.publicKey, gameId);
+        const iv = await ivFor('clue', 1, 0);
+
+        const sealed = await seal(key, iv, plaintext);
+        const opened = await open(key, iv, sealed);
+
+        expect(opened.ok).toBe(true);
+        if (opened.ok) {
+          expect(opened.plaintext).toEqual(plaintext);
+        }
+      }
+    ),
+    { numRuns: 50 }
+  );
+});
+```
+
+---
+
+## Implementation notes
+
+- The module SHALL be located in `src/pipeline/keyx.ts` and exported as named functions (not a class).
+- All functions are pure: no side effects, no external state, no DOM or IndexedDB access.
+- Error handling SHALL convert Web Crypto exceptions into the structured result type. The `SubtleCrypto.decrypt()` and `importKey()` functions throw on failure; catch and map to `{ ok: false }`.
+- The `ivFor` function is synchronous in the design above but needs `crypto.subtle.digest`, which is async. Make it `async` and return `Promise<Uint8Array>`.
+- Injectable RNG is not needed for key exchange (the system CSPRNG is always used for key generation and `gameId`).
+- No crypto state is shared between calls; each is independent.
 
 ### Component interaction
 

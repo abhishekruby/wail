@@ -586,3 +586,20 @@ Second browser play-test found 4 more issues; all fixed:
    - Added to `en.ts`: 7 variant arrays, each with 4 phrasings
    - Added to `hi.ts`: 7 variant arrays, each with 4 natural Hindi phrasings
    - Legacy single-phrasing functions kept for backward compatibility
+
+
+### 30. ✅ Loading state for PlayAlone (FR6.0, Dec 2, 2026, Task 30)
+
+**Files:** `src/ui/PlayAlone.tsx`, `src/ui/play-alone.css`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`, `.kiro/specs/06-play-alone/requirements.md`, `.kiro/specs/06-play-alone/tasks.md`  
+**Requirements:** FR6.0
+
+On first visit, three.js and ggwave WASM download and table builds. This takes several seconds with a black screen. Add a loading state:
+
+- ✅ `src/ui/PlayAlone.tsx`: add `loading` state (true on mount, false when `'roles-assigned'` fires)
+- ✅ Show centered Ghost line "The Ghost is lighting the candles…" with a soft pulsing candle glyph (no animation in calm mode), plus sub line "First visit takes a moment. After this, it works offline."
+- ✅ `src/ui/i18n/en.ts`: add `loadingGhostLine`, `loadingGhostSubline` (double quotes for strings with apostrophes)
+- ✅ `src/ui/i18n/hi.ts`: add natural Hindi translations
+- ✅ `src/ui/play-alone.css`: append `.loading-screen`, `.loading-content`, `.loading-ghost-line`, `.loading-candle`, `.loading-candle.pulse`, `@keyframes candle-pulse`, `.loading-subline`
+- ✅ Calm mode: no pulse animation
+- ✅ Update `.kiro/specs/06-play-alone/requirements.md`: add FR6.0 above FR6.1
+- ✅ Mark task done in `.kiro/specs/06-play-alone/tasks.md`

@@ -442,6 +442,8 @@ interface Progress {
 
 ### FR6: Play-test fixes (Dec 2, 2026)
 
+**FR6.0:** `src/ui/PlayAlone.tsx` SHALL show a loading state: from mount until the controller emits `'roles-assigned'`, show a centered Ghost line "The Ghost is lighting the candles…" with a soft pulsing candle glyph (no animation in calm mode), plus a short sub line "First visit takes a moment. After this, it works offline." (en + natural Hindi in hi.ts, double quotes for strings with apostrophes).
+
 **FR6.1:** `src/ui/App.tsx` SHALL only render `<PlayAlone>` when `screen === 'alone'` and give it a `key` prop that increments on each "Play alone" navigation, so a new game mounts fresh (audio and table start from user tap, not page load).
 
 **FR6.2:** `src/ui/PlayAlone.tsx` SHALL fix stale closures by storing live values (`picking`, `phase`, `names`, `myRole`, `banished`, `cursedUsed`) in a `useRef` that updates on every render, and have all handlers (including `onTagTap`) read `liveRef.current` instead of closure state.

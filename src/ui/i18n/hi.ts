@@ -20,6 +20,8 @@ export const hi: Strings = {
   languageToggle: 'भाषा',
   hearTheGhost: 'भूत की आवाज़ सुनें',
   multiplayerComingSoon: 'मल्टीप्लेयर जल्द आ रहा है। आवाज़ से जुड़ें, भूत की आवाज़ से रोल मिलें।',
+  loadingGhostLine: "भूत मोमबत्तियाँ जला रहा है…",
+  loadingGhostSubline: "पहली बार थोड़ा समय लगता है। उसके बाद ऑफ़लाइन काम करता है।",
 
   howToPlaySlides: [
     {

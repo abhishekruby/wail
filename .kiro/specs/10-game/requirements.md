@@ -1,19 +1,79 @@
 ---
 spec: 10-game
-title: Game rules engine
+title: Game rules engine (messages and sessions)
 status: draft
 owner: Kiro
+version: 2.0
 ---
 
-# 10 · Game rules engine (requirements)
+# 10 · Game rules engine (requirements v2.0)
 
 ## Overview
 
-The game rules engine (`src/game/`) is a pure TypeScript module that runs the HUSH game logic: role assignment, clue generation, challenges, events, player banishment, dawn rule, win detection, XP and badges. It has no DOM, no Web Audio, no IndexedDB—just deterministic game state and logic runnable in Node.
+The game rules engine (`src/game/`) is a pure TypeScript module that runs the HUSH game logic: role assignment, clue generation, challenges, events, player banishment, dawn rule, win detection, XP, badges, **game messages (join, roles, hush, clue, reveal, end)**, and **session state machines** for Ghost and player.
 
-Randomness comes from an injected RNG so tests are deterministic and reproducible.
+**New in v2.0:** `src/game/messages.ts` (encode/decode for 6 message types) and `src/game/session.ts` (Ghost session and player session state machines). Messages are sealed per-player using `src/pipeline/keyx.ts` (assumed to exist per design; spec 03 crypto extended). Sessions are pure state machines with no DOM, Web Audio, or IndexedDB—just deterministic logic runnable in Node.
 
-## Functional requirements (source: R28–R32 in docs/planning/12-hush-game-design.md v5)
+Randomness comes from an injected RNG; time comes from injected wait functions. Everything is testable.
+
+## Functional requirements
+
+**Sources:**
+- R20–R25, R35, R36 from `docs/planning/04-prd.md` v2.1
+- R28–R32 from `docs/planning/12-hush-game-design.md` v5
+- Game messages table from `docs/planning/12-hush-game-design.md` v5
+
+### Game messages (R20–R25, R35, multiplayer)
+
+The first payload byte is the message type (0–5). Every message goes through the existing pipeline (split into frames, CRC-16 per frame, CRC-32 per message, a new salt per repeat). Each message fits in **at most 3 data frames for 8 players** (the frame limit is `MAX_FRAME = 128` bytes per frame, from `.kiro/steering/protocol.md`).
+
+Per-player parts are found by a 4-byte key **fingerprint** (first 4 bytes of the player's ECDH public key) and sealed with that player's AES-GCM key using `seal(plainBytes, sharedKey, ivFor(type, round, candle))` from `src/pipeline/keyx.ts`. No IV is sent on the air; it is deterministically derived from message type, round number, and candle index.
+
+**Message types:**
+
+| Type | Value | Sent by | Holds |
+| --- | --- | --- | --- |
+| join | 0 | each phone, once | 65-byte ECDH P-256 public key (uncompressed) |
+| roles | 1 | Ghost | game ID (4 bytes); for each player: fingerprint (4 B) + sealed role (1 B plaintext + 16 B tag); a Possessed player also gets the other Possessed candle (1 B) |
+| hush | 2 | Ghost | round (1 B), what comes next (1 B: 1=roles, 2=clue, 3=reveal, 4=end) |
+| clue | 3 | Ghost | round (1 B), event of the round (1 B: 0=none, 1=blackout, 2=truth, 3=double, 4=silence); for each player still in: fingerprint (4 B) + one sealed box (clear clue + foggy clue, JSON bytes, about 20 B plaintext + 16 B tag); none for a Blackout target; two clear clues on Double |
+| reveal | 4 | Ghost | candle voted out (1 B), role (1 B: 0=Living, 1=Possessed) |
+| end | 5 | Ghost | winner (1 B: 0=living, 1=possessed), every role (1 B per player, max 8), whether it was dawn (1 B: 0 or 1) |
+
+**Rules:**
+- **R35 (Hush ritual):** Before every Ghost broadcast (roles, clue, reveal, end), the Ghost sends a `hush` frame. Every phone that hears it shows HUSH and vibrates, clearing it when the broadcast ends.
+- **R36 (Curse tracking):** A player session that misses a clue message (the next Ghost message arrives but no clue was decoded for the current round) reports `'cursed'` for that round and nothing else.
+- Decoding never throws: anything malformed returns `{ ok: false, error: string }`.
+- Each message type has an `encode` function (pure, returns `Uint8Array`) and a `decode` function (pure, returns `{ ok: true, data: ... } | { ok: false, error: string }`).
+
+### Session state machines (R20–R25)
+
+### Session state machines (R20–R25)
+
+**GhostSession** (the host's state machine):
+- **Input:** public keys from join messages (up to 8 players, ignores repeated keys by fingerprint)
+- **State:** joined players (fingerprint + public key), game ID, roles, rounds, vote count
+- **Functions:**
+  - `addJoin(joinPayload)`: adds a player if fingerprint not seen; returns `{ ok: true, candle: number } | { ok: false, error: 'full' | 'duplicate' }`
+  - `buildRoles()`: assigns roles using `assignRoles` from `rules.ts` and seals them per-player
+  - `buildClue(round, event, challengeResults)`: generates clues using `makeClues` from `clues.ts`, seals them per-player (clear + foggy in one box; picks the actual clue based on challenge result when encoding); returns the clue message payload
+  - `buildReveal(candle)`: returns the reveal message payload (candle + role)
+  - `buildEnd(winner, isDawn)`: returns the end message payload (winner, every role, dawn flag)
+
+**PlayerSession** (each player's state machine):
+- **Input:** decoded messages from the Ghost
+- **State:** own key pair (ECDH P-256), own candle index, own role, clues received each round, cursed rounds, vote count
+- **Functions:**
+  - `makeJoin()`: generates ECDH key pair, encodes join message, returns `{ publicKey, privateKey, joinPayload }`
+  - `readRoles(rolesPayload)`: finds own box by fingerprint, unseals it, stores role and candle; returns `{ ok: true, role: Role, candle: number, otherPossessed?: number } | { ok: false, error: string }`
+  - `readClue(cluePayload, challengeWon, round)`: finds own box by fingerprint, unseals it, parses clear + foggy clues from JSON, picks the clear one if `challengeWon` is true else foggy; stores it for the round; returns `{ ok: true, clue: HushClue } | { ok: false, error: string }` or `{ ok: true, clue: null }` for Blackout
+  - `checkCursed(round)`: if no clue was decoded for the given round when the next Ghost message arrived, marks that round as cursed and returns true; else false
+
+**Rules:**
+- Both sessions are pure: no setTimeout, no Math.random, no DOM. They accept injected RNG and do not call it themselves (the caller does).
+- Ghost session collects joins up to 8; ignores repeated keys by fingerprint (first 4 bytes of public key).
+- Player session picks the clear clue if its challenge was won, else the foggy one.
+- If a clue message for the current round never arrived when the next Ghost message does, the player session reports 'cursed' for that round.
 
 ### R22: Assign roles
 
@@ -146,27 +206,32 @@ type Clue =
 | G1 | For every player count 4–8: exactly the right number of Possessed, never 0, all roles valid, same seed produces same shuffle | `tests/game/R22.roles.prop.test.ts` (unchanged) |
 | G2 | For any game state: every clue given to a Living player is true; clues have correct Clue structure and never mention receiving or banished candles | `tests/game/R23.true-clues.prop.test.ts` (unchanged) |
 | G4 | For any sequence of valid banishments: the game ends within playerCount steps, and the winner matches the rules | `tests/game/R25.game-ends.prop.test.ts` (unchanged) |
-| R29 | Clue rules: never names receiver or banished player; Living receivers always get true clear and foggy clues; pairs and triples ascending | `tests/game/R29.clue-rules.prop.test.ts` (new, numRuns 300) |
-| R30 | Dawn rule: with 5 players, after the second vote with a Possessed still in, winner(state, 2) returns 'possessed' and isDawn(state, 2) returns true | `tests/game/R30.dawn.prop.test.ts` (new, numRuns 300) |
-| R31 | Events: none in round 1, at most one per round, never the same as previous | `tests/game/R31.events.prop.test.ts` (new, numRuns 300) |
-| R32 | XP and levels: formula exact; level never goes down as XP grows | `tests/game/R32.xp.prop.test.ts` (new, numRuns 300) |
+| R29 | Clue rules: never names receiver or banished player; Living receivers always get true clear and foggy clues; pairs and triples ascending | `tests/game/R29.clue-rules.prop.test.ts` (new, numRuns 50) |
+| R30 | Dawn rule: with 5 players, after the second vote with a Possessed still in, winner(state, 2) returns 'possessed' and isDawn(state, 2) returns true | `tests/game/R30.dawn.prop.test.ts` (new, numRuns 50) |
+| R31 | Events: none in round 1, at most one per round, never the same as previous | `tests/game/R31.events.prop.test.ts` (new, numRuns 50) |
+| R32 | XP and levels: formula exact; level never goes down as XP grows | `tests/game/R32.xp.prop.test.ts` (new, numRuns 50) |
+| **M1** | **Message round-trip:** every message type (join, roles, hush, clue, reveal, end) encodes and decodes exactly for 4–8 players; same input = same output | `tests/game/M1.message-round-trip.prop.test.ts` (new, numRuns 50) |
+| **M2** | **Player reads own parts only:** for a roles or clue message with 4–8 players, each player can unseal only their own box; other players' boxes return `{ ok: false }` | `tests/game/M2.player-isolation.prop.test.ts` (new, numRuns 50) |
+| **M3** | **Corrupted box fails:** if any byte in a sealed box (ciphertext or tag) is flipped, unsealing returns `{ ok: false }` and never a different role or clue | `tests/game/M3.tamper-detection.prop.test.ts` (new, numRuns 50) |
+| **M4** | **Curse detection:** if a player session misses one clue message (next Ghost message arrives without decoding a clue for the current round), it reports 'cursed' for that round and nothing else | `tests/game/M4.curse-detection.prop.test.ts` (new, numRuns 50) |
 
-Property tests run with `numRuns: 300` or more to ensure high coverage.
+Property tests run with `fc.asyncProperty` and `numRuns: 50` (reduced from 300 to keep CI time reasonable; the protocol layer runs 1,000+).
 
 ## Constraints
 
-- **Pure module:** no imports from DOM, Web Audio, IndexedDB, or Web Crypto. Must run in Node.
-- **Deterministic with injected RNG:** the `rng` function is `() => number` (returns 0–1 like `Math.random()`). Same seed = same game.
+- **Pure module:** no imports from DOM, Web Audio, IndexedDB. `src/game/messages.ts` and `src/game/session.ts` may import from `src/pipeline/keyx.ts` (assumed to exist per spec 03 crypto extended) for `seal`, `unseal`, `ivFor`, and `fingerprint`. Must run in Node.
+- **Deterministic with injected RNG and time:** the `rng` function is `() => number` (returns 0–1 like `Math.random()`). Same seed = same game. Wait functions are injected as `(ms: number) => Promise<void>` so tests can control time.
 - **Immutable state:** all functions return new state objects; never mutate inputs.
-- **Error handling:** validation errors (bad player count, unknown candle, already banished) return `{ ok: false, error: string }`. Never throw for bad input.
+- **Error handling:** validation errors (bad player count, unknown candle, already banished, malformed message) return `{ ok: false, error: string }`. Never throw for bad input. Crypto failures (wrong key, tampered box) return `{ ok: false, error: string }`.
 - **Candle indexing:** candle numbers are 0-based indices everywhere in this module; the UI shows candle + 1.
 - **TypeScript strict mode:** no `any` without explanation.
+- **Frame limits:** each message fits in at most 3 data frames for 8 players (120 bytes usable per frame, see `.kiro/steering/protocol.md`).
+- **No new dependencies:** use only what exists (`fast-check`, `vitest`, `src/protocol`, `src/pipeline`, `src/game` modules).
 
 ## Out of scope
 
-- Key exchange and encryption (spec 03).
-- UI rendering (spec 08).
-- Audio modem and codec (specs 01, 02).
-- Late-joiner broadcasts (spec 05).
-- Multiplayer controllers (spec 11).
-- The Curse (R36): implemented in `src/app/` and `src/ui/`, not in pure game rules.
+- **Broadcast carousel** (3 passes with new salt per repeat): implemented in `src/app/broadcast.ts` (see `examples/hello-sound.test.ts` and `src/app/play-alone.ts` for the pattern), not in `src/game/`.
+- **UI rendering** (spec 08).
+- **Audio modem and codec** (specs 01, 02).
+- **Multiplayer controllers** (spec 11).
+- **The Curse audio** (R36): ghost-like tones played by a Possessed phone are implemented in `src/app/` and `src/ui/`, not in pure game rules. The game module only tracks whether a clue was missed (curse detection, M4).

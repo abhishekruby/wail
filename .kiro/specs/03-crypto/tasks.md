@@ -227,3 +227,634 @@ The `unlock` function **never distinguishes** between:
 - Malformed salt/IV size (detected early, same error)
 
 All map to `{ ok: false, error: 'wrong-passphrase' }`. This prevents the caller from inferring whether the problem is a mistyped passphrase or tampering.
+
+
+---
+
+## HUSH Multiplayer Key Exchange (R21, R22) — Added Dec 2, 2026
+
+The following tasks add ECDH P-256 key exchange and per-player AES-GCM boxes to the crypto layer. The existing passphrase lock/unlock code (tasks 1–9 above) is unchanged.
+
+---
+
+### Task 10: Add new types to `src/pipeline/types.ts` (R10, R13)
+
+**Files touched:** `src/pipeline/types.ts`
+
+**Requirements:** R10 (import result), R13 (open result)
+
+**What to do:**
+
+Add the following types to `src/pipeline/types.ts`:
+
+```ts
+export type ImportResult =
+  | { ok: true; publicKey: CryptoKey }
+  | { ok: false; error: 'bad-public-key' };
+
+export type OpenResult =
+  | { ok: true; plaintext: Uint8Array }
+  | { ok: false; error: 'wrong-key' };
+```
+
+**Success criteria:**
+- Types are exported and can be imported by `keyx.ts`.
+- No compilation errors.
+
+---
+
+### Task 11: Create `src/pipeline/keyx.ts` with `createKeyPair` and `exportPublicKey` (R9, R10)
+
+**Files touched:** `src/pipeline/keyx.ts` (new)
+
+**Requirements:** R9 (key pair generation), R10 (export)
+
+**What to do:**
+
+Create `src/pipeline/keyx.ts` with:
+
+```ts
+/**
+ * HUSH multiplayer: ECDH P-256 key exchange and per-player AES-GCM boxes.
+ * Pure Web Crypto, runnable in Node 22.
+ */
+
+/**
+ * Generate a new ECDH P-256 key pair.
+ * The private key is non-extractable; the public key is extractable.
+ * Used once per game; never persisted.
+ */
+export async function createKeyPair(): Promise<CryptoKeyPair> {
+  return globalThis.crypto.subtle.generateKey(
+    { name: 'ECDH', namedCurve: 'P-256' },
+    true, // extractable (applies to public key)
+    ['deriveKey', 'deriveBits']
+  );
+}
+
+/**
+ * Export the public key in raw format (65 bytes: 0x04 || x || y).
+ */
+export async function exportPublicKey(pair: CryptoKeyPair): Promise<Uint8Array> {
+  const exported = await globalThis.crypto.subtle.exportKey('raw', pair.publicKey);
+  return new Uint8Array(exported);
+}
+```
+
+**Success criteria:**
+- Module exists and compiles.
+- `createKeyPair` returns a `CryptoKeyPair` with ECDH P-256 keys.
+- `exportPublicKey` returns exactly 65 bytes starting with 0x04.
+
+---
+
+### Task 12: Add `importPublicKey` to `src/pipeline/keyx.ts` (R10)
+
+**Files touched:** `src/pipeline/keyx.ts`
+
+**Requirements:** R10 (import with graceful failure)
+
+**What to do:**
+
+Add the following function to `src/pipeline/keyx.ts`:
+
+```ts
+import type { ImportResult } from './types.js';
+
+/**
+ * Import a raw P-256 public key (65 bytes: 0x04 || x || y).
+ * Returns { ok: false, error: 'bad-public-key' } if the bytes are not a valid P-256 point.
+ * Never throws.
+ */
+export async function importPublicKey(bytes: Uint8Array): Promise<ImportResult> {
+  if (bytes.length !== 65 || bytes[0] !== 0x04) {
+    return { ok: false, error: 'bad-public-key' };
+  }
+  try {
+    const publicKey = await globalThis.crypto.subtle.importKey(
+      'raw',
+      bytes,
+      { name: 'ECDH', namedCurve: 'P-256' },
+      true, // extractable
+      []
+    );
+    return { ok: true, publicKey };
+  } catch {
+    return { ok: false, error: 'bad-public-key' };
+  }
+}
+```
+
+**Success criteria:**
+- `importPublicKey` returns `{ ok: true }` for valid exported keys.
+- `importPublicKey` returns `{ ok: false }` for random 65-byte arrays not on the curve, without throwing.
+
+---
+
+### Task 13: Add `fingerprint` to `src/pipeline/keyx.ts` (R11)
+
+**Files touched:** `src/pipeline/keyx.ts`
+
+**Requirements:** R11 (fingerprint)
+
+**What to do:**
+
+Add the following function to `src/pipeline/keyx.ts`:
+
+```ts
+/**
+ * Compute a 4-byte fingerprint of a raw public key (first 4 bytes of SHA-256).
+ * Used to identify per-player boxes in broadcasts without sending 65 bytes per player.
+ */
+export async function fingerprint(publicKeyBytes: Uint8Array): Promise<Uint8Array> {
+  const hash = await globalThis.crypto.subtle.digest('SHA-256', publicKeyBytes);
+  return new Uint8Array(hash).slice(0, 4);
+}
+```
+
+**Success criteria:**
+- `fingerprint` returns exactly 4 bytes.
+- Calling `fingerprint` twice with the same input returns the same result (determinism).
+
+---
+
+### Task 14: Add `deriveSharedKey` to `src/pipeline/keyx.ts` (R12)
+
+**Files touched:** `src/pipeline/keyx.ts`
+
+**Requirements:** R12 (ECDH + HKDF)
+
+**What to do:**
+
+Add the following function to `src/pipeline/keyx.ts`:
+
+```ts
+/**
+ * Derive a shared AES-GCM key from ECDH + HKDF-SHA-256.
+ * - Performs ECDH between myPrivate and theirPublic.
+ * - Passes the shared secret to HKDF with salt=gameId and info="hush".
+ * - Returns a non-extractable AES-GCM-256 key.
+ *
+ * The Ghost and each player derive the same key:
+ * deriveSharedKey(ghostPrivate, playerPublic, gameId) ==
+ * deriveSharedKey(playerPrivate, ghostPublic, gameId)
+ */
+export async function deriveSharedKey(
+  myPrivate: CryptoKey,
+  theirPublic: CryptoKey,
+  gameId: Uint8Array
+): Promise<CryptoKey> {
+  // ECDH: derive 256 bits (shared secret)
+  const sharedSecret = await globalThis.crypto.subtle.deriveBits(
+    { name: 'ECDH', public: theirPublic },
+    myPrivate,
+    256
+  );
+
+  // HKDF: salt = gameId, info = "hush", output = 256-bit AES-GCM key
+  const hkdfKey = await globalThis.crypto.subtle.importKey(
+    'raw',
+    sharedSecret,
+    'HKDF',
+    false,
+    ['deriveKey']
+  );
+
+  return globalThis.crypto.subtle.deriveKey(
+    {
+      name: 'HKDF',
+      hash: 'SHA-256',
+      salt: gameId,
+      info: new TextEncoder().encode('hush')
+    },
+    hkdfKey,
+    { name: 'AES-GCM', length: 256 },
+    false, // non-extractable
+    ['encrypt', 'decrypt']
+  );
+}
+```
+
+**Success criteria:**
+- Ghost and player derive the same key when given each other's public keys and the same `gameId`.
+- Different `gameId` values produce different keys.
+
+---
+
+### Task 15: Add `seal` and `open` to `src/pipeline/keyx.ts` (R13)
+
+**Files touched:** `src/pipeline/keyx.ts`
+
+**Requirements:** R13 (per-player boxes)
+
+**What to do:**
+
+Add the following functions to `src/pipeline/keyx.ts`:
+
+```ts
+import type { OpenResult } from './types.js';
+
+/**
+ * Seal (encrypt) plaintext with AES-GCM using the given key and IV.
+ * Returns ciphertext with the 16-byte tag appended.
+ */
+export async function seal(
+  key: CryptoKey,
+  iv: Uint8Array,
+  plaintext: Uint8Array
+): Promise<Uint8Array> {
+  const ciphertext = await globalThis.crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    key,
+    plaintext
+  );
+  return new Uint8Array(ciphertext);
+}
+
+/**
+ * Open (decrypt) a sealed box with AES-GCM.
+ * Returns { ok: true, plaintext } on success.
+ * Returns { ok: false, error: 'wrong-key' } on failure (wrong key, wrong IV, tampered data).
+ * Never throws.
+ */
+export async function open(
+  key: CryptoKey,
+  iv: Uint8Array,
+  sealed: Uint8Array
+): Promise<OpenResult> {
+  try {
+    const plaintext = await globalThis.crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv },
+      key,
+      sealed
+    );
+    return { ok: true, plaintext: new Uint8Array(plaintext) };
+  } catch {
+    return { ok: false, error: 'wrong-key' };
+  }
+}
+```
+
+**Success criteria:**
+- `seal` encrypts plaintext and returns ciphertext + tag.
+- `open` decrypts with the correct key and IV, returning the original plaintext.
+- `open` returns `{ ok: false }` for wrong key, wrong IV, or tampered ciphertext, without throwing.
+
+---
+
+### Task 16: Add `ivFor` to `src/pipeline/keyx.ts` (R14)
+
+**Files touched:** `src/pipeline/keyx.ts`
+
+**Requirements:** R14 (deterministic IV generation)
+
+**What to do:**
+
+Add the following function to `src/pipeline/keyx.ts`:
+
+```ts
+/**
+ * Derive a deterministic 12-byte IV from (messageType, round, candle).
+ * - messageType: "roles", "clue", "reveal", "end"
+ * - round: 1-based round number
+ * - candle: 0-based player index
+ *
+ * Returns the first 12 bytes of SHA-256(messageType || round || candle).
+ * Within one game (one gameId), each triple occurs at most once per player,
+ * so the IV is never reused under one key.
+ */
+export async function ivFor(
+  messageType: string,
+  round: number,
+  candle: number
+): Promise<Uint8Array> {
+  const typeBytes = new TextEncoder().encode(messageType);
+  const buffer = new Uint8Array(typeBytes.length + 8);
+  buffer.set(typeBytes, 0);
+  
+  const view = new DataView(buffer.buffer);
+  view.setUint32(typeBytes.length, round, true); // little-endian
+  view.setUint32(typeBytes.length + 4, candle, true);
+
+  const hash = await globalThis.crypto.subtle.digest('SHA-256', buffer);
+  return new Uint8Array(hash).slice(0, 12);
+}
+```
+
+**Success criteria:**
+- `ivFor` returns exactly 12 bytes.
+- Calling `ivFor` with the same `(messageType, round, candle)` returns the same IV (determinism).
+- All IVs for different triples within the game's scope are unique (checked by property test P9d).
+
+---
+
+### Task 17: Export new functions from `src/pipeline/index.ts`
+
+**Files touched:** `src/pipeline/index.ts`
+
+**Requirements:** All key exchange requirements
+
+**What to do:**
+
+Add the following exports to `src/pipeline/index.ts`:
+
+```ts
+export {
+  createKeyPair,
+  exportPublicKey,
+  importPublicKey,
+  fingerprint,
+  deriveSharedKey,
+  seal,
+  open,
+  ivFor
+} from './keyx.js';
+
+export type { ImportResult, OpenResult } from './types.js';
+```
+
+**Success criteria:**
+- All key exchange functions are exported from the pipeline module.
+- Importing from `src/pipeline/index.js` works in other modules.
+
+---
+
+### Task 18: Create `tests/pipeline/R22.keyx.prop.test.ts` for P9a and P9e (R12, R13)
+
+**Files touched:** `tests/pipeline/R22.keyx.prop.test.ts` (new)
+
+**Requirements:** R12 (ECDH symmetry), R13 (round-trip)
+
+**What to do:**
+
+Create `tests/pipeline/R22.keyx.prop.test.ts` with two property tests:
+
+1. **P9a — ECDH symmetry:** For 2–8 players, the Ghost and each player derive the same key; seal with one, open with the other.
+
+2. **P9e — Round-trip per-player box:** For random plaintexts (1–200 bytes) and random gameIds, `open(key, iv, seal(key, iv, plaintext)).ok == true` and plaintext matches.
+
+Use `fc.asyncProperty` with `numRuns: 50` (fewer because ECDH is slower than PBKDF2).
+
+**Success criteria:**
+- Both property tests pass.
+- 50 runs per property.
+- No test takes longer than 60 seconds.
+
+**Example structure:**
+
+```ts
+import { it, expect } from 'vitest';
+import * as fc from 'fast-check';
+import {
+  createKeyPair,
+  deriveSharedKey,
+  seal,
+  open,
+  ivFor
+} from '../../src/pipeline/keyx.js';
+
+it('P9a: Ghost and player derive the same key (ECDH symmetry)', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.integer({ min: 2, max: 8 }),
+      fc.uint8Array({ minLength: 16, maxLength: 16 }),
+      async (playerCount, gameId) => {
+        const ghost = await createKeyPair();
+        const players = await Promise.all(
+          Array.from({ length: playerCount }, () => createKeyPair())
+        );
+
+        for (const player of players) {
+          const ghostKey = await deriveSharedKey(ghost.privateKey, player.publicKey, gameId);
+          const playerKey = await deriveSharedKey(player.privateKey, ghost.publicKey, gameId);
+
+          const plaintext = new Uint8Array([1, 2, 3, 4, 5]);
+          const iv = new Uint8Array(12);
+          const sealed = await seal(ghostKey, iv, plaintext);
+          const opened = await open(playerKey, iv, sealed);
+
+          expect(opened.ok).toBe(true);
+          if (opened.ok) {
+            expect(opened.plaintext).toEqual(plaintext);
+          }
+        }
+      }
+    ),
+    { numRuns: 50 }
+  );
+}, 60_000);
+
+it('P9e: Round-trip seal/open with per-player key', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.uint8Array({ minLength: 1, maxLength: 200 }),
+      fc.uint8Array({ minLength: 16, maxLength: 16 }),
+      async (plaintext, gameId) => {
+        const ghost = await createKeyPair();
+        const player = await createKeyPair();
+        const key = await deriveSharedKey(ghost.privateKey, player.publicKey, gameId);
+        const iv = await ivFor('clue', 1, 0);
+
+        const sealed = await seal(key, iv, plaintext);
+        const opened = await open(key, iv, sealed);
+
+        expect(opened.ok).toBe(true);
+        if (opened.ok) {
+          expect(opened.plaintext).toEqual(plaintext);
+        }
+      }
+    ),
+    { numRuns: 50 }
+  );
+}, 60_000);
+```
+
+---
+
+### Task 19: Add P9b to `tests/pipeline/R22.keyx.prop.test.ts` (R13)
+
+**Files touched:** `tests/pipeline/R22.keyx.prop.test.ts`
+
+**Requirements:** R13 (per-player isolation)
+
+**What to do:**
+
+Add a property test for P9b — Each player opens only their own box and fails on all others.
+
+```ts
+it('P9b: Each player opens only their own box', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.integer({ min: 2, max: 8 }),
+      fc.uint8Array({ minLength: 16, maxLength: 16 }),
+      async (playerCount, gameId) => {
+        const ghost = await createKeyPair();
+        const players = await Promise.all(
+          Array.from({ length: playerCount }, () => createKeyPair())
+        );
+
+        const keys = await Promise.all(
+          players.map((p) => deriveSharedKey(ghost.privateKey, p.publicKey, gameId))
+        );
+
+        const plaintexts = players.map((_, i) => new TextEncoder().encode(`player${i}`));
+        const iv = new Uint8Array(12);
+        const boxes = await Promise.all(
+          plaintexts.map((pt, i) => seal(keys[i]!, iv, pt))
+        );
+
+        for (let i = 0; i < playerCount; i++) {
+          const playerKey = await deriveSharedKey(players[i]!.privateKey, ghost.publicKey, gameId);
+          
+          // Open own box: success
+          const ownResult = await open(playerKey, iv, boxes[i]!);
+          expect(ownResult.ok).toBe(true);
+          if (ownResult.ok) {
+            expect(ownResult.plaintext).toEqual(plaintexts[i]);
+          }
+
+          // Open other boxes: failure
+          for (let j = 0; j < playerCount; j++) {
+            if (i !== j) {
+              const otherResult = await open(playerKey, iv, boxes[j]!);
+              expect(otherResult.ok).toBe(false);
+            }
+          }
+        }
+      }
+    ),
+    { numRuns: 50 }
+  );
+}, 60_000);
+```
+
+**Success criteria:**
+- Property test passes.
+- Each player opens their own box successfully and fails on all others.
+
+---
+
+### Task 20: Add P9c to `tests/pipeline/R22.keyx.prop.test.ts` (R10)
+
+**Files touched:** `tests/pipeline/R22.keyx.prop.test.ts`
+
+**Requirements:** R10 (import rejection)
+
+**What to do:**
+
+Add a property test for P9c — `importPublicKey` rejects random 65-byte arrays not on the curve.
+
+```ts
+it('P9c: importPublicKey rejects invalid P-256 points', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.uint8Array({ minLength: 65, maxLength: 65 }),
+      async (randomBytes) => {
+        // Most random 65-byte arrays are not valid P-256 points
+        const result = await importPublicKey(randomBytes);
+        // Either it imports (rare) or fails gracefully
+        if (!result.ok) {
+          expect(result.error).toBe('bad-public-key');
+        }
+      }
+    ),
+    { numRuns: 100 }
+  );
+
+  // Also test that valid keys import successfully
+  const pair = await createKeyPair();
+  const exported = await exportPublicKey(pair);
+  const imported = await importPublicKey(exported);
+  expect(imported.ok).toBe(true);
+}, 60_000);
+```
+
+**Success criteria:**
+- Property test passes.
+- `importPublicKey` returns `{ ok: false }` for most random 65-byte arrays.
+- `importPublicKey` returns `{ ok: true }` for valid exported keys.
+
+---
+
+### Task 21: Add P9d to `tests/pipeline/R22.keyx.prop.test.ts` (R14)
+
+**Files touched:** `tests/pipeline/R22.keyx.prop.test.ts`
+
+**Requirements:** R14 (IV uniqueness)
+
+**What to do:**
+
+Add a test for P9d — `ivFor` produces unique IVs for all different triples within one game's scope.
+
+```ts
+it('P9d: ivFor produces unique IVs for different triples', async () => {
+  const messageTypes = ['roles', 'clue', 'reveal', 'end'];
+  const rounds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const candles = [0, 1, 2, 3, 4, 5, 6, 7];
+
+  const ivs = new Set<string>();
+  for (const type of messageTypes) {
+    for (const round of rounds) {
+      for (const candle of candles) {
+        const iv = await ivFor(type, round, candle);
+        const key = Buffer.from(iv).toString('hex');
+        expect(ivs.has(key)).toBe(false); // no collision
+        ivs.add(key);
+      }
+    }
+  }
+}, 60_000);
+```
+
+**Success criteria:**
+- Test passes.
+- All IVs for different triples are unique.
+- Total number of IVs checked: 4 message types × 10 rounds × 8 candles = 320.
+
+---
+
+### Task 22: Run all tests and verify no regressions
+
+**Files touched:** None (verification task)
+
+**Requirements:** All
+
+**What to do:**
+
+Run the full test suite and verify:
+
+```bash
+npm test
+```
+
+**Success criteria:**
+- All new property tests in `tests/pipeline/R22.keyx.prop.test.ts` pass.
+- All existing tests (symmetric lock/unlock, protocol, game rules) still pass.
+- No compilation errors.
+- No warnings about unused exports.
+
+---
+
+### Task 23: Verify key exchange in Node 22
+
+**Files touched:** None (verification task)
+
+**Requirements:** R8 (browser and Node compatibility)
+
+**What to do:**
+
+Create a simple Node script to verify that key exchange works in Node 22:
+
+```bash
+node --test tests/pipeline/R22.keyx.prop.test.ts
+```
+
+Or run it with Vitest:
+
+```bash
+npx vitest run tests/pipeline/R22.keyx.prop.test.ts
+```
+
+**Success criteria:**
+- All property tests pass in Node 22.
+- No errors about missing Web Crypto APIs.

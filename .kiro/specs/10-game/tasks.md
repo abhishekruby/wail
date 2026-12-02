@@ -288,3 +288,192 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 - Property tests use fast-check with `numRuns: 300` for HUSH (higher than the original 200 for more coverage).
 - Use seeded RNG generators inside test files (e.g., mulberry32); there is no shared seededRandom helper.
 - Reference implementation for clues: `spikes/hush-clues.ts` (read it, do not import it into product code).
+
+
+---
+
+## Layer 6: Multiplayer messages and sessions (v2, Dec 2)
+
+### 19. Update types for multiplayer (src/game/types.ts, R20–R25)
+
+- [ ] Update `src/game/types.ts` for multiplayer messages (R20–R25, R35):
+  - Add message type constants (MESSAGE_TYPE_JOIN through MESSAGE_TYPE_END).
+  - Add Event type: `'blackout' | 'truth' | 'double' | 'silence'`.
+  - Add NextPhase type: `'roles' | 'clue' | 'reveal' | 'end'`.
+  - Add decoded message types: JoinMessage, RolesMessage, HushMessage, ClueMessage, RevealMessage, EndMessage.
+  - Add DecodeResult<T> and EncodeResult types.
+  - Add JSDoc comments: HushMessage is THE hush (R35) the Ghost sends before every other message; spec 05-broadcast will send this encoded message.
+  - _Requirements: TypeScript strict mode, backward-compatible exports for existing tests (keep 'Living' | 'Possessed')._
+
+### 20. Implement message encoding (src/game/messages.ts, R20–R25)
+
+- [ ] Create `src/game/messages.ts`:
+  - Import types from `src/game/types.ts`.
+  - Implement `encodeJoin(publicKey: Uint8Array): Uint8Array`.
+  - Implement `encodeRoles(gameId: Uint8Array, players: Array<{ fingerprint: Uint8Array; sealedRole: Uint8Array }>): Uint8Array`.
+  - Implement `encodeHush(round: number, next: NextPhase): Uint8Array`.
+  - Implement `encodeClue(round: number, event: Event | null, players: Array<{ fingerprint: Uint8Array; sealedClues: Uint8Array }>): Uint8Array`.
+  - Implement `encodeReveal(candle: number, role: Role): Uint8Array`.
+  - Implement `encodeEnd(winner: 'living' | 'possessed', roles: Role[], isDawn: boolean): Uint8Array`.
+  - Use `Uint8Array` for all buffers.
+  - Write type byte first, then fields in fixed offsets or as length-prefixed arrays.
+  - For variable-length arrays (players in roles/clue), write count byte first, then each entry with its own length prefix if needed.
+  - Never throw; return bytes.
+  - JSDoc with examples.
+  - _Requirements: Pure, immutable, deterministic._
+
+### 21. Implement message decoding (src/game/messages.ts, R20–R25)
+
+- [ ] Update `src/game/messages.ts`:
+  - Implement `decodeJoin(bytes: Uint8Array): DecodeResult<JoinMessage>`.
+  - Implement `decodeRoles(bytes: Uint8Array): DecodeResult<RolesMessage>`.
+  - Implement `decodeHush(bytes: Uint8Array): DecodeResult<HushMessage>`.
+  - Implement `decodeClue(bytes: Uint8Array): DecodeResult<ClueMessage>`.
+  - Implement `decodeReveal(bytes: Uint8Array): DecodeResult<RevealMessage>`.
+  - Implement `decodeEnd(bytes: Uint8Array): DecodeResult<EndMessage>`.
+  - Check `bytes.length` before reading.
+  - Check type byte matches expected type.
+  - Parse length-prefixed arrays carefully (read count, then read each entry).
+  - If any field is out of bounds, return `{ ok: false, error: 'malformed' }`.
+  - Never throw; return `{ ok: false, error: string }` on any error.
+  - JSDoc with examples.
+  - _Requirements: Pure, never throws, all errors are values._
+
+### 22. Property test: message round-trip (tests/game/M1.message-round-trip.prop.test.ts, M1)
+
+- [ ] Create `tests/game/M1.message-round-trip.prop.test.ts`:
+  - Import `encode*` and `decode*` from `src/game/messages.ts`.
+  - Import fast-check arbitraries: `fc.uint8Array`, `fc.integer`, `fc.oneof`, `fc.constant`.
+  - Write one property test per message type (6 tests total):
+    - `join`: generate random 65-byte public key, encode, decode, check equality.
+    - `roles`: generate random gameId, player count 4–8, random sealed boxes, encode, decode, check equality.
+    - `hush`: generate random round and next phase, encode, decode, check equality.
+    - `clue`: generate random round, event, player count 4–8, random sealed boxes, encode, decode, check equality.
+    - `reveal`: generate random candle and role, encode, decode, check equality.
+    - `end`: generate random winner, roles array (4–8), isDawn, encode, decode, check equality.
+  - Run with `fc.asyncProperty` and `{ numRuns: 50 }`.
+  - _Requirements: Vitest + fast-check, inject deterministic RNG, structural checks on decoded data._
+
+### 23. Implement GhostSession (src/game/session.ts, R20–R25)
+
+- [ ] Create `src/game/session.ts`:
+  - Import types from `src/game/types.ts`, `src/game/rules.ts`, `src/game/clues.ts`.
+  - Import keyx functions from `src/pipeline/keyx.ts` exactly as spec 03 defines: `createKeyPair`, `exportPublicKey`, `importPublicKey`, `fingerprint`, `deriveSharedKey(myPrivate, theirPublic, gameId)`, `seal(key, iv, plaintext)`, `open(key, iv, sealed)`, `ivFor(type, round, candle)`.
+  - Implement `GhostSession` class with async constructor (generates gameId and key pair):
+    - Constructor: takes `rng: RNG`, generates gameId (4 random bytes), generates Ghost key pair with `createKeyPair`, initializes empty joins map.
+    - `addJoin(joinPayload: Uint8Array): Promise<{ ok: true; candle: number } | { ok: false; error: 'full' | 'duplicate' | 'malformed' }>`: decode join, check fingerprint not seen, check not full (max 8), add to map, derive shared key with `deriveSharedKey`, return candle index.
+    - `buildRoles(): Promise<Uint8Array>`: call `assignRoles`, seal each role per-player using `seal` and `ivFor`, encode with `encodeRoles`, return payload.
+    - `buildHush(round: number, next: NextPhase): Uint8Array`: encode with `encodeHush`, return payload. JSDoc: "This is THE hush (R35) the Ghost sends before every other message; spec 05-broadcast will send this encoded message."
+    - `buildClue(round: number, event: Event | null, challengeResults: Map<number, boolean>): Promise<Uint8Array>`: for each alive player, call `makeClues`, build JSON array [clear, foggy] or [clear] or [foggy] based on challenge result and event (double, blackout), seal per-player, encode with `encodeClue`, return payload.
+    - `buildReveal(candle: number): Uint8Array`: encode with `encodeReveal`, return payload.
+    - `buildEnd(winner: 'living' | 'possessed', isDawn: boolean): Uint8Array`: encode with `encodeEnd`, return payload.
+  - Store state: `roles`, `state: GameState`, `voteCount`, `round`.
+  - Store shared keys in a `Map<string, CryptoKey>` keyed by fingerprint hex string.
+  - For Possessed players in `buildRoles`, include the other Possessed candle if there are 2 Possessed.
+  - JSDoc with examples.
+  - _Requirements: Pure logic, stateful class, async constructor, all crypto via src/pipeline/keyx.ts._
+
+### 24. Implement PlayerSession (src/game/session.ts, R20–R25, R36)
+
+- [ ] Update `src/game/session.ts`:
+  - Implement `PlayerSession` class with:
+    - `makeJoin(): Promise<{ publicKey: Uint8Array; joinPayload: Uint8Array }>`: generate key pair using `createKeyPair`, export public key with `exportPublicKey`, encode with `encodeJoin`, return public key and payload.
+    - `readRoles(rolesPayload: Uint8Array, ghostPublicKey: Uint8Array): Promise<{ ok: true; role: Role; candle: number; otherPossessed?: number } | { ok: false; error: string }>`: decode roles, find own box by fingerprint with `fingerprint`, derive shared key with `deriveSharedKey`, unseal with `open` and `ivFor`, parse role (0 = Living, 1 = Possessed), store role and candle, return result.
+    - `readClue(cluePayload: Uint8Array, challengeWon: boolean, round: number): Promise<{ ok: true; clue: Clue | null } | { ok: false; error: string }>`: decode clue, find own box by fingerprint, unseal, parse JSON array [clear, foggy] or [clear] or [foggy], pick clear if challengeWon else foggy, store clue for round, update `lastMessageRound`, return result.
+    - `checkCursed(round: number): boolean`: if `lastMessageRound > round` and no clue was stored for `round`, mark round as cursed and return true; else return false.
+  - Store state: `keyPair`, `sharedKey`, `candle`, `role`, `otherPossessed`, `cluesByRound: Map<number, Clue | null>`, `cursedRounds: Set<number>`, `lastMessageRound`.
+  - `readClue` updates `lastMessageRound` every time it is called (even if the box is not found).
+  - `checkCursed` is called by the UI or controller to check if a round was cursed; it marks the round internally so the check is idempotent.
+  - JSDoc with examples.
+  - _Requirements: Pure logic, stateful class, all crypto via src/pipeline/keyx.ts, curse detection (R36)._
+
+### 25. Property test: player isolation (tests/game/M2.player-isolation.prop.test.ts, M2)
+
+- [ ] Create `tests/game/M2.player-isolation.prop.test.ts`:
+  - Import `GhostSession`, `PlayerSession` from `src/game/session.ts`.
+  - Import keyx functions from `src/pipeline/keyx.ts`.
+  - Write a property test:
+    - Generate 4–8 key pairs with `createKeyPair`.
+    - Create a Ghost session, add all joins with `addJoin`.
+    - Build roles message with `buildRoles`.
+    - For each player:
+      - Create a PlayerSession.
+      - Call `readRoles(rolesPayload, ghostPublicKey)`.
+      - Check that the result is `{ ok: true }` and the candle matches the player's index.
+  - Run with `fc.asyncProperty` and `{ numRuns: 50 }`.
+  - _Requirements: Vitest + fast-check, inject deterministic RNG, structural checks on decoded data._
+
+### 26. Property test: tamper detection (tests/game/M3.tamper-detection.prop.test.ts, M3)
+
+- [ ] Create `tests/game/M3.tamper-detection.prop.test.ts`:
+  - Import `GhostSession`, keyx functions, `decodeRoles`, `open`, `ivFor`.
+  - Write a property test:
+    - Generate a key pair and a Ghost session.
+    - Add the join, build roles message.
+    - Decode the roles message, extract the first player's sealed box.
+    - Generate a random bit position (0 to `sealedBox.length * 8 - 1`).
+    - Flip that bit in a copy of the sealed box.
+    - Try to unseal the tampered box with the correct shared key and IV.
+    - Check that the result is `{ ok: false }`.
+  - Run with `fc.asyncProperty` and `{ numRuns: 50 }`.
+  - _Requirements: Vitest + fast-check, inject deterministic RNG._
+
+### 27. Property test: curse detection (tests/game/M4.curse-detection.prop.test.ts, M4)
+
+- [ ] Create `tests/game/M4.curse-detection.prop.test.ts`:
+  - Import `PlayerSession`, `GhostSession`, message encoders/decoders.
+  - Write a property test:
+    - Generate a player session and a ghost session.
+    - Simulate roles message (player reads it).
+    - Simulate clues for rounds 1, 2, 3, but skip round 2 (do not call `readClue` for round 2).
+    - Simulate receiving a clue message for round 3 (this sets `lastMessageRound = 3`).
+    - Call `checkCursed(2)` on the player session.
+    - Check that it returns `true` (round 2 was cursed).
+    - Check that `checkCursed(1)` and `checkCursed(3)` return `false` (not cursed).
+  - Run with `fc.asyncProperty` and `{ numRuns: 50 }`.
+  - _Requirements: Vitest + fast-check, inject deterministic RNG, curse detection (R36)._
+
+### 28. Unit test: frame size validation (tests/game/messages.test.ts)
+
+- [ ] Create `tests/game/messages.test.ts`:
+  - Import `encodeClue`, `encodeRoles`, `encodeJoin`, `encodeHush`, `encodeReveal`, `encodeEnd` from `src/game/messages.ts`.
+  - Write unit tests:
+    - Generate a clue message for 8 players with realistic sealed boxes (4 B fingerprint + 36 B sealed clues each).
+    - Encode it with `encodeClue`.
+    - Check that `encoded.length <= 360` (3 frames × 120 bytes usable per frame).
+    - Check that join fits in 1 frame (66 B ≤ 120 B).
+    - Check that roles for 8 players fits in 2 frames (190 B ≤ 240 B).
+    - Check that hush, reveal, end all fit in 1 frame (3–11 B ≤ 120 B).
+  - _Requirements: Vitest, unit tests, frame limits from `.kiro/steering/protocol.md`._
+
+### 29. Update existing tests (if needed)
+
+- [ ] Run existing tests: `npx vitest run tests/game`.
+  - If any test fails due to type changes, update it.
+  - If any test is missing (R29, R30, R31, R32), create it per the requirements doc.
+  - _Requirements: G1, G2, G4, R29, R30, R31, R32._
+
+### 30. Integration: update play-alone controller (src/app/play-alone.ts, optional)
+
+- [ ] (Optional) Update `src/app/play-alone.ts`:
+  - Import `PlayerSession`, `encodeRoles`, `encodeClue`, etc., from `src/game/`.
+  - Replace the current clue generation logic with:
+    - Ghost builds clue message using `encodeClue`.
+    - Encode through modem (as before).
+    - Player decodes with `readClue`.
+  - Test that play-alone still works end-to-end.
+  - _Requirements: R26 (Play alone). Note: This task is optional for this spec; may be part of spec 06-play-alone update._
+
+### 31. Verify keyx API exists (src/pipeline/keyx.ts)
+
+- [ ] Before starting tasks 23–27, verify that `src/pipeline/keyx.ts` exists and exports:
+  - `createKeyPair(): Promise<{ publicKey: CryptoKey; privateKey: CryptoKey }>`
+  - `exportPublicKey(keyPair: { publicKey: CryptoKey }): Promise<Uint8Array>`
+  - `importPublicKey(bytes: Uint8Array): Promise<{ ok: true; publicKey: CryptoKey } | { ok: false; error: 'bad-public-key' }>`
+  - `fingerprint(publicKeyBytes: Uint8Array): Promise<Uint8Array>`
+  - `deriveSharedKey(myPrivate: CryptoKey, theirPublic: Uint8Array, gameId: Uint8Array): Promise<CryptoKey>`
+  - `seal(key: CryptoKey, iv: Uint8Array, plaintext: Uint8Array): Promise<Uint8Array>`
+  - `open(key: CryptoKey, iv: Uint8Array, sealed: Uint8Array): Promise<{ ok: true; plaintext: Uint8Array } | { ok: false; error: string }>`
+  - `ivFor(messageType: number, round: number, candle: number): Uint8Array`
+  - If `src/pipeline/keyx.ts` does not exist, stop and report: "keyx API not found; implement spec 03 first."
+  - _Requirements: Spec 03 crypto extended._

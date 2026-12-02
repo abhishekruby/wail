@@ -18,6 +18,8 @@ export interface Strings {
   languageToggle: string;
   hearTheGhost: string;
   multiplayerComingSoon: string;
+  loadingGhostLine: string;
+  loadingGhostSubline: string;
 
   howToPlaySlides: readonly {
     emoji: string;
@@ -211,6 +213,8 @@ export const en: Strings = {
   languageToggle: 'Language',
   hearTheGhost: 'Hear the Ghost',
   multiplayerComingSoon: "Multiplayer coming soon. Join by sound, roles over the Ghost's broadcast.",
+  loadingGhostLine: "The Ghost is lighting the candles…",
+  loadingGhostSubline: "First visit takes a moment. After this, it works offline.",
 
   howToPlaySlides: [
     {

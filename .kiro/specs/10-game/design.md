@@ -294,3 +294,709 @@ For Possessed players, a believable false clue might be:
 - `{ kind: 'same-side'; a: 2; b: 5 }` (when they are on different sides).
 
 The generation logic uses the RNG to pick which false clues to tell, so a Possessed player gets a mix of truths and lies.
+
+
+---
+
+# v2: multiplayer messages and sessions (Dec 2)
+
+## Architecture
+
+The game engine is extended with two new modules in `src/game/`:
+
+- **`messages.ts`:** encode and decode for 6 message types (join, roles, hush, clue, reveal, end) — **new**
+- **`session.ts`:** GhostSession and PlayerSession state machines — **new**
+
+All files remain deterministic, immutable, and have no external dependencies beyond `src/pipeline/` for cryptography (spec 03).
+
+## New types (add to `src/game/types.ts`)
+
+```typescript
+/**
+ * Message type constants.
+ */
+export const MESSAGE_TYPE_JOIN = 0;
+export const MESSAGE_TYPE_ROLES = 1;
+export const MESSAGE_TYPE_HUSH = 2;
+export const MESSAGE_TYPE_CLUE = 3;
+export const MESSAGE_TYPE_REVEAL = 4;
+export const MESSAGE_TYPE_END = 5;
+
+/**
+ * Event enum for round events.
+ */
+export type Event = 'blackout' | 'truth' | 'double' | 'silence';
+
+/**
+ * What comes next in the game (for hush message).
+ */
+export type NextPhase = 'roles' | 'clue' | 'reveal' | 'end';
+
+/**
+ * Decoded join message.
+ */
+export type JoinMessage = {
+  publicKey: Uint8Array; // 65 bytes uncompressed ECDH P-256 public key
+};
+
+/**
+ * Decoded roles message.
+ */
+export type RolesMessage = {
+  gameId: Uint8Array; // 4 bytes
+  players: Array<{
+    fingerprint: Uint8Array; // 4 bytes
+    sealedRole: Uint8Array;  // sealed box (1 B plaintext + 16 B tag, or 2 B + 16 B tag for Possessed with partner)
+  }>;
+};
+
+/**
+ * Decoded hush message (R35).
+ * This is THE hush message the Ghost sends before every other message (roles, clue, reveal).
+ * Spec 05-broadcast will send this encoded message over sound, not a frame of its own.
+ */
+export type HushMessage = {
+  round: number;
+  next: NextPhase;
+};
+
+/**
+ * Decoded clue message.
+ */
+export type ClueMessage = {
+  round: number;
+  event: Event | null;
+  players: Array<{
+    fingerprint: Uint8Array; // 4 bytes
+    sealedClues: Uint8Array; // sealed box (clear + foggy clues as JSON, about 20 B + 16 B tag)
+  }>;
+};
+
+/**
+ * Decoded reveal message.
+ */
+export type RevealMessage = {
+  candle: number;
+  role: Role;
+};
+
+/**
+ * Decoded end message.
+ */
+export type EndMessage = {
+  winner: 'living' | 'possessed';
+  roles: Role[];
+  isDawn: boolean;
+};
+
+/**
+ * Result type for message decoding.
+ */
+export type DecodeResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string };
+
+/**
+ * Result type for message encoding (never fails, always produces bytes).
+ */
+export type EncodeResult = Uint8Array;
+```
+
+## `src/game/messages.ts` — Message encoding and decoding
+
+Each message type has an `encode` function (pure, returns `Uint8Array`) and a `decode` function (pure, returns `DecodeResult<T>`).
+
+### Message format
+
+**Wire format:**
+- First byte: message type (0–5)
+- Remaining bytes: message-specific fields (see table below)
+
+| Message | Type byte | Fields |
+| --- | --- | --- |
+| join | 0 | publicKey (65 B) |
+| roles | 1 | gameId (4 B) + array of [fingerprint (4 B) + sealedRole (17 or 18 B)] |
+| hush | 2 | round (1 B) + next (1 B: 1=roles, 2=clue, 3=reveal, 4=end) |
+| clue | 3 | round (1 B) + event (1 B: 0=none, 1–4=event) + array of [fingerprint (4 B) + sealedClues (variable, about 36 B)] |
+| reveal | 4 | candle (1 B) + role (1 B: 0=Living, 1=Possessed) |
+| end | 5 | winner (1 B: 0=living, 1=possessed) + roles (1 B per player, max 8) + isDawn (1 B: 0 or 1) |
+
+### Function signatures
+
+```typescript
+// Join
+export function encodeJoin(publicKey: Uint8Array): EncodeResult;
+export function decodeJoin(bytes: Uint8Array): DecodeResult<JoinMessage>;
+
+// Roles
+export function encodeRoles(gameId: Uint8Array, players: Array<{ fingerprint: Uint8Array; sealedRole: Uint8Array }>): EncodeResult;
+export function decodeRoles(bytes: Uint8Array): DecodeResult<RolesMessage>;
+
+// Hush
+export function encodeHush(round: number, next: NextPhase): EncodeResult;
+export function decodeHush(bytes: Uint8Array): DecodeResult<HushMessage>;
+
+// Clue
+export function encodeClue(round: number, event: Event | null, players: Array<{ fingerprint: Uint8Array; sealedClues: Uint8Array }>): EncodeResult;
+export function decodeClue(bytes: Uint8Array): DecodeResult<ClueMessage>;
+
+// Reveal
+export function encodeReveal(candle: number, role: Role): EncodeResult;
+export function decodeReveal(bytes: Uint8Array): DecodeResult<RevealMessage>;
+
+// End
+export function encodeEnd(winner: 'living' | 'possessed', roles: Role[], isDawn: boolean): EncodeResult;
+export function decodeEnd(bytes: Uint8Array): DecodeResult<EndMessage>;
+```
+
+### Encoding algorithm (generic)
+
+1. Create a buffer large enough for the message (use `Uint8Array`).
+2. Write type byte at offset 0.
+3. Write fields at fixed offsets or as variable-length arrays (prefix each array with its length as 1 byte if needed).
+4. Return the buffer.
+
+### Decoding algorithm (generic)
+
+1. Check that `bytes.length >= 1`; if not, return `{ ok: false, error: 'too-short' }`.
+2. Read type byte at offset 0; check it matches the expected type; if not, return `{ ok: false, error: 'wrong-type' }`.
+3. Read fields at fixed offsets or parse variable-length arrays (read length prefix, then read that many entries).
+4. If any field is out of bounds or malformed, return `{ ok: false, error: 'malformed' }`.
+5. Return `{ ok: true, data: ... }`.
+
+**Key rule:** decoding never throws. All errors are values.
+
+### Example: encodeJoin
+
+```typescript
+export function encodeJoin(publicKey: Uint8Array): EncodeResult {
+  const bytes = new Uint8Array(1 + 65);
+  bytes[0] = MESSAGE_TYPE_JOIN;
+  bytes.set(publicKey, 1);
+  return bytes;
+}
+```
+
+### Example: decodeJoin
+
+```typescript
+export function decodeJoin(bytes: Uint8Array): DecodeResult<JoinMessage> {
+  if (bytes.length < 66) {
+    return { ok: false, error: 'too-short' };
+  }
+  if (bytes[0] !== MESSAGE_TYPE_JOIN) {
+    return { ok: false, error: 'wrong-type' };
+  }
+  const publicKey = bytes.slice(1, 66);
+  return { ok: true, data: { publicKey } };
+}
+```
+
+### Example: encodeRoles (with per-player sealed boxes)
+
+```typescript
+export function encodeRoles(
+  gameId: Uint8Array,
+  players: Array<{ fingerprint: Uint8Array; sealedRole: Uint8Array }>
+): EncodeResult {
+  // Calculate total size: 1 (type) + 4 (gameId) + 1 (player count) + sum of (4 + sealedRole.length) per player
+  let totalSize = 1 + 4 + 1;
+  for (const p of players) {
+    totalSize += 4 + p.sealedRole.length;
+  }
+  
+  const bytes = new Uint8Array(totalSize);
+  let offset = 0;
+  
+  bytes[offset++] = MESSAGE_TYPE_ROLES;
+  bytes.set(gameId, offset);
+  offset += 4;
+  bytes[offset++] = players.length;
+  
+  for (const p of players) {
+    bytes.set(p.fingerprint, offset);
+    offset += 4;
+    bytes[offset++] = p.sealedRole.length; // length prefix for variable-length sealed box
+    bytes.set(p.sealedRole, offset);
+    offset += p.sealedRole.length;
+  }
+  
+  return bytes;
+}
+```
+
+### Example: decodeRoles
+
+```typescript
+export function decodeRoles(bytes: Uint8Array): DecodeResult<RolesMessage> {
+  if (bytes.length < 6) { // 1 type + 4 gameId + 1 count
+    return { ok: false, error: 'too-short' };
+  }
+  if (bytes[0] !== MESSAGE_TYPE_ROLES) {
+    return { ok: false, error: 'wrong-type' };
+  }
+  
+  const gameId = bytes.slice(1, 5);
+  const playerCount = bytes[5]!;
+  
+  const players: Array<{ fingerprint: Uint8Array; sealedRole: Uint8Array }> = [];
+  let offset = 6;
+  
+  for (let i = 0; i < playerCount; i++) {
+    if (offset + 4 + 1 > bytes.length) {
+      return { ok: false, error: 'malformed' };
+    }
+    const fingerprint = bytes.slice(offset, offset + 4);
+    offset += 4;
+    const sealedLen = bytes[offset++]!;
+    if (offset + sealedLen > bytes.length) {
+      return { ok: false, error: 'malformed' };
+    }
+    const sealedRole = bytes.slice(offset, offset + sealedLen);
+    offset += sealedLen;
+    players.push({ fingerprint, sealedRole });
+  }
+  
+  return { ok: true, data: { gameId, players } };
+}
+```
+
+**Apply this pattern to all 6 message types.** The other messages are simpler (hush, reveal, end have fixed-size fields).
+
+## `src/game/session.ts` — Session state machines
+
+Two classes: `GhostSession` (for the host) and `PlayerSession` (for each player).
+
+### Key exchange API (spec 03-crypto)
+
+The session modules use the following functions from `src/pipeline/keyx.ts` (assumed to exist per spec 03):
+
+```typescript
+// Generate an ECDH P-256 key pair
+export async function createKeyPair(): Promise<{ publicKey: Uint8Array; privateKey: CryptoKey }>;
+
+// Export public key to raw bytes (65 bytes)
+export async function exportPublicKey(keyPair: { publicKey: CryptoKey }): Promise<Uint8Array>;
+
+// Import a public key from raw bytes
+export async function importPublicKey(bytes: Uint8Array): Promise<{ ok: true; publicKey: CryptoKey } | { ok: false; error: 'bad-public-key' }>;
+
+// Compute the first 4 bytes of SHA-256 of the public key
+export async function fingerprint(publicKeyBytes: Uint8Array): Promise<Uint8Array>;
+
+// Derive a shared AES-256-GCM key from an ECDH private key and a peer's public key
+export async function deriveSharedKey(myPrivate: CryptoKey, theirPublic: Uint8Array, gameId: Uint8Array): Promise<CryptoKey>;
+
+// Seal plaintext with AES-256-GCM using a shared key and a deterministic IV
+export async function seal(key: CryptoKey, iv: Uint8Array, plaintext: Uint8Array): Promise<Uint8Array>;
+
+// Unseal ciphertext with AES-256-GCM
+export async function open(key: CryptoKey, iv: Uint8Array, sealed: Uint8Array): Promise<{ ok: true; plaintext: Uint8Array } | { ok: false; error: string }>;
+
+// Derive a deterministic IV from message type, round, and candle
+export function ivFor(messageType: number, round: number, candle: number): Uint8Array;
+```
+
+**Note:** These functions are defined in spec 03-crypto. Use them exactly as specified. No fallback stubs.
+
+### GhostSession
+
+```typescript
+export class GhostSession {
+  private gameId: Uint8Array;
+  private ghostKeyPair: { publicKey: Uint8Array; privateKey: CryptoKey };
+  private joins: Map<string, { fingerprint: Uint8Array; publicKey: Uint8Array; candle: number }>;
+  private roles: Role[] | null = null;
+  private round: number = 0;
+  private voteCount: number = 0;
+  private state: GameState | null = null;
+  private rng: RNG;
+  private sharedKeys: Map<string, CryptoKey> = new Map(); // fingerprint hex → shared AES key
+  
+  async constructor(rng: RNG) {
+    this.gameId = new Uint8Array(4);
+    // Fill gameId with 4 random bytes from rng
+    for (let i = 0; i < 4; i++) {
+      this.gameId[i] = Math.floor(rng() * 256);
+    }
+    this.joins = new Map();
+    this.rng = rng;
+    
+    // Generate Ghost's key pair
+    const kp = await createKeyPair();
+    this.ghostKeyPair = { publicKey: await exportPublicKey(kp), privateKey: kp.privateKey };
+  }
+  
+  /**
+   * Add a join message. Returns the assigned candle index on success.
+   */
+  async addJoin(joinPayload: Uint8Array): Promise<{ ok: true; candle: number } | { ok: false; error: 'full' | 'duplicate' | 'malformed' }> {
+    const decoded = decodeJoin(joinPayload);
+    if (!decoded.ok) {
+      return { ok: false, error: 'malformed' };
+    }
+    
+    const fpBytes = await fingerprint(decoded.data.publicKey);
+    const fpStr = Buffer.from(fpBytes).toString('hex');
+    
+    if (this.joins.has(fpStr)) {
+      return { ok: false, error: 'duplicate' };
+    }
+    
+    if (this.joins.size >= 8) {
+      return { ok: false, error: 'full' };
+    }
+    
+    const candle = this.joins.size;
+    this.joins.set(fpStr, { fingerprint: fpBytes, publicKey: decoded.data.publicKey, candle });
+    
+    // Derive shared key (ECDH + HKDF, using src/pipeline/keyx.ts)
+    const imported = await importPublicKey(decoded.data.publicKey);
+    if (!imported.ok) {
+      return { ok: false, error: 'malformed' };
+    }
+    const sharedKey = await deriveSharedKey(this.ghostKeyPair.privateKey, decoded.data.publicKey, this.gameId);
+    this.sharedKeys.set(fpStr, sharedKey);
+    
+    return { ok: true, candle };
+  }
+  
+  /**
+   * Build roles message after all players joined.
+   */
+  async buildRoles(): Promise<Uint8Array> {
+    const playerCount = this.joins.size;
+    const roleResult = assignRoles(playerCount, this.rng);
+    if (!roleResult.ok) {
+      throw new Error(roleResult.error);
+    }
+    this.state = roleResult.state;
+    this.roles = Array.from(roleResult.state.roles);
+    
+    // Build per-player sealed boxes
+    const players: Array<{ fingerprint: Uint8Array; sealedRole: Uint8Array }> = [];
+    
+    for (const [fpStr, join] of this.joins) {
+      const { candle, fingerprint } = join;
+      const role = this.roles[candle]!;
+      
+      // For Possessed, include the other Possessed candle if there are 2
+      let plainBytes: Uint8Array;
+      if (role === 'Possessed') {
+        const otherPossessed = this.roles.findIndex((r, i) => r === 'Possessed' && i !== candle);
+        if (otherPossessed !== -1) {
+          plainBytes = new Uint8Array([1, otherPossessed]); // 1 = Possessed, then partner candle
+        } else {
+          plainBytes = new Uint8Array([1]); // 1 = Possessed, no partner
+        }
+      } else {
+        plainBytes = new Uint8Array([0]); // 0 = Living
+      }
+      
+      const sharedKey = this.sharedKeys.get(fpStr)!;
+      const iv = ivFor(MESSAGE_TYPE_ROLES, 0, candle);
+      const sealed = await seal(sharedKey, iv, plainBytes);
+      
+      players.push({ fingerprint, sealedRole: sealed });
+    }
+    
+    return encodeRoles(this.gameId, players);
+  }
+  
+  /**
+   * Build hush message.
+   * This is THE hush message (R35) the Ghost sends before every other message (roles, clue, reveal).
+   * Spec 05-broadcast will send this encoded message over sound, not a frame of its own.
+   */
+  buildHush(round: number, next: NextPhase): Uint8Array {
+    return encodeHush(round, next);
+  }
+  
+  /**
+   * Build clue message.
+   */
+  async buildClue(round: number, event: Event | null, challengeResults: Map<number, boolean>): Promise<Uint8Array> {
+    if (!this.state) {
+      throw new Error('No state');
+    }
+    
+    const players: Array<{ fingerprint: Uint8Array; sealedClues: Uint8Array }> = [];
+    
+    for (const [fpStr, join] of this.joins) {
+      const { candle, fingerprint } = join;
+      
+      if (this.state.banished.has(candle)) {
+        continue; // Skip banished players
+      }
+      
+      // Check if this player is the blackout target
+      if (event === 'blackout' && candle === this.pickBlackoutTarget()) {
+        // No clues for blackout target (empty sealed box? or skip them? Design choice: skip)
+        continue;
+      }
+      
+      // Generate clear and foggy clues
+      const { clear, foggy } = makeClues(this.state, candle, this.rng);
+      
+      // Check if this player won the challenge
+      const won = challengeResults.get(candle) ?? false;
+      
+      // Build plaintext: JSON array [clear, foggy] or [clear, clear] for double, or [clear] if won, [foggy] if lost
+      let cluesArray: Clue[];
+      if (event === 'double' && won) {
+        cluesArray = [clear, clear];
+      } else {
+        cluesArray = won ? [clear] : [foggy];
+      }
+      
+      const plainBytes = new TextEncoder().encode(JSON.stringify(cluesArray));
+      
+      const sharedKey = this.sharedKeys.get(fpStr)!;
+      const iv = ivFor(MESSAGE_TYPE_CLUE, round, candle);
+      const sealed = await seal(sharedKey, iv, plainBytes);
+      
+      players.push({ fingerprint, sealedClues: sealed });
+    }
+    
+    return encodeClue(round, event, players);
+  }
+  
+  /**
+   * Build reveal message.
+   */
+  buildReveal(candle: number): Uint8Array {
+    if (!this.roles) {
+      throw new Error('No roles');
+    }
+    const role = this.roles[candle]!;
+    return encodeReveal(candle, role);
+  }
+  
+  /**
+   * Build end message.
+   */
+  buildEnd(winner: 'living' | 'possessed', isDawn: boolean): Uint8Array {
+    if (!this.roles) {
+      throw new Error('No roles');
+    }
+    return encodeEnd(winner, this.roles, isDawn);
+  }
+  
+  private pickBlackoutTarget(): number {
+    // Pick a random alive player
+    const alive: number[] = [];
+    for (let i = 0; i < this.state!.playerCount; i++) {
+      if (!this.state!.banished.has(i)) {
+        alive.push(i);
+      }
+    }
+    return alive[Math.floor(this.rng() * alive.length)]!;
+  }
+}
+```
+
+**Note:** `GhostSession` constructor is async (generates key pair). Caller must await.
+
+### PlayerSession
+
+```typescript
+export class PlayerSession {
+  private keyPair: { publicKey: Uint8Array; privateKey: CryptoKey } | null = null;
+  private sharedKey: CryptoKey | null = null;
+  private candle: number | null = null;
+  private role: Role | null = null;
+  private otherPossessed: number | null = null;
+  private cluesByRound: Map<number, Clue | null> = new Map();
+  private cursedRounds: Set<number> = new Set();
+  private lastMessageRound: number = 0;
+  
+  /**
+   * Generate key pair and encode join message.
+   */
+  async makeJoin(): Promise<{ publicKey: Uint8Array; joinPayload: Uint8Array }> {
+    const kp = await createKeyPair();
+    const pubBytes = await exportPublicKey(kp);
+    this.keyPair = { publicKey: pubBytes, privateKey: kp.privateKey };
+    const joinPayload = encodeJoin(pubBytes);
+    return { publicKey: pubBytes, joinPayload };
+  }
+  
+  /**
+   * Read roles message and find own box.
+   */
+  async readRoles(rolesPayload: Uint8Array, ghostPublicKey: Uint8Array): Promise<{ ok: true; role: Role; candle: number; otherPossessed?: number } | { ok: false; error: string }> {
+    if (!this.keyPair) {
+      return { ok: false, error: 'no-keypair' };
+    }
+    
+    const decoded = decodeRoles(rolesPayload);
+    if (!decoded.ok) {
+      return { ok: false, error: decoded.error };
+    }
+    
+    const myFingerprint = await fingerprint(this.keyPair.publicKey);
+    const myFpStr = Buffer.from(myFingerprint).toString('hex');
+    
+    // Find own box by fingerprint
+    let myBox: { fingerprint: Uint8Array; sealedRole: Uint8Array } | null = null;
+    let myCandle = -1;
+    for (let i = 0; i < decoded.data.players.length; i++) {
+      const p = decoded.data.players[i]!;
+      const fpStr = Buffer.from(p.fingerprint).toString('hex');
+      if (fpStr === myFpStr) {
+        myBox = p;
+        myCandle = i;
+        break;
+      }
+    }
+    
+    if (!myBox) {
+      return { ok: false, error: 'not-found' };
+    }
+    
+    // Derive shared key
+    this.sharedKey = await deriveSharedKey(this.keyPair.privateKey, ghostPublicKey, decoded.data.gameId);
+    
+    // Unseal
+    const iv = ivFor(MESSAGE_TYPE_ROLES, 0, myCandle);
+    const opened = await open(this.sharedKey, iv, myBox.sealedRole);
+    if (!opened.ok) {
+      return { ok: false, error: 'unseal-failed' };
+    }
+    
+    const plainBytes = opened.plaintext;
+    if (plainBytes.length === 0) {
+      return { ok: false, error: 'empty' };
+    }
+    
+    const roleCode = plainBytes[0]!;
+    this.role = roleCode === 0 ? 'Living' : 'Possessed';
+    this.candle = myCandle;
+    
+    if (this.role === 'Possessed' && plainBytes.length === 2) {
+      this.otherPossessed = plainBytes[1]!;
+    }
+    
+    return {
+      ok: true,
+      role: this.role,
+      candle: this.candle,
+      otherPossessed: this.otherPossessed ?? undefined,
+    };
+  }
+  
+  /**
+   * Read clue message and find own box.
+   */
+  async readClue(cluePayload: Uint8Array, challengeWon: boolean, round: number): Promise<{ ok: true; clue: Clue | null } | { ok: false; error: string }> {
+    if (!this.keyPair || this.candle === null || !this.sharedKey) {
+      return { ok: false, error: 'not-ready' };
+    }
+    
+    const decoded = decodeClue(cluePayload);
+    if (!decoded.ok) {
+      return { ok: false, error: decoded.error };
+    }
+    
+    this.lastMessageRound = round;
+    
+    const myFingerprint = await fingerprint(this.keyPair.publicKey);
+    const myFpStr = Buffer.from(myFingerprint).toString('hex');
+    
+    // Find own box
+    let myBox: { fingerprint: Uint8Array; sealedClues: Uint8Array } | null = null;
+    for (const p of decoded.data.players) {
+      const fpStr = Buffer.from(p.fingerprint).toString('hex');
+      if (fpStr === myFpStr) {
+        myBox = p;
+        break;
+      }
+    }
+    
+    if (!myBox) {
+      // Player not in this clue message (banished or blackout target)
+      this.cluesByRound.set(round, null);
+      return { ok: true, clue: null };
+    }
+    
+    // Unseal
+    const iv = ivFor(MESSAGE_TYPE_CLUE, round, this.candle);
+    const opened = await open(this.sharedKey, iv, myBox.sealedClues);
+    if (!opened.ok) {
+      return { ok: false, error: 'unseal-failed' };
+    }
+    
+    // Parse JSON
+    let cluesArray: Clue[];
+    try {
+      cluesArray = JSON.parse(new TextDecoder().decode(opened.plaintext));
+    } catch {
+      return { ok: false, error: 'parse-failed' };
+    }
+    
+    if (!Array.isArray(cluesArray) || cluesArray.length === 0) {
+      return { ok: false, error: 'invalid-clues' };
+    }
+    
+    // Pick clear if won, else foggy
+    const clue = challengeWon ? cluesArray[0]! : (cluesArray[1] ?? cluesArray[0]!);
+    this.cluesByRound.set(round, clue);
+    
+    return { ok: true, clue };
+  }
+  
+  /**
+   * Check if a round was cursed (no clue decoded before next Ghost message).
+   */
+  checkCursed(round: number): boolean {
+    // A round is cursed if:
+    // 1. The player expected a clue for that round (not banished, not blackout target)
+    // 2. The next Ghost message arrived (lastMessageRound > round)
+    // 3. No clue was stored for that round
+    
+    if (this.lastMessageRound > round && !this.cluesByRound.has(round)) {
+      this.cursedRounds.add(round);
+      return true;
+    }
+    
+    return this.cursedRounds.has(round);
+  }
+}
+```
+
+## Frame size validation
+
+Each message must fit in at most 3 data frames for 8 players. Data frame max usable payload: 120 bytes (from `.kiro/steering/protocol.md`).
+
+**Worst case (clue message for 8 players):**
+- Type: 1 B
+- Round: 1 B
+- Event: 1 B
+- Player count: 1 B (or implicit from array length)
+- Per player: 4 B (fingerprint) + ~36 B (sealed clues: ~20 B plaintext + 16 B tag) = 40 B
+- Total: 1 + 1 + 1 + 1 + 8 * 40 = 324 bytes
+
+This exceeds one frame (120 B), so it will be split into 3 frames by the protocol layer (splitPayload). Each frame is 120 B max, so 3 frames = 360 B total capacity, which is enough.
+
+**Check:** 324 B ≤ 360 B ✓
+
+**Other messages are smaller:**
+- join: 1 + 65 = 66 B (fits in 1 frame)
+- roles: 1 + 4 + 1 + 8 * (4 + 1 + 18) = 190 B (fits in 2 frames)
+- hush: 1 + 1 + 1 = 3 B (fits in 1 frame)
+- reveal: 1 + 1 + 1 = 3 B (fits in 1 frame)
+- end: 1 + 1 + 8 + 1 = 11 B (fits in 1 frame)
+
+All messages fit within the frame limits.
+
+## Integration with existing code
+
+- `src/app/play-alone.ts` already has a full game loop with the modem in memory. It will be updated to use `PlayerSession` and `GhostSession` for message encoding/decoding.
+- `src/app/broadcast.ts` will use `encodeHush`, `encodeRoles`, `encodeClue`, etc., and broadcast them as 3 passes with new salt per repeat (the existing pattern from `examples/hello-sound.test.ts`).
+- `src/ui/` will call `PlayerSession.readRoles()`, `PlayerSession.readClue()`, etc., when messages arrive.
+
+## Notes
+
+- **No new dependencies:** use only `fast-check`, `vitest`, and existing `src/protocol` and `src/pipeline` modules.
+- **Pure functions:** `encode*` and `decode*` are pure and never throw. Sessions are stateful classes but all state updates return new objects (or mutate internal state in a controlled way; classes are allowed for session management).
+- **Crypto is assumed:** `src/pipeline/keyx.ts` is assumed to exist per spec 03 crypto extended. If it does not, it must be added before implementing `src/game/session.ts`.
