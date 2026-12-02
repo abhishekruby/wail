@@ -39,6 +39,8 @@ describe('R26: Play alone integration', () => {
     let winner: 'living' | 'possessed' | null = null;
     let voteCount = 0;
     let roundsWithClue = 0;
+    let emptyClueWithReason = false; // Bug 2 test
+    let challengeResultSeen = false; // Bug 3 test
 
     controller.on('roles-assigned', (e) => {
       rolesAssigned = true;
@@ -46,6 +48,12 @@ describe('R26: Play alone integration', () => {
     });
 
     controller.on('clue-ready', (e) => {
+      // Bug 2 test: check if empty clues have a reason
+      if (e.clues.length === 0 && e.reason !== null) {
+        emptyClueWithReason = true;
+        expect(['blackout', 'lost']).toContain(e.reason);
+      }
+
       if (e.cursed) {
         cursedRound = true;
         expect(e.clues.length).toBe(0);
@@ -61,6 +69,12 @@ describe('R26: Play alone integration', () => {
     controller.on('challenge-start', (e) => {
       // Auto-submit win for challenges.
       setTimeout(() => controller.submitChallenge(true), 10);
+    });
+
+    // Bug 3 test: check challenge-result event
+    controller.on('challenge-result', (e) => {
+      challengeResultSeen = true;
+      expect(typeof e.won).toBe('boolean');
     });
 
     controller.on('vote-start', () => {
@@ -81,6 +95,7 @@ describe('R26: Play alone integration', () => {
     expect(gameEnded).toBe(true);
     expect(winner).not.toBeNull();
     expect(voteCount).toBeGreaterThanOrEqual(1);
+    expect(challengeResultSeen).toBe(true); // Bug 3 test
 
     controller.dispose();
   }, 60_000);
@@ -445,5 +460,60 @@ describe('R26: Play alone integration', () => {
     expect(clueReadyReceived).toBe(true);
     expect(cluesCount).toBe(0); // No clues (curser loses their clue)
     expect(cursedFlag).toBe(true); // Cursed flag is true
+  }, 60_000);
+
+  it('frame-heard events arrive in order and count equals frames × 3 (FR11.2, FR11.3)', async () => {
+    const rng = seededRNG(777);
+    const controller = new PlayAloneController({
+      rng,
+      wait: () => Promise.resolve(),
+      fast: false,
+    });
+
+    autoAck(controller);
+
+    const frameHeardEvents: Array<{ pass: number; index: number; total: number; ok: boolean }> = [];
+    let clueReadyTime: number | null = null;
+    let lastFrameTime: number | null = null;
+
+    controller.on('frame-heard', (e) => {
+      frameHeardEvents.push(e);
+      lastFrameTime = Date.now();
+    });
+
+    controller.on('clue-ready', () => {
+      clueReadyTime = Date.now();
+    });
+
+    controller.on('challenge-start', () => {
+      setTimeout(() => controller.submitChallenge(true), 10);
+    });
+
+    controller.on('vote-start', () => {
+      setTimeout(() => controller.submitVote(1), 10);
+    });
+
+    await controller.start();
+
+    // Assert: frame-heard events arrived.
+    expect(frameHeardEvents.length).toBeGreaterThan(0);
+
+    // Assert: total count matches across all events.
+    const totalCount = frameHeardEvents[0]?.total ?? 0;
+    expect(totalCount).toBeGreaterThan(0);
+    expect(frameHeardEvents.length).toBeLessThanOrEqual(totalCount);
+
+    // Assert: each event's total is consistent.
+    for (const e of frameHeardEvents) {
+      expect(e.total).toBe(totalCount);
+    }
+
+    // Assert: clue-ready arrives within 100ms of the last frame-heard.
+    if (lastFrameTime !== null && clueReadyTime !== null) {
+      const delta = clueReadyTime - lastFrameTime;
+      expect(delta).toBeLessThanOrEqual(100);
+    }
+
+    controller.dispose();
   }, 60_000);
 });

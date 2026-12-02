@@ -532,11 +532,69 @@
   }
 }
 
+/* FR11.1: Spectrogram canvas */
+.hush-spectrogram {
+  display: block;
+  width: min(300px, 85vw);
+  height: 120px;
+  border: 1px solid rgba(124, 255, 158, 0.2);
+  border-radius: 8px;
+  background: #050605;
+}
+
 .hush-content p {
   margin: 0;
   font-size: clamp(15px, 4vw, 18px);
   color: var(--muted);
   max-width: 28ch;
+}
+
+/* FR11.2: Frame chips */
+.hush-frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+  max-width: min(320px, 90vw);
+}
+
+.hush-frame-chip {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--muted);
+  transition: background 0.2s, box-shadow 0.2s;
+}
+
+.hush-frame-chip.ok {
+  background: var(--green);
+  box-shadow: 0 0 8px rgba(124, 255, 158, 0.6);
+}
+
+.hush-frame-chip.fail {
+  background: var(--red);
+}
+
+/* FR11.4: Message complete status */
+.hush-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 16px/1.3 var(--body);
+  color: var(--green);
+  text-shadow: 0 0 10px rgba(124, 255, 158, 0.4);
+  animation: fade-in 0.4s ease-in;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .curse-btn {
@@ -979,6 +1037,43 @@ body.calm *::before {
   border-color: var(--green);
 }
 
+
+/* === Challenge Result Overlay === */
+/* Bug 3 fix: Show result for 2s after challenge */
+.challenge-result-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(5, 6, 5, 0.3), rgba(5, 6, 5, 0.75));
+  backdrop-filter: blur(4px);
+}
+
+.challenge-result-content {
+  font: 700 clamp(20px, 5vw, 24px)/1.3 var(--display);
+  text-align: center;
+  padding: 24px;
+  max-width: 28ch;
+}
+
+.challenge-result-content.won {
+  color: var(--green);
+  text-shadow: 0 0 18px rgba(124, 255, 158, 0.5);
+}
+
+.challenge-result-content.lost {
+  color: var(--muted);
+}
+
+/* Calm mode: no animation */
+body.calm .challenge-result-overlay,
+@media (prefers-reduced-motion: reduce) {
+  .challenge-result-overlay {
+    animation: none !important;
+  }
+}
 .chip:focus-visible {
   outline: 2px solid var(--green);
   outline-offset: 2px;
@@ -990,10 +1085,12 @@ body.calm *::before {
 }
 
 /* === Loading Screen === */
+/* Bug 1 fix: overlay, not replacement */
 .loading-screen {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 50;
+  pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: center;

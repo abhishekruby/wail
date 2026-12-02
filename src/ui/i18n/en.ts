@@ -34,13 +34,11 @@ export interface Strings {
   cursedNotification: string;
 
   howToPlaySlides: readonly {
-    emoji: string;
     title: string;
     text: string;
   }[];
 
   explainerCards: readonly {
-    emoji: string;
     title: string;
     text: string;
   }[];
@@ -108,9 +106,13 @@ export interface Strings {
   challengeReady: string;
   challengeWin: string;
   challengeLose: string;
+  challengeResultWon: string; // Bug 3 fix
+  challengeResultLost: string; // Bug 3 fix
 
   clueYour: string;
   clueCursed: string;
+  clueEmptyBlackout: string; // Bug 2 fix: empty clue reasons
+  clueEmptyLost: string; // Bug 2 fix
 
   sayAccuse: string;
   sayDefend: string;
@@ -122,6 +124,8 @@ export interface Strings {
   hushSubtitle: string;
   curseSubtitle: string; // FR9.3: Curse feedback
   curseBtnLabel: string;
+  hushMessageComplete: string; // FR11.4
+  hushOpeningBox: string; // FR11.4
 
   revealHuman: string;
   revealPossessed: string;
@@ -242,22 +246,18 @@ export const en: Strings = {
 
   howToPlaySlides: [
     {
-      emoji: '👻',
       title: 'One phone is the Ghost',
       text: 'Put it in the middle. It talks to every phone in the room with sound. No internet.'
     },
     {
-      emoji: '🤫',
       title: 'One of you is Possessed',
       text: 'The Ghost secretly picks a player. Only they know. Everyone else is human.'
     },
     {
-      emoji: '🧩',
       title: "Win the Ghost's challenge",
       text: 'Beat a quick challenge to get a clear clue. Fail, and your clue is foggy.'
     },
     {
-      emoji: '🗳️',
       title: 'Talk. Accuse. Vote.',
       text: 'Share clues, call out liars, vote someone out. Only 2 votes before dawn.'
     }
@@ -265,27 +265,22 @@ export const en: Strings = {
 
   explainerCards: [
     {
-      emoji: '📦',
       title: 'Frames',
       text: "The Ghost's message is split into small chunks (frames), each 12 to 128 bytes."
     },
     {
-      emoji: '✅',
       title: 'Whitening and CRC',
       text: "Each frame is scrambled and checked. If it's wrong, it's caught and never shown."
     },
     {
-      emoji: '🔁',
       title: 'Broadcast repeats',
       text: 'The Ghost speaks 3 times with different salts. If one fails, another gets through.'
     },
     {
-      emoji: '🔑',
       title: 'One key per player',
       text: "Each phone has its own secret key. The Ghost encrypts each player's part separately."
     },
     {
-      emoji: '📡',
       title: 'Why sound?',
       text: 'No internet, no server, no account. Just sound. Works in airplane mode.'
     }
@@ -354,20 +349,26 @@ export const en: Strings = {
   challengeReady: "Ready",
   challengeWin: "You win a clear clue!",
   challengeLose: "Too bad. Your clue will be foggy.",
+  challengeResultWon: "You won. Your clue will be clear.", // Bug 3 fix
+  challengeResultLost: "You lost. Your clue will be foggy.", // Bug 3 fix
 
   clueYour: "Your clue:",
   clueCursed: "Cursed. No clue this round.",
+  clueEmptyBlackout: "The candle went out. The Ghost told you nothing this round.", // Bug 2 fix
+  clueEmptyLost: "The Ghost's voice broke apart. No clue this round.", // Bug 2 fix
 
-  sayAccuse: "🫵 Accuse",
-  sayDefend: "🛡️ Defend me",
-  sayShare: "📜 Share clue",
-  sayFake: "🎭 Fake a clue",
+  sayAccuse: "Accuse",
+  sayDefend: "Defend me",
+  sayShare: "Share clue",
+  sayFake: "Fake a clue",
   sayVoteNow: "Vote now",
 
-  hushTitle: "🤫 HUSH",
+  hushTitle: "HUSH",
   hushSubtitle: "Stay silent while the Ghost speaks",
   curseSubtitle: "You cursed the Ghost's voice. Nearby clues are lost.", // FR9.3
   curseBtnLabel: "Curse",
+  hushMessageComplete: "Message complete. CRC-32 ✓", // FR11.4
+  hushOpeningBox: "Opening your sealed box…", // FR11.4
 
   revealHuman: "HUMAN",
   revealPossessed: "POSSESSED",
@@ -380,11 +381,11 @@ export const en: Strings = {
   endLevel: "Level",
   endPlayAgain: "Play again",
 
-  badgeFirstWin: "🏆 First win",
-  badgeSharpEye: "👁️ Sharp eye",
-  badgeMasterLiar: "🎭 Master liar",
-  badgePerfectMemory: "🧠 Perfect memory",
-  badgeGhostFriend: "👻 Ghost friend",
+  badgeFirstWin: "First win",
+  badgeSharpEye: "Sharp eye",
+  badgeMasterLiar: "Master liar",
+  badgePerfectMemory: "Perfect memory",
+  badgeGhostFriend: "Ghost friend",
 
   teaserMultiplayer: "Next: Play with friends in one room. Join by sound.",
   teaserCurse: "The Possessed can curse the Ghost's voice to block nearby clues.",
@@ -403,10 +404,10 @@ export const en: Strings = {
   clueNextToName: (name: string) => `A Possessed sits next to ${name}.`,
   clueSameSideNames: (a: string, b: string) => `${a} and ${b} are on the same side.`,
 
-  eventBlackout: "🌑 Blackout",
-  eventTruth: "✨ Gift of truth",
-  eventDouble: "🔮 Double clue",
-  eventSilence: "🤐 Silence",
+  eventBlackout: "Blackout",
+  eventTruth: "Gift of truth",
+  eventDouble: "Double clue",
+  eventSilence: "Silence",
 
   errorLowPowerLine: "The ghost dims its glow to save your soul.",
   errorLowPowerExplanation: "Low-power mode enabled. The scene is simpler but the game works the same.",

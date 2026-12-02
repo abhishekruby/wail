@@ -596,3 +596,48 @@ body.calm .slide .icon {
   max-width: 400px;
   text-align: center;
 }
+
+/* Hush overlay content centering */
+.hush-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  max-width: 400px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+/* Chip buttons with icons */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(124, 255, 158, 0.12);
+  border: 1px solid var(--green-dim);
+  color: var(--green);
+  font: 600 15px var(--font);
+  cursor: pointer;
+  min-height: 48px;
+  min-width: 48px;
+}
+
+.chip:hover {
+  background: rgba(124, 255, 158, 0.18);
+}
+
+.chip:active {
+  transform: scale(0.97);
+}
+
+.chip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.chip:focus-visible {
+  outline: 3px solid var(--candle);
+  outline-offset: 3px;
+}

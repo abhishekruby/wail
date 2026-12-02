@@ -12,7 +12,7 @@ import type { Role, HushClue } from '../game/types.js';
 
 interface HoldToSeeProps {
   kind: 'role' | 'clue';
-  data: { role: Role } | { clues: HushClue[]; cursed: boolean };
+  data: { role: Role } | { clues: HushClue[]; cursed: boolean; reason?: 'blackout' | 'lost' | null };
   names: readonly string[];
   onDone: () => void;
 }
@@ -89,6 +89,11 @@ export function HoldToSee({ kind, data, names, onDone }: HoldToSeeProps) {
             <>
               {data.cursed ? (
                 <div class="verdict red">{t.clueCursed}</div>
+              ) : data.clues.length === 0 ? (
+                // Bug 2 fix: Show Ghost line when clues are empty
+                <div class="verdict red">
+                  {data.reason === 'blackout' ? t.clueEmptyBlackout : t.clueEmptyLost}
+                </div>
               ) : (
                 <>
                   {data.clues.map((clue, i) => (

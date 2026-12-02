@@ -513,3 +513,274 @@ After a deploy, browsers that visited before see the OLD app from the service wo
 4. Add this as FR7.6 in `.kiro/specs/04-hush-app/requirements.md` and as a new numbered task (done) in its `tasks.md`.
 
 ---
+
+
+## 37. Replace emoji with inline SVG icon set ✅
+
+**Files:** `src/ui/icons.ts`, `src/ui/Title.tsx`, `src/ui/PlayWithFriends.tsx`, `src/ui/HushOverlay.tsx`, `src/ui/Actions.tsx`, `src/ui/HowToPlay.tsx`, `src/ui/HowItWorks.tsx`, `src/ui/ChallengeScreen.tsx`, `src/ui/GhostScreen.tsx`, `src/ui/PlayerScreen.tsx`, `src/ui/PlayAlone.tsx`, `src/ui/theme.css`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`  
+**Requirement:** FR11 (consistent icon set), FR6 (branding), FR8 (accessibility)
+
+Emoji used as UI art (🫵 🛡️ 📜 🕯️ 📦 🤫 👻 🚪 ⚙️ 🎭 🤐 🔮 🔁 📡 👁 🏆 🌑 ✨ ✅ 🧩 🗳️ 🧠 ☾ ✶ ☉ ✦) look cheap and differ per phone. Replace **every emoji used as UI art** with inline SVG icons built with Preact's `h()`, single-stroke style, `currentColor`, matching haunted-ui steering.
+
+**What to change:**
+
+1. **Create `src/ui/icons.ts`:** Export icon functions (each returns a Preact VNode built with `h('svg', { ... }, h('path', { d: '...' }))`):
+   - `SettingsIcon`: gear/cog (⚙️ replacement in Title)
+   - `GhostIcon`: simple ghost shape (👻 replacement for Be the Ghost button in PlayWithFriends, slide 1 in HowToPlay)
+   - `HushIcon`: finger-to-lips/silence gesture (🤫 replacement for Join button in PlayWithFriends, slide 2 in HowToPlay)
+   - `AccuseIcon`: pointing hand (🫵 replacement in Actions, i18n strings)
+   - `DefendIcon`: shield (🛡️ replacement in Actions, i18n strings)
+   - `ShareIcon`: scroll/document (📜 replacement in Actions, i18n strings)
+   - `FakeIcon`: theatrical mask (🎭 replacement in i18n strings)
+   - `CandleIcon`: candle flame (🕯️ replacement in GhostScreen, PlayerScreen, PlayAlone loading states)
+   - `PackageIcon`: box/frame (📦 replacement in HowItWorks card 1, i18n strings)
+   - `DoorIcon`: door (🚪 replacement in ChallengeScreen KnocksPlay)
+   - `BlackoutIcon`: dark circle or eclipse (🌑 replacement in i18n event labels)
+   - `TruthIcon`: sparkle or star (✨ replacement in i18n event labels)
+   - `DoubleIcon`: crystal ball or orb (🔮 replacement in i18n event labels)
+   - `SilenceIcon`: closed mouth or zipper (🤐 replacement in i18n event labels)
+   - `LockIcon`: padlock (🔑 replacement in HowItWorks card 4, used by spec 06 task 33)
+   - `CheckIcon`: checkmark (✅ replacement in HowItWorks card 2)
+   - `RepeatIcon`: circular arrows (🔁 replacement in HowItWorks card 3)
+   - `SignalIcon`: broadcast waves (📡 replacement in HowItWorks card 5)
+   - `PuzzleIcon`: puzzle piece (🧩 replacement in HowToPlay slide 3)
+   - `VoteIcon`: ballot box (🗳️ replacement in HowToPlay slide 4)
+   - `MoonIcon`: crescent moon (☾ replacement in ChallengeScreen runes)
+   - `StarIcon`: 4-point star (✶ replacement in ChallengeScreen runes)
+   - `SunIcon`: sun/circle with rays (☉ replacement in ChallengeScreen runes)
+   - `SparkleIcon`: small 4-point sparkle (✦ replacement in ChallengeScreen runes)
+   
+   Each icon: `viewBox="0 0 24 24"`, `width={props.size ?? 20}`, `height={props.size ?? 20}`, `fill="none"`, `stroke="currentColor"`, `stroke-width="2"`, `stroke-linecap="round"`, `stroke-linejoin="round"`, `aria-hidden="true"`. Use simple, recognizable paths (reference: Lucide or Feather icon style).
+
+2. **Update `src/ui/Title.tsx`:** Replace ⚙️ emoji text with `<SettingsIcon size={20} />` in settings button.
+
+3. **Update `src/ui/PlayWithFriends.tsx`:** Replace 👻 and 🤫 emoji text in buttons with `<GhostIcon size={20} />` and `<HushIcon size={20} />`.
+
+4. **Update `src/ui/HushOverlay.tsx`:** Remove 🤫 emoji from title if present; center content (`.hush-content { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 400px; }`).
+
+5. **Update `src/ui/Actions.tsx`:** Replace 🫵 🛡️ 📜 🎭 emoji text with icons: `<AccuseIcon />`, `<DefendIcon />`, `<ShareIcon />`, `<FakeIcon />`. Use `.chip { display: flex; align-items: center; gap: 6px; }` so icon sits before text.
+
+6. **Update `src/ui/HowToPlay.tsx`:** Replace slide emoji with icons: 👻 → `<GhostIcon size={72} />`, 🤫 → `<HushIcon size={72} />`, 🧩 → `<PuzzleIcon size={72} />`, 🗳️ → `<VoteIcon size={72} />`.
+
+7. **Update `src/ui/HowItWorks.tsx`:** Replace explainer card emoji with icons: 📦 → `<PackageIcon size={72} />`, ✅ → `<CheckIcon size={72} />`, 🔁 → `<RepeatIcon size={72} />`, 🔑 → `<LockIcon size={72} />`, 📡 → `<SignalIcon size={72} />`.
+
+8. **Update `src/ui/ChallengeScreen.tsx`:** Replace 🚪 emoji in `KnocksPlay` with `<DoorIcon size={96} />`. Replace runes array `['☾', '✶', '☉', '✦']` with icons: `[MoonIcon, StarIcon, SunIcon, SparkleIcon]` (render with `{h(runes[i], { size: 72 })}`). Leave 👻 emoji in `CatchPlay` (the spirits are part of gameplay, not UI art).
+
+9. **Update `src/ui/GhostScreen.tsx`:** Replace 🕯️ emoji in loading candle with `<CandleIcon size={24} />` and in candle-num with `<CandleIcon size={16} />`.
+
+10. **Update `src/ui/PlayerScreen.tsx`:** Replace 🕯️ emoji in loading candle and waiting candle with `<CandleIcon size={24} />`.
+
+11. **Update `src/ui/PlayAlone.tsx`:** Replace 🕯️ emoji in loading candle with `<CandleIcon size={24} />`.
+
+12. **Update `src/ui/i18n/en.ts` and `src/ui/i18n/hi.ts`:** 
+    - Remove emoji from all action strings: `sayAccuse`, `sayDefend`, `sayShare`, `sayFake` (icons render in Actions component now)
+    - Remove emoji from all event labels: `eventBlackout`, `eventTruth`, `eventDouble`, `eventSilence`
+    - Remove emoji from all explainer card titles in `explainerCards` array
+    - Remove emoji from all HowToPlay slide titles in `howToPlaySlides` array
+
+13. **Update `src/ui/theme.css`:** Adjust `.chip` and button icon alignment if needed. Add `.hush-content` centering rule if missing.
+
+**Files touched:**
+- `src/ui/icons.ts`: created (24 icons)
+- `src/ui/Title.tsx`: settings button emoji → SettingsIcon
+- `src/ui/PlayWithFriends.tsx`: button emoji → GhostIcon, HushIcon
+- `src/ui/HushOverlay.tsx`: center content (CSS)
+- `src/ui/Actions.tsx`: chip emoji → icons
+- `src/ui/HowToPlay.tsx`: all 4 slide emoji → icons
+- `src/ui/HowItWorks.tsx`: all 5 card emoji → icons
+- `src/ui/ChallengeScreen.tsx`: door emoji → DoorIcon, runes → icons
+- `src/ui/GhostScreen.tsx`: candle emoji → CandleIcon (2 places)
+- `src/ui/PlayerScreen.tsx`: candle emoji → CandleIcon (2 places)
+- `src/ui/PlayAlone.tsx`: candle emoji → CandleIcon
+- `src/ui/i18n/en.ts`: remove emoji from action strings, event labels, explainer cards, HowToPlay slides
+- `src/ui/i18n/hi.ts`: remove emoji from action strings, event labels, explainer cards, HowToPlay slides
+- `src/ui/theme.css`: `.hush-content` rule, icon alignment
+
+**Strings:** No new strings. Removed emoji prefixes from existing strings.
+
+**Tests:** None (icons are visual; no logic to test).
+
+**Done when:**
+- Every emoji listed in the task description is replaced with an icon
+- All replaced icons render as inline SVG with `currentColor` stroke
+- No emoji remain in UI code or i18n strings as UI art (bot chat lines may still use emoji; UI elements do not)
+- HUSH overlay content is centered
+- TypeScript strict passes
+
+---
+
+## 38. Add CSS-only title screen animation and low drone sound
+
+**Files:** `src/ui/Title.tsx`, `src/ui/theme.css`, `src/ui/sound.ts`  
+**Requirement:** FR12 (title feels alive), FR5 (sound setting), FR8 (calm mode)
+
+Today the title screen is static. Add life with CSS where possible, and a subtle ambient sound after the first interaction.
+
+**What to change:**
+
+1. **CSS animations in `src/ui/theme.css` (all respect calm mode and prefers-reduced-motion):**
+   - `.logo` already has `breathe` animation (opacity pulse); keep it
+   - Add `.candle-flame` class with `flicker` animation: `@keyframes flicker { 0%, 100% { opacity: 1; transform: scaleY(1) translateY(0); } 25% { opacity: 0.92; transform: scaleY(1.08) translateY(-1px); } 50% { opacity: 0.88; transform: scaleY(0.95) translateY(1px); } 75% { opacity: 0.95; transform: scaleY(1.02) translateY(-0.5px); } }`, duration 2.4 s, ease-in-out, infinite
+   - Add `.fog` class with `drift` animation: `@keyframes drift { 0% { transform: translateX(0); opacity: 0.08; } 50% { transform: translateX(10px); opacity: 0.12; } 100% { transform: translateX(0); opacity: 0.08; } }`, duration 12 s, ease-in-out, infinite
+   - Add `.ghost-eyes` class with `blink` animation: `@keyframes blink { 0%, 90%, 100% { opacity: 0; } 92%, 98% { opacity: 0.6; } }`, duration 8 s, ease-in-out, infinite, random delay per pair
+   - Calm mode and prefers-reduced-motion: all three stop (already covered by global calm mode rule)
+
+2. **Update `src/ui/Title.tsx`:**
+   - Add decorative elements (CSS pseudo-elements or inline elements):
+     - `.candle-flame`: small flickering dot or shape (position absolute, near the logo or at the bottom)
+     - `.fog`: semi-transparent radial gradient layer (position absolute, full width, bottom 0, low z-index)
+     - `.ghost-eyes`: two small circles (3 px wide each, 12 px apart, positioned randomly in the dark area, opacity starts at 0, blinks occasionally)
+   - On first user interaction (any tap or click on the title screen), if sound is enabled, fade in a low ambient drone:
+     - Call `lowDrone()` helper (see below), which uses the shared AudioContext from `getAudioCtx()` in `src/ui/sound.ts`
+     - Store the drone controller in component state
+     - Check settings: if sound is off or calm mode is on, skip the drone entirely
+   - **Stop the drone in TWO places:**
+     1. Inside each `navigate()` call (before changing screen)
+     2. When `App` component's screen prop is not 'title' (useEffect with screen dependency or prop check)
+     - Reason: Title component stays mounted when another screen shows (App toggles layer classes), so useEffect cleanup never runs until unmount
+   - Use `useState` and `useEffect` to track first interaction and manage audio lifecycle
+
+3. **Add `lowDrone()` helper to `src/ui/sound.ts`:**
+   - Export `lowDrone(): { start: () => void; stop: () => void }` that:
+     - **Uses the shared AudioContext from `getAudioCtx()`** (iOS limits contexts; never create a new AudioContext here)
+     - If `getAudioCtx()` returns null, `start()` and `stop()` are no-ops
+     - Creates two OscillatorNodes (55 Hz, 82.5 Hz, both sine waves), a GainNode (initial gain 0)
+     - Connects oscillators → gain → masterGain (from the shared context)
+     - `start()`: starts oscillators, ramps gain from 0 to 0.03 over 2 seconds
+     - `stop()`: ramps gain from current to 0 over 1 second, then stops and disconnects oscillators
+     - Returns the two functions
+   - **Respects the Sound setting and calm mode:** caller (Title.tsx) checks settings before calling `start()`
+
+4. **CSS structure (in `src/ui/theme.css`):**
+   - `.candle-flame`: small circle or teardrop, `background: radial-gradient(circle, var(--candle), transparent)`, width 8 px, height 12 px, position absolute near logo, animated with `flicker`
+   - `.fog`: `background: radial-gradient(ellipse at center, rgba(255,255,255,0.03), transparent 70%)`, position absolute bottom 0, width 100%, height 40%, animated with `drift`
+   - `.ghost-eyes`: two circles, width 3 px, height 3 px, `background: var(--muted)`, `border-radius: 50%`, position absolute (random top/left in a safe zone), animated with `blink`, staggered animation-delay per pair
+
+**Files touched:**
+- `src/ui/theme.css`: candle-flame, fog, ghost-eyes classes and animations
+- `src/ui/Title.tsx`: add decorative elements, first-interaction logic, lowDrone on tap, stop drone on navigate AND when screen !== 'title'
+- `src/ui/sound.ts`: lowDrone() helper using shared AudioContext
+
+**Strings:** None (purely visual and ambient).
+
+**Tests:** None (visual and audio behavior; no logic to unit-test).
+
+**Done when:**
+- Title screen shows flickering candle, drifting fog, occasional ghost eyes (all respect calm mode and prefers-reduced-motion)
+- After first tap on title screen, if sound is on and calm mode is off, a low drone fades in
+- Drone stops when navigating away OR when Title is no longer the active screen
+- Drone uses the shared AudioContext from `getAudioCtx()`, never creates its own AudioContext
+- Drone does not play if sound is off or calm mode is on
+- All animations stop in calm mode
+- TypeScript strict passes
+
+---
+
+## 39. Show offline-ready badge on title when service worker caches app
+
+**Files:** `src/main.tsx`, `src/ui/Title.tsx`, `src/ui/theme.css`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`, `src/ui/offline-badge.ts`, `tests/ui/FR13.offline-badge.test.ts`  
+**Requirement:** FR13 (offline badge), FR7 (PWA)
+
+After the service worker has cached the app, the user should see confirmation that it works offline.
+
+**What to change:**
+
+1. **Update `src/main.tsx`:**
+   - In the existing `registerSW` call, add `onOfflineReady()` callback
+   - In the callback, dispatch a custom window event: `window.dispatchEvent(new CustomEvent('hush:offline-ready'))`
+   - On page load, before registering the service worker, check if a service worker is already controlling the page:
+     - **Guard:** `if ('serviceWorker' in navigator && navigator.serviceWorker.controller) { window.dispatchEvent(new CustomEvent('hush:offline-ready')); }`
+     - Reason: `navigator.serviceWorker` may be undefined in some browsers or contexts
+
+2. **Create `src/ui/offline-badge.ts`:**
+   - Export pure function `shouldShowOfflineBadge(swController: boolean): boolean` that returns `swController`
+   - This is the testable logic (pure: given a boolean, return a boolean)
+
+3. **Update `src/ui/Title.tsx`:**
+   - Add state: `const [offlineReady, setOfflineReady] = useState(false)`
+   - In `useEffect`, listen for `'hush:offline-ready'` event: `window.addEventListener('hush:offline-ready', () => setOfflineReady(true))`
+   - Render a small pill badge at the bottom of the title content when `offlineReady` is true:
+     - `<div class="offline-badge">{t.worksOffline}</div>`
+     - CSS: small pill, background rgba(124, 255, 158, 0.15), border 1px solid var(--green-dim), padding 6px 12px, border-radius 999px, font 600 13px, color var(--green), margin-top 12px
+   - Clean up event listener in useEffect return
+
+4. **Add CSS in `src/ui/theme.css`:**
+   - `.offline-badge`: pill-shaped, green accent, small font, centered below buttons
+
+5. **Add strings to `src/ui/i18n/en.ts` and `src/ui/i18n/hi.ts`:**
+   - `worksOffline: "✓ Works offline"` (English)
+   - `worksOffline: "✓ ऑफ़लाइन काम करता है"` (Hindi)
+
+6. **Write test `tests/ui/FR13.offline-badge.test.ts`:**
+   - Test `shouldShowOfflineBadge(true)` returns true
+   - Test `shouldShowOfflineBadge(false)` returns false
+
+**Files touched:**
+- `src/main.tsx`: dispatch event on offline ready and on load if already controlled (with navigator.serviceWorker guard)
+- `src/ui/offline-badge.ts`: created (pure logic)
+- `src/ui/Title.tsx`: listen for event, render badge
+- `src/ui/theme.css`: offline-badge style
+- `src/ui/i18n/en.ts`: worksOffline string
+- `src/ui/i18n/hi.ts`: worksOffline string
+- `tests/ui/FR13.offline-badge.test.ts`: created (tests pure function)
+
+**Strings:**
+- `worksOffline` (English): "✓ Works offline"
+- `worksOffline` (Hindi): "✓ ऑफ़लाइन काम करता है"
+
+**Tests:**
+- `tests/ui/FR13.offline-badge.test.ts`: pure function logic (2 cases)
+
+**Done when:**
+- When the service worker has cached the app (first visit or after update), the title screen shows a small green pill "✓ Works offline" (Hindi: "✓ ऑफ़लाइन काम करता है")
+- Badge only shows after the event fires (not on every render)
+- `navigator.serviceWorker` is guarded with `'serviceWorker' in navigator` before access
+- Pure logic function is tested
+- TypeScript strict passes
+
+---
+
+## 40. Add meta tags and Open Graph for sharing
+
+**Files:** `index.html`, `vite.config.ts`  
+**Requirement:** FR14 (share metadata), FR6 (branding)
+
+Add meta description, Open Graph tags, and Twitter Card tags so the app looks good when shared on social media.
+
+**What to change:**
+
+1. **Update `index.html`:**
+   - Add `<meta name="description" content="A ghost game for friends in one room. One phone becomes the Ghost and speaks to every phone with sound: no internet, no app, no accounts.">` in `<head>`
+   - Add Open Graph tags:
+     - `<meta property="og:title" content="HUSH">`
+     - `<meta property="og:description" content="A ghost game for friends in one room. One phone becomes the Ghost and speaks to every phone with sound: no internet, no app, no accounts.">`
+     - `<meta property="og:image" content="https://abhishekruby.github.io/wail/og.png">`
+     - `<meta property="og:url" content="https://abhishekruby.github.io/wail/">`
+     - `<meta property="og:type" content="website">`
+   - Add Twitter Card tags:
+     - `<meta name="twitter:card" content="summary_large_image">`
+     - `<meta name="twitter:title" content="HUSH">`
+     - `<meta name="twitter:description" content="A ghost game for friends in one room. One phone becomes the Ghost and speaks to every phone with sound: no internet, no app, no accounts.">`
+     - `<meta name="twitter:image" content="https://abhishekruby.github.io/wail/og.png">`
+   - All tags go in `<head>` after `<meta name="theme-color">` and before `<title>`
+
+2. **Update `vite.config.ts`:**
+   - In the `VitePWA` manifest object, add or update `description` field: `"A ghost game for friends in one room. One phone becomes the Ghost and speaks to every phone with sound: no internet, no app, no accounts."`
+   - Ensure it matches the meta description exactly
+
+**Files touched:**
+- `index.html`: add meta description, Open Graph tags, Twitter Card tags
+- `vite.config.ts`: add description to PWA manifest
+
+**Strings:** None (descriptions are static, not i18n).
+
+**Tests:** None (manual check: view source, validate og:image URL exists after og.png is added outside Kiro).
+
+**Done when:**
+- `index.html` has meta description, Open Graph tags (og:title, og:description, og:image, og:url, og:type), and Twitter Card tags (twitter:card, twitter:title, twitter:description, twitter:image)
+- PWA manifest in `vite.config.ts` has the same description
+- All URLs use `https://abhishekruby.github.io/wail/` as the base
+- og:image is `https://abhishekruby.github.io/wail/og.png` (image creation is not part of this task)
+- TypeScript strict passes
+
+---

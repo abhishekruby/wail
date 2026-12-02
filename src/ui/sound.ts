@@ -10,6 +10,7 @@ import { buildFrame } from '../protocol/index.js';
 let ctx: AudioContext | null = null;
 let masterGain: GainNode | null = null;
 let analyser: AnalyserNode | null = null;
+let playbackAnalyser: AnalyserNode | null = null;
 let droneOsc: OscillatorNode | null = null;
 let droneGain: GainNode | null = null;
 let droneFilter: BiquadFilterNode | null = null;
@@ -429,8 +430,17 @@ export function voiceLevel(): number {
 }
 
 /**
+ * Get the playback analyser (or null if not active).
+ * Used by HushOverlay to draw the live spectrogram.
+ */
+export function getPlaybackAnalyser(): AnalyserNode | null {
+  return playbackAnalyser;
+}
+
+/**
  * Play audio samples through Web Audio.
  * Returns a promise that resolves when playback ends.
+ * Connects through a playback analyser for visualization.
  */
 export async function playSamples(samples: Float32Array): Promise<void> {
   if (!ctx || !masterGain) return;
@@ -441,12 +451,20 @@ export async function playSamples(samples: Float32Array): Promise<void> {
   const buffer = ctx.createBuffer(1, safeSamples.length, ctx.sampleRate);
   buffer.copyToChannel(safeSamples, 0);
 
+  // Create a playback analyser for this playback.
+  playbackAnalyser = ctx.createAnalyser();
+  playbackAnalyser.fftSize = 256;
+
   const source = ctx.createBufferSource();
   source.buffer = buffer;
-  source.connect(masterGain);
+  source.connect(playbackAnalyser);
+  playbackAnalyser.connect(masterGain);
 
   return new Promise<void>((resolve) => {
-    source.onended = () => resolve();
+    source.onended = () => {
+      playbackAnalyser = null;
+      resolve();
+    };
     source.start();
   });
 }

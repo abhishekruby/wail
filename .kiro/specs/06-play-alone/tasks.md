@@ -603,3 +603,217 @@ On first visit, three.js and ggwave WASM download and table builds. This takes s
 - ✅ Calm mode: no pulse animation
 - ✅ Update `.kiro/specs/06-play-alone/requirements.md`: add FR6.0 above FR6.1
 - ✅ Mark task done in `.kiro/specs/06-play-alone/tasks.md`
+
+### 31. ✅ Fix three bugs a judge sees in the first minute (FR10, Task 31)
+
+**Files:** `src/ui/PlayAlone.tsx`, `src/ui/HoldToSee.tsx`, `src/ui/play-alone.css`, `src/app/play-alone.ts`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`, `tests/app/R26.play-alone.test.ts`  
+**Requirements:** FR10.1–FR10.3
+
+Three bugs found in browser play-test:
+
+**Bug 1: Black table (no 3D, no 2D fallback):**
+- **Cause:** Since task 30, `PlayAlone` returns the loading screen instead of the main tree while `loading === true`, so the `div` with `rootRef` does not exist when `createTable` runs. `rootRef.current` is null, `createTable` throws or silently fails, no table is ever created.
+- **Fix:** Always render the table container (`<div ref={rootRef} class="table-container" />`); show the loading screen as an overlay on top of it (`position: absolute`, `z-index: 50`, `pointer-events: auto`). Never conditionally unmount the table container.
+- **Files:** `src/ui/PlayAlone.tsx` (render table container unconditionally), `src/ui/play-alone.css` (`.loading-screen { position: absolute; ... }`)
+- **Done-when:** Manual browser check that the table (3D or 2D fallback) is visible behind the role reveal overlay. Do not throw from the UI.
+
+**Bug 2: Empty clue list shows nothing:**
+- **Cause:** When the clue list is empty (Blackout took it, or the sound did not decode), `HoldToSee` kind="clue" shows nothing (blank fate overlay).
+- **Fix:** Show a Ghost line instead. Add a `reason` to the `'clue-ready'` event: `'blackout' | 'lost' | null`.
+  - If `reason === 'blackout'`: "The candle went out. The Ghost told you nothing this round."
+  - If `reason === 'lost'`: "The Ghost's voice broke apart. No clue this round."
+  - If `reason === null` and clues array is empty: same as 'lost' (defensive)
+- **Controller:** `src/app/play-alone.ts`: Change `'clue-ready'` event signature to `{ clues: HushClue[]; won: boolean; cursed: boolean; reason: 'blackout' | 'lost' | null }`. When emitting:
+  - If blackout target is seat 0: `reason: 'blackout'`
+  - If CRC-32 fails or decode fails: `reason: 'lost'`
+  - Otherwise: `reason: null`
+- **UI:** `src/ui/HoldToSee.tsx`: check `clues.length === 0`; if true, show `t.clueEmpty(reason)` instead of clue text.
+- **i18n:** Add to `en.ts` and `hi.ts`:
+  - `clueEmptyBlackout: "The candle went out. The Ghost told you nothing this round."`
+  - `clueEmptyLost: "The Ghost's voice broke apart. No clue this round."`
+- **Test:** Extend `R26.play-alone.test.ts`: add a test case with a forced blackout on seat 0, assert `'clue-ready'` has `clues: [], reason: 'blackout'`. Add another test case that forces a decode failure (by not feeding to decoder), assert `reason: 'lost'`.
+
+**Bug 3: No challenge result card:**
+- **Cause:** After the challenge ends (ChallengeScreen calls `onResult(won)`), the game goes straight to HUSH. The player never sees if they won or lost.
+- **Fix:** Show a short result card for about 2 s (driven by a controller event, not a UI timer guess).
+  - **Controller:** Emit a new event `'challenge-result'` with `{ won: boolean }` after `submitChallenge(won)` is called, before proceeding to `generateClues`. Wait 2 s (via `this.wait(2000)`, respecting `?fast`).
+  - **UI:** `src/ui/PlayAlone.tsx`: on `'challenge-result'`, show a fixed overlay (z-index 20, centered):
+    - If won: "You won. Your clue will be clear." (green)
+    - If lost: "You lost. Your clue will be foggy." (muted)
+  - Calm mode: no animation (just show/hide with opacity fade).
+- **i18n:** Add to `en.ts` and `hi.ts`:
+  - `challengeResultWon: "You won. Your clue will be clear."`
+  - `challengeResultLost: "You lost. Your clue will be foggy."`
+- **Files:** `src/app/play-alone.ts` (add `'challenge-result'` event and wait), `src/ui/PlayAlone.tsx` (overlay), `src/ui/play-alone.css` (`.challenge-result-overlay`)
+- **Test:** Extend `R26.play-alone.test.ts`: assert that `'challenge-result'` is emitted exactly once per round, and the wait is respected (by checking event timestamps in ?fast mode).
+
+**Done when:**
+- All three fixes applied
+- Tests green (`npm test`)
+- Manual smoke test: open `http://localhost:5173`, tap Play alone, see the table (not black), play one round, lose the challenge, see "You lost. Your clue will be foggy." for ~2 s, then HUSH overlay, then hold to see (empty clue shows Ghost line), game proceeds to talk/vote/reveal/end
+
+### 32. ✅ See the sound (the wow moment; the core tech is invisible today) (FR11, Task 32)
+
+**Files:** `src/ui/HushOverlay.tsx`, `src/ui/sound.ts`, `src/app/play-alone.ts`, `src/ui/play-alone.css`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`, `tests/app/R26.play-alone.test.ts`  
+**Requirements:** FR11.1–FR11.4
+
+**Clarifications (applied to implementation):**
+1. **The Curse can happen at any moment during the broadcast.** Bot curse noise is mixed into the final waveform before slicing. If the human calls `curse()` during the broadcast, mix curse noise into every slice that has not been fed yet, from that moment on (not only "before decode starts").
+2. **The challenge result is shown twice in a row today:** ChallengeScreen shows its own line (t.challengeWin / the lose line) and then the new 'challenge-result' overlay from task 31. Keep only the 'challenge-result' overlay: remove the ChallengeScreen's own result line (keep its strings if other code uses them).
+
+Today the Ghost speaks but nothing is visible. The core tech (data over sound, cryptography, CRCs) is invisible. Make it visible.
+
+While the Ghost speaks, the HUSH overlay shows:
+
+**1. ✅ Live spectrogram of the exact samples being played:**
+- Use `AnalyserNode` on the playback path in `sound.ts`: when `playSamples(samples)` is called, connect the buffer source to an analyser before master gain, then to master gain.
+- Export `function getPlaybackAnalyser(): AnalyserNode | null` from `sound.ts` (returns the analyser if one is active, null otherwise).
+- In `HushOverlay.tsx`: on mount, if there's a playback analyser, draw a scrolling canvas spectrogram (green phosphor look per haunted-ui steering: `var(--green)` glow on black, scanline effect).
+- Canvas size: 300×120 px (or fit available space). Update every `requestAnimationFrame`.
+- Each frame: `analyser.getByteFrequencyData(dataArray)`, draw bars left-to-right, scroll left by 2 px per frame.
+- Calm mode and `prefers-reduced-motion`: show a static progress bar instead of the spectrogram (animated width 0% → 100% over the broadcast duration).
+
+**2. ✅ Frame chips that light up when each frame decodes:**
+- The controller must decode progressively in step with playback (feed each slice when its audio time has passed, using the injected wait) and emit `'frame-heard'` events: `{ pass: number; index: number; total: number; ok: boolean }`.
+- Changed the controller to decode progressively:
+  - Build the final mixed waveform (clean audio, with curse noise mixed in if bot curses before decode).
+  - Split the waveform into slices at frame boundaries (use the frame air times from modem speed config).
+  - Emit `'hush-start'` with `{ samples: finalMixedWaveform, sampleRate, sliceLengths: number[] }` (lengths in samples, not Float32Arrays).
+  - After emitting `'hush-start'`, loop over slices of the final mixed audio:
+    - For each slice, wait for its audio duration (`sliceLength / sampleRate * 1000`).
+    - If human calls `curse()` during this wait, mix curse noise into the remaining slices.
+    - Feed slice to `rxModem.feed`, emit `'frame-heard'` once per slice: `ok` is true only if that slice produced a frame whose CRC-16 passed. A slice that decodes nothing still emits `{ ok: false }`. The count is always `frames × 3`.
+    - Continue until all 3 passes are done (never stop early; the audio plays all 3 passes, so feed and emit for every slice).
+    - Remember the payload from the first complete reassembly; ignore later completions.
+  - Emit `'clue-ready'` after the last slice is fed, with the remembered payload (or null if no complete reassembly).
+- In `HushOverlay.tsx`: show a strip of frame chips (small rounded squares, 12px × 12px, 4px gap, horizontal wrap if needed).
+  - Total chips: `frames × 3` (e.g., 2 frames × 3 passes = 6 chips).
+  - As each `'frame-heard'` arrives, light up the chip: green if `ok === true`, red if `ok === false`.
+  - Calm mode: no animation, just show/hide with opacity.
+
+**3. ✅ When the message is complete and its CRC-32 passes:**
+- Show a line "Message complete. CRC-32 ✓" (green) in the HUSH overlay with CheckIcon from `src/ui/icons.ts`.
+- Then show "Opening your sealed box…" (not implemented yet; placeholder for task 33).
+- Never show the clue text in the HUSH overlay; the clue stays hold-to-see.
+
+**i18n strings (en + natural Hindi):**
+- ✅ `hushMessageComplete: "Message complete. CRC-32 ✓"`
+- ✅ `hushOpeningBox: "Opening your sealed box…"`
+
+**CSS (.hush-overlay additions):**
+- ✅ `.hush-spectrogram` (canvas 300×120 px, border, green phosphor on black)
+- ✅ `.hush-frames` (flex row wrap, chips)
+- ✅ `.hush-frame-chip` (12px square, border-radius 2px, background var(--muted), transition)
+- ✅ `.hush-frame-chip.ok` (background var(--green), box-shadow glow)
+- ✅ `.hush-frame-chip.fail` (background var(--red))
+- ✅ `.hush-status` (green text, fade-in animation)
+
+**Tests:**
+- ✅ Extended `R26.play-alone.test.ts`: assert that `'frame-heard'` events arrive in order and their count equals `frames.length × 3` in a normal round (no early exit).
+- ✅ Assert that after the last frame, `'clue-ready'` arrives within 100 ms.
+
+**Done when:**
+- Spectrogram visible and scrolling during Ghost speech (or static bar in calm mode)
+- Frame chips appear and light up as frames decode (green if ok, red if fail)
+- "Message complete. CRC-32 ✓" shown when reassembly succeeds
+- Clue still stays hold-to-see (not shown in HUSH overlay)
+- Tests green
+- Manual smoke test: tap Play alone, play through one round, watch the HUSH overlay show the spectrogram and frame chips lighting up, see "Message complete. CRC-32 ✓", then hold to see the clue
+
+### 33. One scream, five secrets (FR12, Task 33)
+
+**Files:** `src/app/play-alone.ts`, `src/ui/HushOverlay.tsx`, `src/ui/EndScreen.tsx`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`, `tests/app/R26.play-alone.test.ts`  
+**Requirements:** FR12.1–FR12.5  
+**Dependencies:** Spec 10 task 33 (compact clue box, `makeClueBox`) must be built first.
+
+Play alone must use the real multiplayer clue message (not just JSON clues), so a solo judge sees the core idea: one public sound carries a private sealed box for every phone.
+
+**What changes:**
+
+**At game start:**
+- Create a Ghost key pair with `createKeyPair()` from `src/pipeline/keyx.ts`.
+- Create one key pair per seat (5 total: human + 4 bots) with `createKeyPair()`.
+- Derive shared keys for each seat: `deriveSharedKey(seatPrivateKey, ghostPublicKey, gameId)`.
+- Store these in the controller: `private seatKeys: Array<{ keyPair: CryptoKeyPair; sharedKey: CryptoKey }>`.
+
+**Each round, build every alive seat's box:**
+- Pick one blackoutTarget per round for all seats (before the loop).
+- For each alive seat (human + bots):
+  - Generate clear and foggy clues with `makeClues(state, seat, rng)`.
+  - Build the clue box with `makeClueBox(state, seat, event, blackoutTarget, rng)` from spec 10 task 33 (this returns a box object).
+  - Encode the box with `encodeClueBox(box)` (returns bytes).
+  - Seal the encoded box with that seat's shared key: `seal(sharedKey, iv, encodedBox)` where `iv = ivFor('clue', round, seat)`.
+  - Fingerprint is `fingerprint()` from the keyx module (same as GhostSession uses).
+  - Add to the clue message: `{ fingerprint, sealedClues }`.
+- Encode the clue message with `encodeClue(round, event, players)` (spec 05 message format).
+- Split the encoded message, resalt frames, broadcast 3 passes through the real modem (same as today, but now the payload is the multiplayer clue message, not JSON).
+- Use modem speed `'fast'` like multiplayer (not `'normal'`).
+
+**The human's side decodes the sound:**
+- After reassembly, parse the clue message with `decodeClue(payload)`.
+- Find the human's box by fingerprint (match first 4 bytes).
+- Open the box with the human's shared key: `open(sharedKey, iv, sealedClues)` where `iv = ivFor('clue', round, 0)`.
+- Decode the opened box with spec 10's `decodeClueBox(plaintext)` → `{ clear, foggy, event }` (not parseClueBox).
+- Pick clear or foggy clues based on the human's challenge result (same as today).
+- Emit `'clue-ready'` with the chosen clues.
+
+**Each bot opens its own box with its own key (real decryption):**
+- After the human's box is opened, loop through bots (seats 1–4).
+- For each bot: find its box by fingerprint, open with its shared key (`iv = ivFor('clue', round, seat)`), decode with `decodeClueBox(plaintext)`, pick clear or foggy based on today's rule in play-alone.ts for which half of its box a bot reads (do not invent a new 70% rule).
+- Call `bots.readClue(bot, chosenClue)` as today.
+- Curse rules stay the same: cursed seats do not read their clue, whether human or bot.
+
+**HUSH overlay: show one locked box per seat:**
+- The controller emits a new event `'sealed-boxes'` with `{ boxes: Array<{ seat: number; hex: string }>; opened: boolean }` after the clue message decodes (hex = first 4 bytes of that seat's ciphertext).
+- The HUSH overlay shows a row of boxes (one per seat):
+  - Seat name (e.g., "You", "Mia", "Ravi", "Sam", "Lena").
+  - First 4 bytes of that box's ciphertext in hex (e.g., `A3 F2 1B 09`).
+  - LockIcon from `src/ui/icons.ts` (spec 04 task 37 adds it; it is built first).
+- When the human's box opens (via the `open()` call), change the human's box to show:
+  - "Opened with your key" (green).
+  - Your clue: [hold to see].
+- Every other box stays locked with "Only [Name]'s phone can open this" (muted).
+- Calm mode: no animation, just show/hide.
+
+**End screen: "What the Ghost told each phone":**
+- The controller keeps a per-round record `{ round, seat, clues, blackout, cursed }` and includes it in the `'game-end'` event (or whatever the end event is called today).
+- After the game ends, the end screen shows a new section (below roles, above XP):
+  - "What the Ghost told each phone" (heading).
+  - For each round:
+    - Round number.
+    - For each seat (5 rows):
+      - Seat name.
+      - The clue that seat actually read (from the per-round record).
+  - This reveals the full game state, showing that every phone got a different clue (or the same clue if coincidence).
+- i18n strings:
+  - `endWhatGhostTold: "What the Ghost told each phone"`
+  - `endRoundN: (n: number) => \`Round ${n}\``
+  - `endSeatBlackout: "Blackout"`
+  - `endSeatCursed: "Cursed"`
+
+**Events:**
+- `'clue-ready'` stays the same (the human's chosen clues).
+- `'sealed-boxes'` event emitted after clue message decodes.
+
+**Tests:**
+- Extend `R26.play-alone.test.ts`:
+  - Add a new test: "one scream, five secrets".
+  - The test reads the sealed boxes from the `'sealed-boxes'` event plus a test-only getter for seat keys (injected via options), or by opening with keys the test gets from an injected option. Pick one approach and state it in the test comment.
+  - After the first `'clue-ready'` event, assert:
+    - The broadcast payload (before splitting) is a valid clue message with 5 boxes (one per seat).
+    - Each box's fingerprint matches one seat's public key fingerprint.
+    - The human can open their own box with their own key.
+    - The human cannot open a bot's box with their own key (the `open()` call fails).
+    - Each bot's opened box (opened with that bot's key) equals what the Ghost sealed for it.
+
+**Done when:**
+- Ghost and seat key pairs created at game start
+- Each round builds 5 sealed boxes (one per seat) with `makeClueBox` and `seal`
+- Broadcast encodes the full multiplayer clue message (not JSON)
+- Human decodes the sound, finds their box by fingerprint, opens with their key, picks clear or foggy
+- Each bot opens its own box with its own key (real decryption, not fake)
+- HUSH overlay shows 5 locked boxes with names and ciphertext hex
+- When human's box opens, show "Opened with your key"; others stay locked
+- End screen shows "What the Ghost told each phone" with all clues revealed
+- Tests green (broadcast has 5 boxes, human can't open bot's box, each bot's box matches what Ghost sealed)
+- Manual smoke test: play one round, see 5 locked boxes in HUSH overlay, hold to see your clue, finish game, see end screen with all 5 seats' clues revealed

@@ -15,6 +15,7 @@ import type {
   Role,
   Event,
   NextPhase,
+  HushClue,
 } from './types.js';
 import {
   MESSAGE_TYPE_JOIN,
@@ -484,4 +485,182 @@ function codeToNextPhase(code: number): NextPhase | null {
   if (code === 3) return 'reveal';
   if (code === 4) return 'end';
   return null;
+}
+
+/**
+ * Encode a clue box to compact binary format (R33).
+ * Each clue is encoded as 2 bytes (16-bit big-endian):
+ * - Kind in bits 15-14 (top 2 bits)
+ * - human (kind 0): bits 15-14 = 00, bits 13-11 = 0, bits 10-8 = seat a
+ * - one-of (kind 1): bits 15-14 = 01, bits 13-11 = count (2 or 3), bits 10-8 = id[0], bits 7-5 = id[1], bits 4-2 = id[2] (zero if count=2)
+ * - next-to (kind 2): bits 15-14 = 10, bits 13-11 = 0, bits 10-8 = seat a
+ * - same-side (kind 3): bits 15-14 = 11, bits 13-11 = 0, bits 10-8 = seat a, bits 7-5 = seat b
+ *
+ * Format: 1 byte clear count, 2 bytes per clear clue, 1 byte foggy count, 2 bytes per foggy clue.
+ *
+ * @param box - Clue box with clear and foggy arrays
+ * @returns Compact binary representation
+ *
+ * @example
+ * const box = { clear: [{ kind: 'human', a: 3 }], foggy: [{ kind: 'same-side', a: 1, b: 5 }] };
+ * const bytes = encodeClueBox(box);
+ * // bytes: [1, 0x00, 0x18, 1, 0xC0, 0x68] (1 clear, human(3), 1 foggy, same-side(1,5))
+ */
+export function encodeClueBox(box: { clear: HushClue[]; foggy: HushClue[] }): Uint8Array {
+  const encoded: number[] = [];
+  
+  // Clear count
+  encoded.push(box.clear.length);
+  
+  // Encode clear clues
+  for (const clue of box.clear) {
+    const value = encodeClue16(clue);
+    encoded.push((value >> 8) & 0xff); // high byte
+    encoded.push(value & 0xff); // low byte
+  }
+  
+  // Foggy count
+  encoded.push(box.foggy.length);
+  
+  // Encode foggy clues
+  for (const clue of box.foggy) {
+    const value = encodeClue16(clue);
+    encoded.push((value >> 8) & 0xff); // high byte
+    encoded.push(value & 0xff); // low byte
+  }
+  
+  return new Uint8Array(encoded);
+}
+
+/**
+ * Decode a clue box from compact binary format (R33).
+ * Never throws; returns { ok: false, error } on bad bytes.
+ *
+ * @param bytes - Compact binary representation
+ * @returns Decoded clue box or error
+ *
+ * @example
+ * const result = decodeClueBox(bytes);
+ * if (result.ok) {
+ *   const { clear, foggy } = result.box;
+ * }
+ */
+export function decodeClueBox(
+  bytes: Uint8Array
+): { ok: true; box: { clear: HushClue[]; foggy: HushClue[] } } | { ok: false; error: string } {
+  if (bytes.length < 2) {
+    return { ok: false, error: 'malformed' };
+  }
+  
+  let offset = 0;
+  
+  // Clear count
+  const clearCount = bytes[offset++]!;
+  if (clearCount > 2) {
+    return { ok: false, error: 'malformed' };
+  }
+  
+  // Decode clear clues
+  const clear: HushClue[] = [];
+  for (let i = 0; i < clearCount; i++) {
+    if (offset + 2 > bytes.length) {
+      return { ok: false, error: 'malformed' };
+    }
+    const high = bytes[offset++]!;
+    const low = bytes[offset++]!;
+    const value = (high << 8) | low;
+    const clue = decodeClue16(value);
+    if (!clue) {
+      return { ok: false, error: 'malformed' };
+    }
+    clear.push(clue);
+  }
+  
+  // Foggy count
+  if (offset >= bytes.length) {
+    return { ok: false, error: 'malformed' };
+  }
+  const foggyCount = bytes[offset++]!;
+  if (foggyCount > 1) {
+    return { ok: false, error: 'malformed' };
+  }
+  
+  // Decode foggy clues
+  const foggy: HushClue[] = [];
+  for (let i = 0; i < foggyCount; i++) {
+    if (offset + 2 > bytes.length) {
+      return { ok: false, error: 'malformed' };
+    }
+    const high = bytes[offset++]!;
+    const low = bytes[offset++]!;
+    const value = (high << 8) | low;
+    const clue = decodeClue16(value);
+    if (!clue) {
+      return { ok: false, error: 'malformed' };
+    }
+    foggy.push(clue);
+  }
+  
+  return { ok: true, box: { clear, foggy } };
+}
+
+/**
+ * Encode a single HushClue as a 16-bit value (R33).
+ */
+function encodeClue16(clue: HushClue): number {
+  if (clue.kind === 'human') {
+    // bits 15-14 = 00, bits 13-11 = 0, bits 10-8 = seat a
+    return (0 << 14) | (0 << 11) | (clue.a << 8);
+  } else if (clue.kind === 'one-of') {
+    // bits 15-14 = 01, bits 13-11 = count (2 or 3), bits 10-8 = id[0], bits 7-5 = id[1], bits 4-2 = id[2]
+    const count = clue.ids.length;
+    const id0 = clue.ids[0]!;
+    const id1 = clue.ids[1]!;
+    const id2 = clue.ids.length > 2 ? clue.ids[2]! : 0;
+    return (1 << 14) | (count << 11) | (id0 << 8) | (id1 << 5) | (id2 << 2);
+  } else if (clue.kind === 'next-to') {
+    // bits 15-14 = 10, bits 13-11 = 0, bits 10-8 = seat a
+    return (2 << 14) | (0 << 11) | (clue.a << 8);
+  } else {
+    // same-side: bits 15-14 = 11, bits 13-11 = 0, bits 10-8 = seat a, bits 7-5 = seat b
+    return (3 << 14) | (0 << 11) | (clue.a << 8) | (clue.b << 5);
+  }
+}
+
+/**
+ * Decode a single HushClue from a 16-bit value (R33).
+ * Returns null if the value is invalid.
+ */
+function decodeClue16(value: number): HushClue | null {
+  const kind = (value >> 14) & 0x03;
+  
+  if (kind === 0) {
+    // human
+    const a = (value >> 8) & 0x07;
+    return { kind: 'human', a };
+  } else if (kind === 1) {
+    // one-of
+    const count = (value >> 11) & 0x07;
+    if (count < 2 || count > 3) {
+      return null;
+    }
+    const id0 = (value >> 8) & 0x07;
+    const id1 = (value >> 5) & 0x07;
+    const id2 = (value >> 2) & 0x07;
+    
+    if (count === 2) {
+      return { kind: 'one-of', ids: [id0, id1] };
+    } else {
+      return { kind: 'one-of', ids: [id0, id1, id2] };
+    }
+  } else if (kind === 2) {
+    // next-to
+    const a = (value >> 8) & 0x07;
+    return { kind: 'next-to', a };
+  } else {
+    // same-side (kind === 3)
+    const a = (value >> 8) & 0x07;
+    const b = (value >> 5) & 0x07;
+    return { kind: 'same-side', a, b };
+  }
 }

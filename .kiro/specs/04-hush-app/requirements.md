@@ -227,6 +227,75 @@ Build the HUSH app shell and foundation: screen routing, internationalization (E
 
 **FR10.4:** A test `tests/app/R34.explainer-demo.test.ts` SHALL round-trip "boo" and "भूत" through the real modem and assert exact recovery.
 
+### FR11: Consistent icon set
+
+**FR11.1:** Emoji used as UI art (⚙️ 👻 🤫 🕯️ 🚪 ☾ ✶ ☉ ✦ 🫵 🛡️ 📜 🎭 🧩 🗳️ 📦 ✅ 🔁 🔑 📡 🌑 ✨ 🔮 🤐 in Title, PlayWithFriends, HowToPlay, HowItWorks, ChallengeScreen, GhostScreen, PlayerScreen, PlayAlone, Actions, and all event labels in en.ts/hi.ts) SHALL be replaced with inline SVG icons built with Preact's `h()`.
+
+**FR11.2:** Each icon SHALL be a function returning a Preact VNode with:
+- `viewBox="0 0 24 24"`
+- `fill="none"`, `stroke="currentColor"`, `stroke-width="2"`, `stroke-linecap="round"`, `stroke-linejoin="round"`
+- `aria-hidden="true"`
+- `width` and `height` props (default 20 px)
+- Single-stroke style, simple recognizable paths (Lucide or Feather icon style)
+
+**FR11.3:** Icons SHALL be exported from `src/ui/icons.ts` with names: `SettingsIcon`, `GhostIcon`, `HushIcon`, `AccuseIcon`, `DefendIcon`, `ShareIcon`, `FakeIcon`, `CandleIcon`, `PackageIcon`, `DoorIcon`, `BlackoutIcon`, `TruthIcon`, `DoubleIcon`, `SilenceIcon`, `LockIcon`, `CheckIcon`, `RepeatIcon`, `SignalIcon`, `PuzzleIcon`, `VoteIcon`, `MoonIcon`, `StarIcon`, `SunIcon`, `SparkleIcon`.
+
+**FR11.4:** Emoji SHALL be removed from i18n strings where icons replace them (action buttons, event labels, all HowToPlay slide titles, all HowItWorks card titles).
+
+**FR11.5:** The HUSH overlay content SHALL be centered with `.hush-content { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 400px; }`.
+
+### FR12: Title screen feels alive
+
+**FR12.1:** The title screen SHALL add CSS-only animations (all respect calm mode and prefers-reduced-motion):
+- Flickering candle flame (`.candle-flame` with `flicker` animation, 2.4 s)
+- Drifting fog (`.fog` with `drift` animation, 12 s)
+- Occasional ghost eyes blinking in the dark (`.ghost-eyes` with `blink` animation, 8 s)
+
+**FR12.2:** After the first user interaction on the title screen, if sound is enabled and calm mode is off, a low ambient drone SHALL fade in (two Web Audio oscillators at 55 Hz and 82.5 Hz, volume 0.03, fade in over 2 seconds).
+
+**FR12.3:** The drone SHALL stop (fade out over 1 second) when navigating away from the title screen OR when the Title component is no longer the active screen.
+
+**FR12.4:** The drone SHALL NOT play if sound is off or calm mode is on.
+
+**FR12.5:** The drone helper `lowDrone(): { start: () => void; stop: () => void }` SHALL be exported from `src/ui/sound.ts` and SHALL use the shared AudioContext from `getAudioCtx()` (iOS limits AudioContexts; never create a new one).
+
+**FR12.6:** The Title component SHALL stop the drone in TWO places: (1) inside each `navigate()` call before changing screen, and (2) when the screen prop indicates it is no longer active, because the Title component stays mounted when other screens show (App toggles CSS layer classes, so useEffect cleanup does not run).
+
+### FR13: Offline-ready badge
+
+**FR13.1:** When the service worker has cached the app, the title screen SHALL show a small pill badge "✓ Works offline" (Hindi: "✓ ऑफ़लाइन काम करता है").
+
+**FR13.2:** The badge SHALL appear after `main.tsx` dispatches a `'hush:offline-ready'` custom window event.
+
+**FR13.3:** The event SHALL be dispatched in two cases:
+1. In the `registerSW` `onOfflineReady()` callback (first cache complete)
+2. On page load, if `'serviceWorker' in navigator && navigator.serviceWorker.controller` is already set (service worker is controlling the page), with a guard for `'serviceWorker' in navigator` before accessing `navigator.serviceWorker`
+
+**FR13.4:** The badge SHALL be a pill-shaped element with background `rgba(124, 255, 158, 0.15)`, border `1px solid var(--green-dim)`, padding `6px 12px`, border-radius `999px`, font `600 13px`, color `var(--green)`.
+
+**FR13.5:** A pure function `shouldShowOfflineBadge(swController: boolean): boolean` SHALL be exported from `src/ui/offline-badge.ts` and tested in `tests/ui/FR13.offline-badge.test.ts`.
+
+### FR14: Share metadata
+
+**FR14.1:** `index.html` SHALL include a meta description: "A ghost game for friends in one room. One phone becomes the Ghost and speaks to every phone with sound: no internet, no app, no accounts."
+
+**FR14.2:** `index.html` SHALL include Open Graph tags:
+- `og:title`: "HUSH"
+- `og:description`: same as meta description
+- `og:image`: "https://abhishekruby.github.io/wail/og.png"
+- `og:url`: "https://abhishekruby.github.io/wail/"
+- `og:type`: "website"
+
+**FR14.3:** `index.html` SHALL include Twitter Card tags:
+- `twitter:card`: "summary_large_image"
+- `twitter:title`: "HUSH"
+- `twitter:description`: same as meta description
+- `twitter:image`: "https://abhishekruby.github.io/wail/og.png"
+
+**FR14.4:** The PWA manifest in `vite.config.ts` SHALL include the same description as the meta description.
+
+**FR14.5:** The og.png image (1200x630) SHALL be created outside Kiro and is not part of this spec.
+
 ## Non-functional requirements
 
 ### NFR1: Layer rules

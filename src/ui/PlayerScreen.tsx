@@ -24,6 +24,7 @@ import { StepBar } from './StepBar.js';
 import { GhostError } from './GhostError.js';
 import { loadSettings } from './settings.js';
 import { setGameActive } from './game-active.js';
+import { CandleIcon } from './icons.js';
 import './multiplayer.css';
 
 type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer' | 'ghost' | 'player';
@@ -235,7 +236,7 @@ export function PlayerScreen({ navigate }: PlayerScreenProps) {
       <div class="loading-screen">
         <div class="loading-content">
           <div class="loading-ghost-line">{t.loadingGhostLine}</div>
-          <div class={`loading-candle ${settings.calm ? '' : 'pulse'}`}>🕯️</div>
+          <div class={`loading-candle ${settings.calm ? '' : 'pulse'}`}>{h(CandleIcon, { size: 24 })}</div>
           <div class="loading-subline">{t.loadingGhostSubline}</div>
         </div>
       </div>
@@ -294,7 +295,7 @@ export function PlayerScreen({ navigate }: PlayerScreenProps) {
         <div class="player-joining">
           <div class="waiting-content">
             <h2 class="ghost-line">{t.waitingForGhost}</h2>
-            <div class={`waiting-candle ${settings.calm ? '' : 'pulse'}`}>🕯️</div>
+            <div class={`waiting-candle ${settings.calm ? '' : 'pulse'}`}>{h(CandleIcon, { size: 24 })}</div>
           </div>
         </div>
       )}

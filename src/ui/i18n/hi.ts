@@ -37,22 +37,18 @@ export const hi: Strings = {
 
   howToPlaySlides: [
     {
-      emoji: '👻',
       title: 'एक फ़ोन भूत है',
       text: 'इसे बीच में रखें। यह आवाज़ से कमरे के हर फ़ोन से बात करता है। इंटरनेट की ज़रूरत नहीं।'
     },
     {
-      emoji: '🤫',
       title: 'तुम में से एक प्रेतग्रस्त है',
       text: 'भूत चुपके से एक खिलाड़ी चुनता है। सिर्फ़ उसे पता है। बाकी सब इंसान हैं।'
     },
     {
-      emoji: '🧩',
       title: 'भूत की चुनौती जीतो',
       text: 'चुनौती में जीतो तो साफ़ सुराग मिलेगा। हारो तो धुंधला सुराग।'
     },
     {
-      emoji: '🗳️',
       title: 'बात करो। शक करो। वोट दो।',
       text: 'सुराग बताओ, झूठों को पकड़ो, किसी को बाहर करो। भोर से पहले सिर्फ़ 2 वोट।'
     }
@@ -60,27 +56,22 @@ export const hi: Strings = {
 
   explainerCards: [
     {
-      emoji: '📦',
       title: 'फ़्रेम',
       text: 'भूत का संदेश छोटे-छोटे टुकड़ों (फ़्रेम) में बंटा है, हर एक 12 से 128 बाइट का।'
     },
     {
-      emoji: '✅',
       title: 'व्हाइटनिंग और सीआरसी',
       text: 'हर फ़्रेम घुमाया और जाँचा जाता है। अगर ग़लत है तो पकड़ लिया जाता है, कभी नहीं दिखता।'
     },
     {
-      emoji: '🔁',
       title: 'ब्रॉडकास्ट दोहराना',
       text: 'भूत 3 बार अलग-अलग साल्ट के साथ बोलता है। एक फ़ेल हो तो दूसरा पहुँच जाता है।'
     },
     {
-      emoji: '🔑',
       title: 'हर खिलाड़ी की अपनी चाबी',
       text: 'हर फ़ोन की अपनी गुप्त चाबी है। भूत हर खिलाड़ी का हिस्सा अलग से एन्क्रिप्ट करता है।'
     },
     {
-      emoji: '📡',
       title: 'आवाज़ क्यों?',
       text: 'इंटरनेट नहीं, सर्वर नहीं, खाता नहीं। बस आवाज़। हवाई जहाज़ मोड में काम करता है।'
     }
@@ -149,20 +140,26 @@ export const hi: Strings = {
   challengeReady: "तैयार",
   challengeWin: "तुम्हें साफ़ सुराग मिला!",
   challengeLose: "अफ़सोस। तुम्हारा सुराग धुंधला होगा।",
+  challengeResultWon: "तुम जीते। तुम्हारा सुराग साफ़ होगा।", // Bug 3 fix
+  challengeResultLost: "तुम हारे। तुम्हारा सुराग धुंधला होगा।", // Bug 3 fix
 
   clueYour: "तुम्हारा सुराग:",
   clueCursed: "शाप। इस राउंड में कोई सुराग नहीं।",
+  clueEmptyBlackout: "मोमबत्ती बुझ गई। भूत ने तुम्हें इस राउंड में कुछ नहीं बताया।", // Bug 2 fix
+  clueEmptyLost: "भूत की आवाज़ टूट गई। इस राउंड में कोई सुराग नहीं।", // Bug 2 fix
 
-  sayAccuse: "🫵 शक करो",
-  sayDefend: "🛡️ अपना बचाव",
-  sayShare: "📜 सुराग बताओ",
-  sayFake: "🎭 झूठा सुराग",
+  sayAccuse: "शक करो",
+  sayDefend: "अपना बचाव",
+  sayShare: "सुराग बताओ",
+  sayFake: "झूठा सुराग",
   sayVoteNow: "अभी वोट दो",
 
-  hushTitle: "🤫 चुप",
+  hushTitle: "चुप",
   hushSubtitle: "जब भूत बोले तो चुप रहो",
   curseSubtitle: "तुमने भूत की आवाज़ पर शाप डाला। पास वाले सुराग खो गए।", // FR9.3
   curseBtnLabel: "शाप",
+  hushMessageComplete: "संदेश पूरा। CRC-32 ✓", // FR11.4
+  hushOpeningBox: "तुम्हारा बंद डिब्बा खुल रहा है…", // FR11.4
 
   revealHuman: "इंसान",
   revealPossessed: "प्रेतग्रस्त",
@@ -175,11 +172,11 @@ export const hi: Strings = {
   endLevel: "लेवल",
   endPlayAgain: "फिर खेलें",
 
-  badgeFirstWin: "🏆 पहली जीत",
-  badgeSharpEye: "👁️ तेज़ नज़र",
-  badgeMasterLiar: "🎭 माहिर झूठा",
-  badgePerfectMemory: "🧠 पक्की याददाश्त",
-  badgeGhostFriend: "👻 भूत का दोस्त",
+  badgeFirstWin: "पहली जीत",
+  badgeSharpEye: "तेज़ नज़र",
+  badgeMasterLiar: "माहिर झूठा",
+  badgePerfectMemory: "पक्की याददाश्त",
+  badgeGhostFriend: "भूत का दोस्त",
 
   teaserMultiplayer: "आगे: दोस्तों के साथ एक कमरे में खेलो। आवाज़ से जुड़ो।",
   teaserCurse: "प्रेतग्रस्त भूत की आवाज़ पर शाप डाल सकता है और पास वाले सुराग रोक सकता है।",
@@ -198,10 +195,10 @@ export const hi: Strings = {
   clueNextToName: (name: string) => `एक प्रेतग्रस्त ${name} के बगल में बैठा है।`,
   clueSameSideNames: (a: string, b: string) => `${a} और ${b} एक ही तरफ़ हैं।`,
 
-  eventBlackout: "🌑 अँधेरा",
-  eventTruth: "✨ सच का तोहफ़ा",
-  eventDouble: "🔮 दोहरा सुराग",
-  eventSilence: "🤐 ख़ामोशी",
+  eventBlackout: "अँधेरा",
+  eventTruth: "सच का तोहफ़ा",
+  eventDouble: "दोहरा सुराग",
+  eventSilence: "ख़ामोशी",
 
   errorLowPowerLine: "भूत अपनी चमक कम कर रहा है तुम्हारी आत्मा बचाने के लिए।",
   errorLowPowerExplanation: "लो-पावर मोड चालू है। दृश्य सरल है पर खेल वैसे ही काम करता है।",

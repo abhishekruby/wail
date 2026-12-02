@@ -1,4 +1,5 @@
 import { useI18n } from './i18n/use-i18n';
+import { SettingsIcon } from './icons';
 
 type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer' | 'ghost' | 'player';
 
@@ -16,7 +17,7 @@ export function Title({ navigate }: { navigate: (s: Screen) => void }) {
       </button>
 
       <button class="settings-btn" onClick={() => navigate('settings')} aria-label={t.settings}>
-        ⚙️
+        <SettingsIcon size={20} />
       </button>
 
       <div class="title-content">

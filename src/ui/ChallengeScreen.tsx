@@ -7,6 +7,7 @@ import { h } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
 import { useI18n } from './i18n/use-i18n.js';
 import { tone, knock, tick } from './sound.js';
+import { MoonIcon, StarIcon, SunIcon, SparkleIcon, DoorIcon } from './icons.js';
 import type { ChallengeType } from '../game/types.js';
 import type { SongData, KnocksData, CatchData, ChallengeData } from '../game/challenges.js';
 
@@ -105,7 +106,7 @@ function SongPlay({ data, onDone }: { data: SongData; onDone: (won: boolean) => 
   const [input, setInput] = useState<number[]>([]);
   const [playing, setPlaying] = useState(false);
 
-  const runes = ['☾', '✶', '☉', '✦'];
+  const runes = [MoonIcon, StarIcon, SunIcon, SparkleIcon];
   const freqs = [330, 440, 554, 659]; // E4, A4, C#5, E5
 
   useEffect(() => {
@@ -151,14 +152,14 @@ function SongPlay({ data, onDone }: { data: SongData; onDone: (won: boolean) => 
   return (
     <div class="song-play">
       <div class="rune-buttons">
-        {runes.map((rune, i) => (
+        {runes.map((Rune, i) => (
           <button
             key={i}
             class={`rune ${playing && data.sequence[input.length] === i ? 'lit' : ''}`}
             onClick={() => handleTap(i)}
             disabled={phase === 'listen'}
           >
-            {rune}
+            {h(Rune, { size: 72 })}
           </button>
         ))}
       </div>
@@ -197,7 +198,7 @@ function KnocksPlay({ data, onDone }: { data: KnocksData; onDone: (won: boolean)
 
   return (
     <div class="knocks-play">
-      <div class="door">🚪</div>
+      <div class="door">{h(DoorIcon, { size: 96 })}</div>
       {!playing && (
         <div class="choices">
           {choices.map((n) => (

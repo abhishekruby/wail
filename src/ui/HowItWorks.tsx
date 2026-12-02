@@ -1,10 +1,14 @@
 import { useState, useRef, useEffect } from 'preact/hooks';
+import { h } from 'preact';
 import { useI18n } from './i18n/use-i18n';
+import { PackageIcon, CheckIcon, RepeatIcon, LockIcon, SignalIcon } from './icons';
 import { runDemo, type DemoResult } from '../app/explainer-demo.js';
 import { GgwaveModem } from '../modem/index.js';
 import { loadSettings } from './settings.js';
 
 type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer' | 'ghost' | 'player';
+
+const cardIcons = [PackageIcon, CheckIcon, RepeatIcon, LockIcon, SignalIcon];
 
 export function HowItWorks({ navigate }: { navigate: (s: Screen) => void }) {
   const { t, lang } = useI18n();
@@ -16,6 +20,7 @@ export function HowItWorks({ navigate }: { navigate: (s: Screen) => void }) {
   const rafRef = useRef<number | null>(null);
 
   const card = t.explainerCards[index]!;
+  const Icon = cardIcons[index]!;
   const isLast = index === t.explainerCards.length - 1;
 
   // Load sound setting
@@ -197,7 +202,7 @@ export function HowItWorks({ navigate }: { navigate: (s: Screen) => void }) {
       </button>
 
       <div class="slide">
-        <div class="icon">{card.emoji}</div>
+        <div class="icon">{h(Icon, { size: 72 })}</div>
         <h2>{card.title}</h2>
         <p>{card.text}</p>
 

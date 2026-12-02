@@ -5,6 +5,7 @@
 
 import { h } from 'preact';
 import { useI18n } from './i18n/use-i18n.js';
+import { AccuseIcon, DefendIcon, ShareIcon, FakeIcon } from './icons.js';
 import type { HushClue } from '../game/types.js';
 
 interface ActionsProps {
@@ -40,17 +41,17 @@ export function Actions({
         <>
           <div class="row">
             <button class="chip" onClick={onAccuse}>
-              {t.sayAccuse}
+              <AccuseIcon size={16} /> {t.sayAccuse}
             </button>
             <button class="chip" onClick={onDefend}>
-              {t.sayDefend}
+              <DefendIcon size={16} /> {t.sayDefend}
             </button>
             <button class="chip" onClick={onShare} disabled={!clue}>
-              {t.sayShare}
+              <ShareIcon size={16} /> {t.sayShare}
             </button>
             {possessed && (
               <button class="chip" onClick={onFake}>
-                {t.sayFake}
+                <FakeIcon size={16} /> {t.sayFake}
               </button>
             )}
           </div>

@@ -228,6 +228,54 @@ Property tests run with `fc.asyncProperty` and `numRuns: 50` (reduced from 300 t
 - **Frame limits:** each message fits in at most 3 data frames for 8 players (120 bytes usable per frame, see `.kiro/steering/protocol.md`).
 - **No new dependencies:** use only what exists (`fast-check`, `vitest`, `src/protocol`, `src/pipeline`, `src/game` modules).
 
+### R33: Compact clue box (message size optimization)
+
+**Problem:** Clue messages are unplayably long. Measured with real ggwave (speed 'fast', 3 passes):
+- 4 players: 289 bytes → 69 s of tones
+- 5 players: 420 bytes → 97 s
+- 8 players: 711 bytes → 156 s
+
+**Cause:** Each clue box is sealed JSON `{"clear":[...],"foggy":[...]}` of about 80 bytes per player.
+
+**Solution:** Binary encoding for clue boxes.
+
+**Functions:** 
+- `encodeClueBox(box: { clear: HushClue[]; foggy: HushClue[] }): Uint8Array` in `src/game/messages.ts`
+- `decodeClueBox(bytes: Uint8Array): { ok: true; box: { clear: HushClue[]; foggy: HushClue[] } } | { ok: false; error: string }` in `src/game/messages.ts`
+
+**Encoding format:**
+- 1 byte: clear clue count (0–2)
+- For each clear clue: 2 bytes max (kind in 2 bits, seats 3 bits each, one-of count embedded)
+- 1 byte: foggy clue count (0–1)
+- For each foggy clue: 2 bytes max (same encoding)
+
+**Clue encoding (2 bytes per clue, 16-bit big-endian value):**
+- Kind in bits 15-14 (top 2 bits), then fields in remaining bits
+- **human (kind 0):** bits 15-14 = 00, bits 13-11 = 0, bits 10-8 = seat a
+- **one-of (kind 1):** bits 15-14 = 01, bits 13-11 = count (2 or 3), bits 10-8 = id[0], bits 7-5 = id[1], bits 4-2 = id[2] (zero if count=2)
+- **next-to (kind 2):** bits 15-14 = 10, bits 13-11 = 0, bits 10-8 = seat a
+- **same-side (kind 3):** bits 15-14 = 11, bits 13-11 = 0, bits 10-8 = seat a, bits 7-5 = seat b
+
+**Rules:**
+- `decodeClueBox` never throws; returns `{ ok: false, error: string }` on bad bytes.
+- Box with no clues (blackout target): 2 bytes (two zero count bytes).
+- Double event (2 clear, 1 foggy): at most 2 + 2 + 2 + 1 + 2 = 9 bytes plaintext.
+- Sealed with AES-GCM: plaintext + 16 B tag, so 9 + 16 = 25 bytes max per box.
+- **Target size:** 8 players × (4 B fingerprint + 1 B length + 25 B sealed) = 240 bytes → 2 frames (fits).
+
+**Integration:**
+- `GhostSession.buildClue` calls `encodeClueBox(box)` before sealing, instead of `JSON.stringify(box)`.
+- `PlayerSession.readClue` and `openClue` call `decodeClueBox(plaintext)` after unsealing, instead of `JSON.parse()`.
+- Return shapes stay the same: `{ ok: true; clues: HushClue[] }`, so `src/app/multiplayer.ts` does not change.
+- Add shared pure function `makeClueBox(state, seat, event, blackoutTarget, rng)` in `src/game/session.ts` (exported) that holds today's box rules (blackout target gets empty, double gives two clear and one foggy, normal one each). `buildClue` uses it. Spec 06 (Play alone) will reuse it.
+
+**Tests:**
+- Property test: `decodeClueBox(encodeClueBox(box)) === box` for any valid box covering every box shape the game makes: normal (1 clear, 1 foggy), double (2 clear, 1 foggy), blackout (0, 0), and every clue kind with seats 0..7 (fast-check, numRuns 50).
+- Size test: build real messages using `GhostSession.create`, 8 (and 5) `PlayerSession` joins, `buildRoles()`, then `buildClue(1, null)` and `buildClue(1, 'double')`, and check the real byte length (`<= 240` for 8 players, `<= 160` for 5 players).
+- Existing multiplayer and session tests keep passing unchanged (M1, M2, M4).
+
+**Measure:** At 240 bytes for 8 players and 160 bytes for 5 players, air time at 'fast' drops to about 50 s for 8 players and 32 s for 5 players (3 passes). Still long, but playable. Switching to 'normal' (more reliable per field tests) gives 70 s for 8 players and 45 s for 5 players. This is the target.
+
 ## Out of scope
 
 - **Broadcast carousel** (3 passes with new salt per repeat): implemented in `src/app/broadcast.ts` (see `examples/hello-sound.test.ts` and `src/app/play-alone.ts` for the pattern), not in `src/game/`.

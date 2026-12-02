@@ -406,6 +406,40 @@ export type EncodeResult = Uint8Array;
 
 Each message type has an `encode` function (pure, returns `Uint8Array`) and a `decode` function (pure, returns `DecodeResult<T>`).
 
+### Binary clue box encoding (R33)
+
+```typescript
+export function encodeClueBox(box: { clear: HushClue[]; foggy: HushClue[] }): Uint8Array
+export function decodeClueBox(bytes: Uint8Array): { ok: true; box: { clear: HushClue[]; foggy: HushClue[] } } | { ok: false; error: string }
+```
+
+**Binary format:**
+- Byte 0: clear clue count (0–2)
+- For each clear clue: 1–2 bytes (kind + seats, see encoding below)
+- Byte N: foggy clue count (0–1)
+- For each foggy clue: 1–2 bytes (same encoding)
+
+**Clue encoding (2 bytes per clue, 16-bit big-endian value):**
+- Kind in bits 15-14 (top 2 bits of the 16-bit value), then fields in remaining bits
+- **human (kind 0):** bits 15-14 = 00, bits 13-11 = 0, bits 10-8 = seat a → 2 bytes
+- **one-of (kind 1):** bits 15-14 = 01, bits 13-11 = count (2 or 3), bits 10-8 = id[0], bits 7-5 = id[1], bits 4-2 = id[2] (zero if count=2) → 2 bytes
+- **next-to (kind 2):** bits 15-14 = 10, bits 13-11 = 0, bits 10-8 = seat a → 2 bytes
+- **same-side (kind 3):** bits 15-14 = 11, bits 13-11 = 0, bits 10-8 = seat a, bits 7-5 = seat b → 2 bytes
+
+**Examples:**
+- Empty box (blackout target): `[0, 0]` (2 bytes)
+- Normal box (1 clear, 1 foggy): at most 1 + 2 + 1 + 2 = 6 bytes
+- Double box (2 clear, 1 foggy): at most 1 + 2 + 2 + 1 + 2 = 8 bytes
+
+**Rules:**
+- `encodeClueBox` never throws; always produces valid bytes.
+- `decodeClueBox` never throws; returns `{ ok: false, error: string }` on bad bytes (wrong count, out-of-range seats, truncated data).
+- Sealed with AES-GCM: plaintext (2–8 bytes) + 16 B tag = 18–24 bytes per box.
+
+**Target message size (8 players):**
+- Type (1 B) + round (1 B) + event (1 B) + count (1 B) + 8 × (fingerprint 4 B + length 1 B + sealed 24 B) = 4 + 232 = 236 bytes
+- Fits in 2 data frames (240 B usable, 120 B per frame).
+
 ### Message format
 
 **Wire format:**
@@ -599,6 +633,25 @@ export function ivFor(messageType: number, round: number, candle: number): Uint8
 
 **Note:** These functions are defined in spec 03-crypto. Use them exactly as specified. No fallback stubs.
 
+### Shared pure function: makeClueBox (R33, exported)
+
+```typescript
+export function makeClueBox(
+  state: GameState,
+  seat: number,
+  event: Event | null,
+  blackoutTarget: number | null,
+  rng: RNG
+): { clear: HushClue[]; foggy: HushClue[] }
+```
+
+**Algorithm:**
+1. If `seat === blackoutTarget`, return `{ clear: [], foggy: [] }` (blackout target gets no clues).
+2. If `event === 'double'`, call `makeClues(state, seat, rng)` twice to get two different clear clues and one foggy clue: `{ clear: [clue1.clear, clue2.clear], foggy: [clue1.foggy] }`.
+3. Otherwise (normal case), call `makeClues(state, seat, rng)` once: `{ clear: [clear], foggy: [foggy] }`.
+
+**Use:** `GhostSession.buildClue` uses it; spec 06 (Play alone) will reuse it to generate clue boxes for bots.
+
 ### GhostSession
 
 ```typescript
@@ -713,10 +766,10 @@ export class GhostSession {
   }
   
   /**
-   * Build clue message.
-   * Each sealed box holds JSON { clear: HushClue[], foggy: HushClue[] }:
+   * Build clue message (R33: compact binary encoding).
+   * Each sealed box holds binary-encoded { clear: HushClue[], foggy: HushClue[] } via encodeClueBox:
    * - Normally: one clear clue, one foggy clue
-   * - On 'double': two different clear clues (call makeClues twice), one foggy clue
+   * - On 'double': two different clear clues, one foggy clue
    * - For the blackout target (one random alive player): both arrays empty
    * 
    * The player picks clear if they won the challenge, else foggy.
@@ -749,28 +802,11 @@ export class GhostSession {
         continue; // Skip banished players
       }
       
-      let clearClues: HushClue[];
-      let foggyClues: HushClue[];
+      // Use shared makeClueBox to get the box
+      const box = makeClueBox(this.state, candle, event, blackoutTarget, this.rng);
       
-      if (event === 'blackout' && candle === blackoutTarget) {
-        // Blackout target: no clues
-        clearClues = [];
-        foggyClues = [];
-      } else if (event === 'double') {
-        // Double: two different clear clues, one foggy clue
-        const first = makeClues(this.state, candle, this.rng);
-        const second = makeClues(this.state, candle, this.rng);
-        clearClues = [first.clear, second.clear];
-        foggyClues = [first.foggy];
-      } else {
-        // Normal: one clear, one foggy
-        const { clear, foggy } = makeClues(this.state, candle, this.rng);
-        clearClues = [clear];
-        foggyClues = [foggy];
-      }
-      
-      const box = { clear: clearClues, foggy: foggyClues };
-      const plainBytes = new TextEncoder().encode(JSON.stringify(box));
+      // Encode box as compact binary (R33)
+      const plainBytes = encodeClueBox(box);
       
       const sharedKey = this.sharedKeys.get(fpStr)!;
       const iv = ivFor(MESSAGE_TYPE_CLUE, round, candle);
@@ -907,7 +943,7 @@ export class PlayerSession {
   }
   
   /**
-   * Read clue message and find own box.
+   * Read clue message and find own box (R33: decodes compact binary).
    * Opens the sealed box and returns clear clues if challengeWon, else foggy clues (an array, possibly empty).
    */
   async readClue(cluePayload: Uint8Array, challengeWon: boolean, round: number): Promise<{ ok: true; clues: HushClue[] } | { ok: false; error: string }> {
@@ -948,13 +984,13 @@ export class PlayerSession {
       return { ok: false, error: 'unseal-failed' };
     }
     
-    // Parse JSON { clear: HushClue[], foggy: HushClue[] }
-    let box: { clear: HushClue[]; foggy: HushClue[] };
-    try {
-      box = JSON.parse(new TextDecoder().decode(opened.plaintext));
-    } catch {
-      return { ok: false, error: 'parse-failed' };
+    // Decode binary clue box (R33)
+    const boxResult = decodeClueBox(opened.plaintext);
+    if (!boxResult.ok) {
+      return { ok: false, error: boxResult.error };
     }
+    
+    const box = boxResult.box;
     
     // Pick clear if won, else foggy
     const clues = challengeWon ? box.clear : box.foggy;
@@ -963,6 +999,64 @@ export class PlayerSession {
     this.cluesByRound.set(round, clues.length > 0 ? clues[0]! : null);
     
     return { ok: true, clues };
+  }
+  
+  /**
+   * Open a clue message without picking clear or foggy (R33: decodes compact binary).
+   * Used by src/app/multiplayer.ts for opening clue boxes.
+   * Returns both clear and foggy arrays so the caller can pick based on challenge result.
+   */
+  async openClue(cluePayload: Uint8Array, round: number): Promise<{ ok: true; clear: HushClue[]; foggy: HushClue[] } | { ok: false; error: string }> {
+    if (!this.keyPair || this.candle === null || !this.sharedKey) {
+      return { ok: false, error: 'not-ready' };
+    }
+    
+    const decoded = decodeClue(cluePayload);
+    if (!decoded.ok) {
+      return { ok: false, error: decoded.error };
+    }
+    
+    this.lastMessageRound = Math.max(this.lastMessageRound, round);
+    
+    const myFingerprint = await fingerprint(this.keyPair.publicKey);
+    const myFpStr = Buffer.from(myFingerprint).toString('hex');
+    
+    // Find own box
+    let myBox: { fingerprint: Uint8Array; sealedClues: Uint8Array } | null = null;
+    for (const p of decoded.data.players) {
+      const fpStr = Buffer.from(p.fingerprint).toString('hex');
+      if (fpStr === myFpStr) {
+        myBox = p;
+        break;
+      }
+    }
+    
+    if (!myBox) {
+      // Player not in this clue message (banished or blackout target)
+      this.cluesByRound.set(round, null);
+      return { ok: true, clear: [], foggy: [] };
+    }
+    
+    // Unseal
+    const iv = ivFor(MESSAGE_TYPE_CLUE, round, this.candle);
+    const opened = await open(this.sharedKey, iv, myBox.sealedClues);
+    if (!opened.ok) {
+      return { ok: false, error: 'unseal-failed' };
+    }
+    
+    // Decode binary clue box (R33)
+    const boxResult = decodeClueBox(opened.plaintext);
+    if (!boxResult.ok) {
+      return { ok: false, error: boxResult.error };
+    }
+    
+    const box = boxResult.box;
+    
+    // Store first clue (or null if empty) for curse detection
+    const firstClue = box.clear.length > 0 ? box.clear[0]! : (box.foggy.length > 0 ? box.foggy[0]! : null);
+    this.cluesByRound.set(round, firstClue);
+    
+    return { ok: true, clear: box.clear, foggy: box.foggy };
   }
   
   /**

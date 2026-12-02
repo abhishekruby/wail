@@ -30,6 +30,7 @@ import { initAudio, playSamples, vibrate } from './sound.js';
 import { loadSettings } from './settings.js';
 import { clueText } from './clue-text.js';
 import { setGameActive } from './game-active.js';
+import { CandleIcon } from './icons.js';
 import './play-alone.css';
 
 type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer';
@@ -52,8 +53,10 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
   const [currentEvent, setCurrentEvent] = useState<Event | null>(null);
   const [challengeKind, setChallengeKind] = useState<ChallengeType | null>(null);
   const [challengeData, setChallengeData] = useState<ChallengeData | null>(null);
+  const [challengeResultShown, setChallengeResultShown] = useState<boolean | null>(null); // Bug 3 fix: null = not shown, true = won, false = lost
   const [clues, setClues] = useState<HushClue[]>([]);
   const [cursed, setCursed] = useState(false);
+  const [clueReason, setClueReason] = useState<'blackout' | 'lost' | null>(null); // Bug 2 fix
   const [won, setWon] = useState(false);
   const [currentClue, setCurrentClue] = useState<HushClue | null>(null);
   const [talkDuration, setTalkDuration] = useState(0);
@@ -208,8 +211,14 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
         setPhase('challenge');
       });
 
+      // Bug 3 fix: Handle challenge-result event
+      controller.on('challenge-result', (e) => {
+        setChallengeResultShown(e.won);
+      });
+
       controller.on('hush-start', (e) => {
         const live = liveRef.current;
+        setChallengeResultShown(null); // Bug 3 fix: clear result overlay
         setHushActive(true);
         setHushCanCurse(live.myRole === 'Possessed' && !live.cursedUsed);
         setPhase('hush');
@@ -228,6 +237,7 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
       controller.on('clue-ready', (e) => {
         setClues(e.clues);
         setCursed(e.cursed);
+        setClueReason(e.reason); // Bug 2 fix
         setWon(e.won);
         setPhase('clue');
         
@@ -422,27 +432,26 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
   };
 
   const alive = !banished.has(0);
-
-  // Show loading screen while three.js and ggwave initialize
-  if (loading) {
-    const settings = loadSettings(
-      (k) => localStorage.getItem(k),
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
-    return (
-      <div class="loading-screen">
-        <div class="loading-content">
-          <div class="loading-ghost-line">{t.loadingGhostLine}</div>
-          <div class={`loading-candle ${settings.calm ? '' : 'pulse'}`}>🕯️</div>
-          <div class="loading-subline">{t.loadingGhostSubline}</div>
-        </div>
-      </div>
-    );
-  }
+  const settings = loadSettings(
+    (k) => localStorage.getItem(k),
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
 
   return (
     <>
+      {/* Bug 1 fix: table container always rendered */}
       <div class="table-container" ref={rootRef} />
+
+      {/* Loading overlay (Bug 1 fix: overlay, not replacement) */}
+      {loading && (
+        <div class="loading-screen">
+          <div class="loading-content">
+            <div class="loading-ghost-line">{t.loadingGhostLine}</div>
+            <div class={`loading-candle ${settings.calm ? '' : 'pulse'}`}>{h(CandleIcon, { size: 24 })}</div>
+            <div class="loading-subline">{t.loadingGhostSubline}</div>
+          </div>
+        </div>
+      )}
 
       {/* Toasts for low-power and no-webgl (fix bug 4) */}
       {toasts.length > 0 && (
@@ -511,7 +520,7 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
       {phase === 'clue' && (
         <HoldToSee
           kind="clue"
-          data={{ clues, cursed: cursed && clues.length === 0 }}
+          data={{ clues, cursed: cursed && clues.length === 0, reason: clueReason }} // Bug 2 fix: pass reason
           names={names}
           onDone={() => {
             controllerRef.current?.acknowledge();
@@ -530,6 +539,15 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
             }
           }}
         />
+      )}
+
+      {/* Bug 3 fix: Challenge result overlay */}
+      {challengeResultShown !== null && (
+        <div class="challenge-result-overlay">
+          <div class={`challenge-result-content ${challengeResultShown ? 'won' : 'lost'}`}>
+            {challengeResultShown ? t.challengeResultWon : t.challengeResultLost}
+          </div>
+        </div>
       )}
 
       {hushActive && (

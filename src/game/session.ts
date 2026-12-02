@@ -16,6 +16,8 @@ import {
   decodeJoin,
   decodeRoles,
   decodeClue,
+  encodeClueBox,
+  decodeClueBox,
 } from './messages.js';
 import {
   createKeyPair,
@@ -27,6 +29,51 @@ import {
   open,
   ivFor,
 } from '../pipeline/keyx.js';
+
+/**
+ * Make a clue box for a single player (R33).
+ * Shared by Ghost session (multiplayer) and play-alone controller (spec 06).
+ *
+ * @param state - Current game state
+ * @param seat - Candle index (0-based)
+ * @param event - Event for this round, or null
+ * @param blackoutTarget - Candle index of blackout target, or null
+ * @param rng - Random number generator
+ * @returns Clue box with clear and foggy arrays
+ *
+ * @example
+ * const box = makeClueBox(state, 2, null, null, Math.random);
+ * // { clear: [{ kind: 'human', a: 5 }], foggy: [{ kind: 'same-side', a: 1, b: 3 }] }
+ *
+ * const boxDouble = makeClueBox(state, 2, 'double', null, Math.random);
+ * // { clear: [clue1, clue2], foggy: [clue3] }
+ *
+ * const boxBlackout = makeClueBox(state, 4, 'blackout', 4, Math.random);
+ * // { clear: [], foggy: [] }
+ */
+export function makeClueBox(
+  state: GameState,
+  seat: number,
+  event: Event | null,
+  blackoutTarget: number | null,
+  rng: RNG
+): { clear: HushClue[]; foggy: HushClue[] } {
+  // Blackout target gets no clues
+  if (seat === blackoutTarget) {
+    return { clear: [], foggy: [] };
+  }
+
+  // Double event: two different clear clues, one foggy clue
+  if (event === 'double') {
+    const first = makeClues(state, seat, rng);
+    const second = makeClues(state, seat, rng);
+    return { clear: [first.clear, second.clear], foggy: [first.foggy] };
+  }
+
+  // Normal: one clear, one foggy
+  const { clear, foggy } = makeClues(state, seat, rng);
+  return { clear: [clear], foggy: [foggy] };
+}
 
 /**
  * Ghost session: manages multiplayer game state and broadcasts.
@@ -191,7 +238,7 @@ export class GhostSession {
 
   /**
    * Build clue message for a round.
-   * Each sealed box holds JSON { clear: HushClue[], foggy: HushClue[] }:
+   * Each sealed box holds binary-encoded { clear: HushClue[], foggy: HushClue[] } via encodeClueBox (R33):
    * - Normally: one clear clue, one foggy clue
    * - On 'double': two different clear clues, one foggy clue
    * - For the blackout target: both arrays empty
@@ -232,28 +279,12 @@ export class GhostSession {
         continue;
       }
 
-      let clearClues: HushClue[];
-      let foggyClues: HushClue[];
-
-      if (event === 'blackout' && candle === blackoutTarget) {
-        // Blackout target: no clues
-        clearClues = [];
-        foggyClues = [];
-      } else if (event === 'double') {
-        // Double: two different clear clues, one foggy clue
-        const first = makeClues(this.state, candle, this.rng);
-        const second = makeClues(this.state, candle, this.rng);
-        clearClues = [first.clear, second.clear];
-        foggyClues = [first.foggy];
-      } else {
-        // Normal: one clear, one foggy
-        const { clear, foggy } = makeClues(this.state, candle, this.rng);
-        clearClues = [clear];
-        foggyClues = [foggy];
-      }
-
-      const box = { clear: clearClues, foggy: foggyClues };
-      const plaintext = new TextEncoder().encode(JSON.stringify(box));
+      // Use makeClueBox to get the box
+      const box = makeClueBox(this.state, candle, event, blackoutTarget, this.rng);
+      
+      // Encode box as compact binary (R33)
+      const plaintext = encodeClueBox(box);
+      
       const iv = await ivFor('clue', round, candle);
       const sealedClues = await seal(sharedKey, iv, plaintext);
 
@@ -478,8 +509,13 @@ export class PlayerSession {
           return { ok: false, error: openResult.error };
         }
 
-        const plaintext = openResult.plaintext;
-        const box: { clear: HushClue[]; foggy: HushClue[] } = JSON.parse(new TextDecoder().decode(plaintext));
+        // Decode binary clue box (R33)
+        const boxResult = decodeClueBox(openResult.plaintext);
+        if (!boxResult.ok) {
+          return { ok: false, error: boxResult.error };
+        }
+
+        const box = boxResult.box;
 
         // Pick clear if won, foggy if lost
         const clues = challengeWon ? box.clear : box.foggy;
@@ -540,8 +576,13 @@ export class PlayerSession {
           return { ok: false, error: openResult.error };
         }
 
-        const plaintext = openResult.plaintext;
-        const box: { clear: HushClue[]; foggy: HushClue[] } = JSON.parse(new TextDecoder().decode(plaintext));
+        // Decode binary clue box (R33)
+        const boxResult = decodeClueBox(openResult.plaintext);
+        if (!boxResult.ok) {
+          return { ok: false, error: boxResult.error };
+        }
+
+        const box = boxResult.box;
 
         // Store first clear clue (or null if empty) for curse detection
         const firstClue = box.clear.length > 0 ? box.clear[0]! : (box.foggy.length > 0 ? box.foggy[0]! : null);

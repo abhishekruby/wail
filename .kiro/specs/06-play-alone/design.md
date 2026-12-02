@@ -1192,3 +1192,99 @@ test('bots: a Possessed bot curses at most once', () => {
 - The modem test proves R26: the protocol works without a mic or network.
 - Judges see this first. The first 30 seconds decide if they keep playing: Title → Play alone → How to play (skippable) → Role reveal → Challenge → Clue. That is the critical path.
 - Write fresh code; do not copy-paste from `spikes/`. Use the spikes as a reference for pacing, bot logic, and challenge flow only.
+
+## Task 31: Fix three bugs (black table, empty clue, no challenge result)
+
+**Black table fix:**
+- Always render the table container, never conditionally unmount it.
+- Loading screen is an overlay (position absolute, z-index 50) on top.
+- After `createTable` returns, assert `tableRef.current !== null`.
+
+**Empty clue fix:**
+- Add `reason: 'blackout' | 'lost' | null` to `'clue-ready'` event.
+- Controller sets reason when emitting:
+  - Blackout target is seat 0: `reason: 'blackout'`
+  - CRC-32 fails or decode fails: `reason: 'lost'`
+  - Otherwise: `reason: null`
+- HoldToSee checks `clues.length === 0`; if true, show Ghost line (`t.clueEmptyBlackout` or `t.clueEmptyLost`).
+
+**Challenge result fix:**
+- Emit `'challenge-result'` with `{ won: boolean }` after `submitChallenge(won)` is called.
+- Wait 2 s (via `this.wait(2000)`).
+- UI shows overlay with result text (green if won, muted if lost).
+- Calm mode: no animation.
+
+## Task 32: See the sound (spectrogram, frame chips, progressive decoding)
+
+**Spectrogram:**
+- `sound.ts`: when `playSamples(samples)` is called, connect buffer source to analyser before master gain.
+- Export `getPlaybackAnalyser(): AnalyserNode | null`.
+- HushOverlay: on mount, if analyser exists, draw scrolling canvas (green phosphor, 300×120 px).
+- Each frame: `analyser.getByteFrequencyData(dataArray)`, draw bars, scroll left 2 px.
+- Calm mode: static progress bar (animated width 0% → 100% over broadcast duration).
+
+**Frame chips:**
+- HushOverlay shows `frames × 3` chips (12px squares, 4px gap).
+- Controller emits `'frame-heard'` events as frames decode.
+- Each chip lights up: green if ok, red if fail.
+
+**Progressive decoding:**
+- Controller builds the final mixed waveform (clean audio, with curse noise mixed in if the human calls `curse()` before decode starts).
+- Split the waveform into slices at frame boundaries.
+- Emit `'hush-start'` with `{ samples: finalMixedWaveform, sampleRate, sliceLengths: number[] }` (lengths in samples).
+- Loop over slices of the final mixed audio:
+  - Wait for slice's audio duration.
+  - Feed slice to `rxModem.feed`.
+  - Emit `'frame-heard'` once per slice: ok is true only if that slice produced a frame whose CRC-16 passed. A slice that decodes nothing still emits `{ ok: false }`. The count is always `frames × 3`.
+  - Continue until all 3 passes are done (never stop early).
+  - Remember the payload from the first complete reassembly; ignore later completions.
+- Emit `'clue-ready'` after the last slice is fed.
+
+**Message complete:**
+- Show "Message complete. CRC-32 ✓" (green).
+- Show "Opening your sealed box…".
+- Wait 500 ms, hide HUSH overlay, show HoldToSee.
+
+## Task 33: One scream, five secrets (real multiplayer message)
+
+**Key pairs at start:**
+- Create Ghost key pair.
+- Create 5 seat key pairs (human + 4 bots).
+- Derive shared keys for each seat.
+
+**Build boxes each round:**
+- Pick one blackoutTarget per round for all seats.
+- For each alive seat:
+  - Generate clear and foggy clues.
+  - Build clue box with `makeClueBox(state, seat, event, blackoutTarget, rng)` (returns a box object).
+  - Encode the box with `encodeClueBox(box)` (returns bytes).
+  - Seal bytes with seat's shared key (`iv = ivFor('clue', round, seat)`).
+- Fingerprint is `fingerprint()` from keyx (same as GhostSession).
+- Encode clue message with `encodeClue`.
+- Broadcast through modem (speed 'fast').
+
+**Human opens their box:**
+- Parse clue message with `decodeClue`.
+- Find human's box by fingerprint.
+- Open with human's shared key (`iv = ivFor('clue', round, 0)`).
+- Decode box with `decodeClueBox(plaintext)`.
+- Pick clear or foggy based on challenge result.
+
+**Bots open their boxes:**
+- Loop through bots.
+- Find box by fingerprint.
+- Open with bot's shared key (`iv = ivFor('clue', round, seat)`).
+- Decode box with `decodeClueBox`.
+- Pick clear or foggy (keep today's rule in play-alone.ts; do not invent new 70% rule).
+- Call `bots.readClue(bot, chosenClue)`.
+
+**HUSH overlay shows locked boxes:**
+- Controller emits `'sealed-boxes'` event with `{ boxes: Array<{ seat, hex }>, opened }` (hex = first 4 bytes of ciphertext).
+- Row of 5 boxes: name, ciphertext hex, LockIcon from `src/ui/icons.ts`.
+- When human's box opens: "Opened with your key".
+- Other boxes stay locked: "Only [Name]'s phone can open this".
+
+**End screen reveals all:**
+- Controller keeps per-round record `{ round, seat, clues, blackout, cursed }` and includes it in `'game-end'` event.
+- New section: "What the Ghost told each phone".
+- For each round: round number, 5 rows (seat name, the clue that seat actually read).

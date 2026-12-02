@@ -26,9 +26,11 @@ export interface PlayAloneEvents {
   'roles-assigned': { myRole: Role; names: string[]; roles: Role[] };
   'event': { event: Event | null };
   'challenge-start': { kind: ChallengeType; data: ChallengeData };
-  'hush-start': { samples: Float32Array; sampleRate: number };
+  'challenge-result': { won: boolean }; // Bug 3 fix
+  'hush-start': { samples: Float32Array; sampleRate: number; sliceLengths: number[] }; // FR11.3: add sliceLengths
+  'frame-heard': { pass: number; index: number; total: number; ok: boolean }; // FR11.2
   'hush-end': Record<string, never>;
-  'clue-ready': { clues: HushClue[]; won: boolean; cursed: boolean };
+  'clue-ready': { clues: HushClue[]; won: boolean; cursed: boolean; reason: 'blackout' | 'lost' | null }; // Bug 2: add reason
   'truth': { clue: HushClue };
   'silence': { ms: number };
   'you-are-out': Record<string, never>;
@@ -202,6 +204,10 @@ export class PlayAloneController {
         if (won) {
           this.challengesWon += 1;
         }
+
+        // Bug 3 fix: Emit challenge-result and wait 2s (respecting ?fast)
+        this.emit('challenge-result', { won });
+        await this.wait(2000);
 
         // Hush phase: generate and transmit clues.
         await this.generateClues(won, event);
@@ -380,7 +386,7 @@ export class PlayAloneController {
   }
 
   /**
-   * Generate clues, encode through modem, and emit.
+   * Generate clues, encode through modem, emit with progressive decoding (FR11.3).
    */
   private async generateClues(won: boolean, event: Event | null): Promise<void> {
     // Generate clues for all alive players.
@@ -406,35 +412,32 @@ export class PlayAloneController {
 
     // Human's clues.
     let humanClues: HushClue[] = [];
+    let clueReason: 'blackout' | 'lost' | null = null;
 
     if (this.state.banished.has(0)) {
-      // Human is banished: no clues.
       humanClues = [];
     } else {
       const humanClueData = clues.get(0)!;
 
       if (event === 'blackout') {
-        // Blackout: one random alive player gets no clue. 20% chance it's the human.
         const alive = Array.from({ length: 5 }, (_, i) => i).filter((i) => !this.state.banished.has(i));
         const blackoutTarget = alive[Math.floor(this.options.rng() * alive.length)]!;
         if (blackoutTarget === 0) {
           humanClues = [];
+          clueReason = 'blackout';
         } else {
           humanClues = [won ? humanClueData.clear : humanClueData.foggy];
         }
       } else if (event === 'double' && won) {
-        // Double clue: challenge winner gets two clues.
         humanClues = [humanClueData.clear, humanClueData.foggy];
       } else {
         humanClues = [won ? humanClueData.clear : humanClueData.foggy];
       }
     }
 
-    // Store human's clues for later reference.
     this.myClues = humanClues;
 
-    // Encode human's REAL clue through modem (always encode the real clue, never JSON null).
-    // Always encode the actual clues array (which may be empty for blackout/banished).
+    // Encode the clue message (always the real clues, never JSON null).
     const clueBytes = new TextEncoder().encode(JSON.stringify(humanClues));
     const split = splitPayload(clueBytes, {
       kind: 0,
@@ -444,8 +447,7 @@ export class PlayAloneController {
       throw new Error(split.error);
     }
 
-    // Build the broadcast as 3 passes over all frames, each frame resalted with a fresh rng salt per pass.
-    // ggwave never decodes some (frame, salt) pairs, so we broadcast 3 times with different salts.
+    // Build 3 passes with resalted frames.
     const audioChunks: Float32Array[] = [];
     for (let pass = 0; pass < 3; pass++) {
       for (const frame of split.frames) {
@@ -460,30 +462,73 @@ export class PlayAloneController {
 
     let finalAudio = this.concatenateAudio(audioChunks);
 
-    // Apply bot curse noise if bot cursed.
+    // Bot curse: mix noise before anything else.
     if (botCurses) {
       finalAudio = this.addCurseNoise(finalAudio);
     }
 
-    // Emit hush-start with samples (UI might call curse() during this).
-    this.emit('hush-start', { samples: finalAudio, sampleRate: SAMPLE_RATE });
+    // Clarification 1: If the human calls curse() during the broadcast, mix curse noise into every slice
+    // that has not been fed yet. This is handled below in the progressive decode loop.
+    
+    // Store slice lengths for the UI.
+    const sliceLengths = audioChunks.map((c) => c.length);
 
-    // Fix bug 6: Wait for the broadcast's real duration, never divided by 8.
-    // The ?fast flag only shortens game timers, not the Ghost's voice.
-    // During this wait, the UI might call curse() if the human is Possessed.
-    const broadcastDuration = (finalAudio.length / SAMPLE_RATE) * 1000;
-    await this.options.wait(broadcastDuration);
+    // Emit hush-start with final mixed waveform and slice lengths.
+    this.emit('hush-start', { samples: finalAudio, sampleRate: SAMPLE_RATE, sliceLengths });
 
-    // FR9.2: Check if human cursed during the broadcast.
-    const humanCursed = this.curseUsed && this.state.roles[0] === 'Possessed' && !this.wasCursed;
-    if (humanCursed) {
-      this.wasCursed = true;
-      // Apply curse noise to the signal before decoding.
-      finalAudio = this.addCurseNoise(finalAudio);
+    // Progressive decode: feed slices step by step, emit frame-heard for each.
+    const reassembler = createReassembler();
+    let decoded: Uint8Array | null = null;
+    let sliceIndex = 0;
+
+    for (let pass = 0; pass < 3; pass++) {
+      for (let frameIdx = 0; frameIdx < split.frames.length; frameIdx++) {
+        const sliceLength = audioChunks[pass * split.frames.length + frameIdx]!.length;
+        const sliceStart = audioChunks.slice(0, pass * split.frames.length + frameIdx).reduce((sum, c) => sum + c.length, 0);
+        const slice = finalAudio.slice(sliceStart, sliceStart + sliceLength);
+
+        // Wait for this slice's audio duration (using the injected wait, respecting ?fast).
+        const sliceDuration = (sliceLength / SAMPLE_RATE) * 1000;
+        await this.wait(sliceDuration);
+
+        // Clarification 1: Check if human cursed during this wait.
+        // If so, mix curse noise into this slice and all remaining slices.
+        const humanCursed = this.curseUsed && this.state.roles[0] === 'Possessed' && !this.wasCursed;
+        if (humanCursed && sliceIndex === pass * split.frames.length + frameIdx) {
+          this.wasCursed = true;
+          // Mix curse noise into the remaining audio (from sliceStart to end).
+          const remaining = finalAudio.slice(sliceStart);
+          const cursedRemaining = this.addCurseNoise(remaining);
+          finalAudio.set(cursedRemaining, sliceStart);
+        }
+
+        // Feed slice to decoder.
+        let frameOk = false;
+        for (const bytes of this.rxModem.feed(slice)) {
+          const frame = decodeFrame(bytes);
+          if (frame) {
+            frameOk = true;
+            const result = reassembler.feed(frame);
+            if (result?.status === 'complete' && !decoded) {
+              decoded = result.payload;
+            }
+          }
+        }
+
+        // Emit frame-heard (once per slice, ok only if CRC-16 passed).
+        this.emit('frame-heard', {
+          pass: pass + 1,
+          index: frameIdx,
+          total: split.frames.length * 3,
+          ok: frameOk,
+        });
+
+        sliceIndex++;
+      }
     }
 
     // Decide cursed status for this round.
-    const cursed = botCurses || humanCursed;
+    const cursed = botCurses || this.wasCursed;
 
     // Cursed seats: curser-1, curser, curser+1 (wrapping, alive only).
     const cursedSeats: number[] = [];
@@ -517,26 +562,6 @@ export class PlayAloneController {
       this.bots.cursed(cursedSeats, 0.5);
     }
 
-    // Decode the audio.
-    const reassembler = createReassembler();
-    let decoded: Uint8Array | null = null;
-
-    // Feed in 1024-sample chunks.
-    for (let offset = 0; offset < finalAudio.length; offset += 1024) {
-      const chunk = finalAudio.slice(offset, offset + 1024);
-      for (const bytes of this.rxModem.feed(chunk)) {
-        const frame = decodeFrame(bytes);
-        if (frame) {
-          const result = reassembler.feed(frame);
-          if (result?.status === 'complete') {
-            decoded = result.payload;
-            break;
-          }
-        }
-      }
-      if (decoded) break;
-    }
-
     // Parse clues.
     let receivedClues: HushClue[] = [];
     if (decoded) {
@@ -546,6 +571,13 @@ export class PlayAloneController {
         receivedClues = (Array.isArray(parsed) ? parsed.filter((c: unknown) => c !== null) : []) as HushClue[];
       } catch {
         receivedClues = [];
+        if (clueReason === null && humanClues.length > 0) {
+          clueReason = 'lost';
+        }
+      }
+    } else {
+      if (clueReason === null && humanClues.length > 0) {
+        clueReason = 'lost';
       }
     }
 
@@ -556,9 +588,10 @@ export class PlayAloneController {
       clues: receivedClues,
       won,
       cursed: cursedSeats.includes(0),
+      reason: clueReason,
     });
 
-    // Wait for UI to acknowledge (HoldToSee onDone).
+    // Wait for UI to acknowledge.
     await new Promise<void>((resolve) => {
       this.resolveAcknowledge = resolve;
     });

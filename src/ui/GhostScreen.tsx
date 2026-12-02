@@ -20,6 +20,7 @@ import { EndScreen } from './EndScreen.js';
 import { GhostError } from './GhostError.js';
 import { loadSettings } from './settings.js';
 import { setGameActive } from './game-active.js';
+import { CandleIcon } from './icons.js';
 import './multiplayer.css';
 
 type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer' | 'ghost' | 'player';
@@ -241,7 +242,7 @@ export function GhostScreen({ navigate }: GhostScreenProps) {
       <div class="loading-screen">
         <div class="loading-content">
           <div class="loading-ghost-line">{t.loadingGhostLine}</div>
-          <div class={`loading-candle ${settings.calm ? '' : 'pulse'}`}>🕯️</div>
+          <div class={`loading-candle ${settings.calm ? '' : 'pulse'}`}>{h(CandleIcon, { size: 24 })}</div>
           <div class="loading-subline">{t.loadingGhostSubline}</div>
         </div>
       </div>
@@ -305,7 +306,7 @@ export function GhostScreen({ navigate }: GhostScreenProps) {
             <div class="player-list">
               {candles.map((c) => (
                 <div key={c.candle} class="player-item">
-                  <span class="candle-num">🕯️ {c.candle + 1}</span>
+                  <span class="candle-num">{h(CandleIcon, { size: 16 })} {c.candle + 1}</span>
                   <span class="fingerprint">{c.fingerprint}</span>
                 </div>
               ))}
