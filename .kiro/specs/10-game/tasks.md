@@ -296,7 +296,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 19. Update types for multiplayer (src/game/types.ts, R20–R25)
 
-- [ ] Update `src/game/types.ts` for multiplayer messages (R20–R25, R35):
+- [x] Update `src/game/types.ts` for multiplayer messages (R20–R25, R35):
   - Add message type constants (MESSAGE_TYPE_JOIN through MESSAGE_TYPE_END).
   - Add Event type: `'blackout' | 'truth' | 'double' | 'silence'`.
   - Add NextPhase type: `'roles' | 'clue' | 'reveal' | 'end'`.
@@ -307,7 +307,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 20. Implement message encoding (src/game/messages.ts, R20–R25)
 
-- [ ] Create `src/game/messages.ts`:
+- [x] Create `src/game/messages.ts`:
   - Import types from `src/game/types.ts`.
   - Implement `encodeJoin(publicKey: Uint8Array): Uint8Array`.
   - Implement `encodeRoles(gameId: Uint8Array, players: Array<{ fingerprint: Uint8Array; sealedRole: Uint8Array }>): Uint8Array`.
@@ -324,7 +324,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 21. Implement message decoding (src/game/messages.ts, R20–R25)
 
-- [ ] Update `src/game/messages.ts`:
+- [x] Update `src/game/messages.ts`:
   - Implement `decodeJoin(bytes: Uint8Array): DecodeResult<JoinMessage>`.
   - Implement `decodeRoles(bytes: Uint8Array): DecodeResult<RolesMessage>`.
   - Implement `decodeHush(bytes: Uint8Array): DecodeResult<HushMessage>`.
@@ -341,7 +341,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 22. Property test: message round-trip (tests/game/M1.message-round-trip.prop.test.ts, M1)
 
-- [ ] Create `tests/game/M1.message-round-trip.prop.test.ts`:
+- [x] Create `tests/game/M1.message-round-trip.prop.test.ts`:
   - Import `encode*` and `decode*` from `src/game/messages.ts`.
   - Import fast-check arbitraries: `fc.uint8Array`, `fc.integer`, `fc.oneof`, `fc.constant`.
   - Write one property test per message type (6 tests total):
@@ -356,7 +356,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 23. Implement GhostSession (src/game/session.ts, R20–R25)
 
-- [ ] Create `src/game/session.ts`:
+- [x] Create `src/game/session.ts`:
   - Import types from `src/game/types.ts`, `src/game/rules.ts`, `src/game/clues.ts`.
   - Import keyx functions from `src/pipeline/keyx.ts` exactly as spec 03 defines: `createKeyPair`, `exportPublicKey`, `importPublicKey`, `fingerprint`, `deriveSharedKey(myPrivate, theirPublic, gameId)`, `seal(key, iv, plaintext)`, `open(key, iv, sealed)`, `ivFor(type, round, candle)`.
   - Implement `GhostSession` class with async constructor (generates gameId and key pair):
@@ -375,7 +375,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 24. Implement PlayerSession (src/game/session.ts, R20–R25, R36)
 
-- [ ] Update `src/game/session.ts`:
+- [x] Update `src/game/session.ts`:
   - Implement `PlayerSession` class with:
     - `makeJoin(): Promise<{ publicKey: Uint8Array; joinPayload: Uint8Array }>`: generate key pair using `createKeyPair`, export public key with `exportPublicKey`, encode with `encodeJoin`, return public key and payload.
     - `readRoles(rolesPayload: Uint8Array, ghostPublicKey: Uint8Array): Promise<{ ok: true; role: Role; candle: number; otherPossessed?: number } | { ok: false; error: string }>`: decode roles, find own box by fingerprint with `fingerprint`, derive shared key with `deriveSharedKey`, unseal with `open` and `ivFor`, parse role (0 = Living, 1 = Possessed), store role and candle, return result.
@@ -389,7 +389,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 25. Property test: player isolation (tests/game/M2.player-isolation.prop.test.ts, M2)
 
-- [ ] Create `tests/game/M2.player-isolation.prop.test.ts`:
+- [x] Create `tests/game/M2.player-isolation.prop.test.ts`:
   - Import `GhostSession`, `PlayerSession` from `src/game/session.ts`.
   - Import keyx functions from `src/pipeline/keyx.ts`.
   - Write a property test:
@@ -405,7 +405,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 26. Property test: tamper detection (tests/game/M3.tamper-detection.prop.test.ts, M3)
 
-- [ ] Create `tests/game/M3.tamper-detection.prop.test.ts`:
+- [x] Create `tests/game/M3.tamper-detection.prop.test.ts`:
   - Import `GhostSession`, keyx functions, `decodeRoles`, `open`, `ivFor`.
   - Write a property test:
     - Generate a key pair and a Ghost session.
@@ -420,7 +420,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 27. Property test: curse detection (tests/game/M4.curse-detection.prop.test.ts, M4)
 
-- [ ] Create `tests/game/M4.curse-detection.prop.test.ts`:
+- [x] Create `tests/game/M4.curse-detection.prop.test.ts`:
   - Import `PlayerSession`, `GhostSession`, message encoders/decoders.
   - Write a property test:
     - Generate a player session and a ghost session.
@@ -435,7 +435,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 28. Unit test: frame size validation (tests/game/messages.test.ts)
 
-- [ ] Create `tests/game/messages.test.ts`:
+- [x] Create `tests/game/messages.test.ts`:
   - Import `encodeClue`, `encodeRoles`, `encodeJoin`, `encodeHush`, `encodeReveal`, `encodeEnd` from `src/game/messages.ts`.
   - Write unit tests:
     - Generate a clue message for 8 players with realistic sealed boxes (4 B fingerprint + 36 B sealed clues each).
@@ -448,25 +448,18 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 29. Update existing tests (if needed)
 
-- [ ] Run existing tests: `npx vitest run tests/game`.
+- [x] Run existing tests: `npx vitest run tests/game`.
   - If any test fails due to type changes, update it.
   - If any test is missing (R29, R30, R31, R32), create it per the requirements doc.
   - _Requirements: G1, G2, G4, R29, R30, R31, R32._
 
 ### 30. Integration: update play-alone controller (src/app/play-alone.ts, optional)
 
-- [ ] (Optional) Update `src/app/play-alone.ts`:
-  - Import `PlayerSession`, `encodeRoles`, `encodeClue`, etc., from `src/game/`.
-  - Replace the current clue generation logic with:
-    - Ghost builds clue message using `encodeClue`.
-    - Encode through modem (as before).
-    - Player decodes with `readClue`.
-  - Test that play-alone still works end-to-end.
-  - _Requirements: R26 (Play alone). Note: This task is optional for this spec; may be part of spec 06-play-alone update._
+- [x] **Skipped: not needed** — Play alone does not need sealed messages; it uses the game rules directly in memory.
 
 ### 31. Verify keyx API exists (src/pipeline/keyx.ts)
 
-- [ ] Before starting tasks 23–27, verify that `src/pipeline/keyx.ts` exists and exports:
+- [x] Before starting tasks 23–27, verify that `src/pipeline/keyx.ts` exists and exports:
   - `createKeyPair(): Promise<{ publicKey: CryptoKey; privateKey: CryptoKey }>`
   - `exportPublicKey(keyPair: { publicKey: CryptoKey }): Promise<Uint8Array>`
   - `importPublicKey(bytes: Uint8Array): Promise<{ ok: true; publicKey: CryptoKey } | { ok: false; error: 'bad-public-key' }>`

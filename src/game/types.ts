@@ -142,3 +142,91 @@ export type PlayerStats = {
  * - 'ghost-friend': played 20 games
  */
 export type Badge = 'first-win' | 'sharp-eye' | 'master-liar' | 'perfect-memory' | 'ghost-friend';
+
+/**
+ * Message type constants for multiplayer.
+ * Each message starts with one of these bytes.
+ */
+export const MESSAGE_TYPE_JOIN = 0x01;
+export const MESSAGE_TYPE_ROLES = 0x02;
+export const MESSAGE_TYPE_HUSH = 0x03;
+export const MESSAGE_TYPE_CLUE = 0x04;
+export const MESSAGE_TYPE_REVEAL = 0x05;
+export const MESSAGE_TYPE_END = 0x06;
+
+/**
+ * What phase comes next after a Hush.
+ * The Hush ritual (R35) is THE hush the Ghost sends before every other message.
+ */
+export type NextPhase = 'roles' | 'clue' | 'reveal' | 'end';
+
+/**
+ * Decoded join message: a player's public key.
+ */
+export type JoinMessage = {
+  publicKey: Uint8Array;
+};
+
+/**
+ * Decoded roles message: the game id, the Ghost's public key, and per-player sealed roles.
+ */
+export type RolesMessage = {
+  gameId: Uint8Array;
+  ghostPublicKey: Uint8Array;
+  players: Array<{
+    fingerprint: Uint8Array;
+    sealedRole: Uint8Array;
+  }>;
+};
+
+/**
+ * Decoded hush message: the round and what comes next.
+ * This is THE hush (R35) the Ghost sends before every other message; spec 05-broadcast will send this encoded message.
+ */
+export type HushMessage = {
+  round: number;
+  next: NextPhase;
+};
+
+/**
+ * Decoded clue message: the round, the event (if any), and per-player sealed clues.
+ */
+export type ClueMessage = {
+  round: number;
+  event: Event | null;
+  players: Array<{
+    fingerprint: Uint8Array;
+    sealedClues: Uint8Array;
+  }>;
+};
+
+/**
+ * Decoded reveal message: the candle voted out and its role.
+ */
+export type RevealMessage = {
+  candle: number;
+  role: Role;
+};
+
+/**
+ * Decoded end message: the winner, all roles, and whether dawn arrived.
+ */
+export type EndMessage = {
+  winner: 'living' | 'possessed';
+  roles: Role[];
+  isDawn: boolean;
+};
+
+/**
+ * Result of decoding a message.
+ */
+export type DecodeResult<T> =
+  | { ok: true; message: T }
+  | { ok: false; error: string };
+
+/**
+ * Result of encoding a message.
+ */
+export type EncodeResult =
+  | { ok: true; payload: Uint8Array }
+  | { ok: false; error: string };

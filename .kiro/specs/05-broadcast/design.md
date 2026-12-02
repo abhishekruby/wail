@@ -26,8 +26,8 @@ export interface BroadcastOptions {
   rng: RNG;
   /** Wait function (async) for time-based delays */
   wait: (ms: number) => Promise<void>;
-  /** Encode function: turns a frame into audio samples */
-  encode: (frame: Uint8Array) => EncodeAudioResult;
+  /** Modem for encoding frames */
+  modem: Modem;
   /** Play function: plays audio samples (async) */
   playAudio: (samples: Float32Array) => Promise<void>;
 }
@@ -302,7 +302,7 @@ fc.assert(
 
 - `src/protocol/index.ts`: `splitPayload`, `resaltFrame`
 - `src/game/rng.ts`: `RNG` type (injected by caller)
-- `src/modem/modem.ts`: `EncodeAudioResult` type
+- `src/modem/modem.ts`: `Modem` interface
 
 No new npm dependencies.
 
@@ -319,7 +319,7 @@ const controller = broadcast(cluePayload, {
   hush: hushMessage,
   rng: this.options.rng,
   wait: this.options.wait,
-  encode: (frame) => this.txModem.encode(frame),
+  modem: this.txModem,
   playAudio: async (samples) => {
     // Feed to in-memory decoder
     for (const bytes of this.rxModem.feed(samples)) {
@@ -343,7 +343,7 @@ const controller = broadcast(rolesPayload, {
   hush: hushMessage,
   rng: seededRNG(Date.now()),
   wait: (ms) => new Promise(resolve => setTimeout(resolve, ms)),
-  encode: (frame) => this.modem.encode(frame),
+  modem: this.modem,
   playAudio: async (samples) => {
     await this.audioContext.playSamples(samples); // Web Audio API
   },

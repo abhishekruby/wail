@@ -26,3 +26,11 @@ export type LockResult =
 export type UnlockResult =
   | { ok: true; plaintext: Uint8Array }
   | { ok: false; error: 'wrong-passphrase' };
+
+export type ImportResult =
+  | { ok: true; publicKey: CryptoKey }
+  | { ok: false; error: 'bad-public-key' };
+
+export type OpenResult =
+  | { ok: true; plaintext: Uint8Array }
+  | { ok: false; error: 'wrong-key' };

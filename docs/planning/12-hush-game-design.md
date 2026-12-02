@@ -69,7 +69,7 @@ The first payload byte is the type. Every message goes through the existing pipe
 | Type | Sent by | Holds |
 | --- | --- | --- |
 | join | each phone, once | its 65-byte ECDH public key |
-| roles | Ghost | game id; for each player: fingerprint + sealed role (a Possessed player also gets the other Possessed candle) |
+| roles | Ghost | game id; Ghost's 65-byte public key; for each player: fingerprint + sealed role (a Possessed player also gets the other Possessed candle) |
 | hush | Ghost | round and what comes next (roles, clue, reveal, end), sent before every other Ghost message (R35) |
 | clue | Ghost | round, event of the round; for each player still in: fingerprint + one sealed box holding the clear clue and the foggy clue (none for a Blackout target; two clear clues on Double) |
 | reveal | Ghost | the candle voted out and its role |

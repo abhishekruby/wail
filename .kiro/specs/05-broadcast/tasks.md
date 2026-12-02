@@ -6,13 +6,13 @@ Pure logic and types first, then unit tests, then property tests. No implementat
 
 ---
 
-## 1. Create broadcast types and interface (R5.1, R5.5, R5.6, R5.7)
+## 1. Create broadcast types and interface (R5.1, R5.5, R5.6, R5.7) ✅
 
 **Files:**
 - `src/app/broadcast.ts` (new, types only)
 
 **What:**
-- Export `BroadcastOptions` interface with all required fields (kind, flags, cycles, gapMs, onProgress, rng, wait, encode, playAudio)
+- Export `BroadcastOptions` interface with all required fields (kind, flags, cycles, gapMs, onProgress, rng, wait, modem, playAudio)
 - Add optional `hush?: Uint8Array` field to `BroadcastOptions` for pre-encoded hush message
 - Export `BroadcastProgress` interface (cycle, frame, total) — no seq field
 - Export `BroadcastController` interface (cancel method, done promise)
@@ -26,7 +26,7 @@ Pure logic and types first, then unit tests, then property tests. No implementat
 
 ---
 
-## 2. Implement optional hush message handling (R5.2)
+## 2. Implement optional hush message handling (R5.2) ✅
 
 **Files:**
 - `src/app/broadcast.ts` (implementation)
@@ -35,42 +35,42 @@ Pure logic and types first, then unit tests, then property tests. No implementat
 - Inside `broadcast`, check if `options.hush` is provided
 - If provided:
   - Split hush using `splitPayload(options.hush, { kind: 2, flags: { compressed: false, locked: false, broadcast: true } })`
-  - Handle split errors by throwing immediately
+  - Handle split errors by rejecting the done promise
   - For each hush frame:
     - Resalt with `resaltFrame(frame, Math.floor(rng() * 256))`
-    - Encode using `options.encode`
+    - Encode using `options.modem.encode()`
     - Play using `await options.playAudio(samples)`
     - If not last hush frame, wait `gapMs` (300 ms)
   - After all hush frames, wait `gapMs` before main payload
 
 **Success criteria:**
 - Hush frames are played once before main payload when provided
-- Split errors propagate immediately
+- Split errors reject the done promise
 - 300 ms gap after hush frames
 - Hush frames are always resalted (even on first play)
 
 ---
 
-## 3. Implement payload splitting and frame sequence (R5.1, R5.3)
+## 3. Implement payload splitting and frame sequence (R5.1, R5.3) ✅
 
 **Files:**
 - `src/app/broadcast.ts` (implementation)
 
 **What:**
 - Call `splitPayload(payload, { kind, flags })` for the main message
-- Handle split errors by throwing immediately
+- Handle split errors by rejecting the done promise
 - Extract manifest and data frames from split result
 - Build frame sequence: `[manifest, ...dataFrames]` (hush is handled separately)
 - Store total frame count for progress reporting
 
 **Success criteria:**
-- Split errors propagate immediately
+- Split errors reject the done promise
 - Frame sequence is manifest then data frames in order
 - Total frame count is accurate
 
 ---
 
-## 4. Implement broadcast loop with cycles (R5.3, R5.4)
+## 4. Implement broadcast loop with cycles (R5.3, R5.4) ✅
 
 **Files:**
 - `src/app/broadcast.ts` (implementation)
@@ -83,7 +83,7 @@ Pure logic and types first, then unit tests, then property tests. No implementat
   - Check `cancelled`; if true, break and resolve
   - Get current frame from sequence
   - If `cycle > 0`, call `resaltFrame(frame, Math.floor(rng() * 256))`
-  - Call `options.encode(frame)` and handle errors
+  - Call `options.modem.encode(frame)` and handle errors by rejecting the done promise
   - Call `await options.playAudio(samples)`
 - Resolve `done` promise when all cycles complete or cancelled
 
@@ -92,10 +92,11 @@ Pure logic and types first, then unit tests, then property tests. No implementat
 - Each main payload frame is played 3 times (once per cycle)
 - Frames are resalted on cycles 1 and 2
 - Cancel stops immediately without playing the next frame
+- Encode errors reject the done promise
 
 ---
 
-## 5. Implement inter-frame gaps (R5.3)
+## 5. Implement inter-frame gaps (R5.3) ✅
 
 **Files:**
 - `src/app/broadcast.ts` (implementation)
@@ -112,7 +113,7 @@ Pure logic and types first, then unit tests, then property tests. No implementat
 
 ---
 
-## 6. Implement progress reporting (R5.5)
+## 6. Implement progress reporting (R5.5) ✅
 
 **Files:**
 - `src/app/broadcast.ts` (implementation)
@@ -131,7 +132,7 @@ Pure logic and types first, then unit tests, then property tests. No implementat
 
 ---
 
-## 7. Implement cancel controller (R5.6, R5.7)
+## 7. Implement cancel controller (R5.6, R5.7) ✅
 
 **Files:**
 - `src/app/broadcast.ts` (implementation)
@@ -150,7 +151,7 @@ Pure logic and types first, then unit tests, then property tests. No implementat
 
 ---
 
-## 8. Implement salt generation (R5.8)
+## 8. Implement salt generation (R5.8) ✅
 
 **Files:**
 - `src/app/broadcast.ts` (implementation)
@@ -167,7 +168,7 @@ Pure logic and types first, then unit tests, then property tests. No implementat
 
 ---
 
-## 9. Write unit tests for broadcast (R5.1, R5.2, R5.3, R5.4, R5.5, R5.6, R5.7)
+## 9. Write unit tests for broadcast (R5.1, R5.2, R5.3, R5.4, R5.5, R5.6, R5.7) ✅
 
 **Files:**
 - `tests/app/broadcast.test.ts` (new)
@@ -194,7 +195,7 @@ Pure logic and types first, then unit tests, then property tests. No implementat
   - Assert only 2 frames played
 - Test 8: Split error propagates immediately
   - Pass a payload that's too large (> 255 frames)
-  - Assert broadcast throws
+  - Assert controller.done rejects
 
 **Success criteria:**
 - All tests pass in Node
@@ -203,7 +204,7 @@ Pure logic and types first, then unit tests, then property tests. No implementat
 
 ---
 
-## 10. Write property test: hush frames come first when provided (R5.2)
+## 10. Write property test: hush frames come first when provided (R5.2) ✅
 
 **Files:**
 - `tests/app/R5.carousel.prop.test.ts` (new)
@@ -225,7 +226,7 @@ Pure logic and types first, then unit tests, then property tests. No implementat
 
 ---
 
-## 11. Write property test: every frame appears in every cycle (R5.3, R5.4)
+## 11. Write property test: every frame appears in every cycle (R5.3, R5.4) ✅
 
 **Files:**
 - `tests/app/R5.carousel.prop.test.ts` (append)
@@ -244,7 +245,7 @@ Pure logic and types first, then unit tests, then property tests. No implementat
 
 ---
 
-## 12. Write property test: salts differ between repeats (R5.4, R5.8)
+## 12. Write property test: salts differ between repeats (R5.4, R5.8) ✅
 
 **Files:**
 - `tests/app/R5.carousel.prop.test.ts` (append)
@@ -265,7 +266,7 @@ Pure logic and types first, then unit tests, then property tests. No implementat
 
 ---
 
-## 13. Write property test: cancel stops before the next frame (R5.6)
+## 13. Write property test: cancel stops before the next frame (R5.6) ✅
 
 **Files:**
 - `tests/app/R5.carousel.prop.test.ts` (append)
@@ -297,7 +298,7 @@ Pure logic and types first, then unit tests, then property tests. No implementat
 - Before broadcasting each message (roles, clues, reveal), create the hush message:
   - `const hushMessage = encodeHush(this.round, nextPhase)` where nextPhase is 'roles', 'clue', 'reveal', or 'end'
 - Replace inline modem loop with `broadcast(payload, { hush: hushMessage, ... })`
-- Pass `this.txModem.encode` as `encode`
+- Pass `this.txModem` as `modem`
 - Pass in-memory playback function as `playAudio` that feeds samples to `this.rxModem.feed`
 - Use `this.options.rng` for salts
 - Use `this.options.wait` for gaps
