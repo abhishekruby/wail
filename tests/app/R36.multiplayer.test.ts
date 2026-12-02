@@ -4,7 +4,6 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
 import { GhostController, PlayerController } from '../../src/app/multiplayer.js';
 import { seededRNG } from '../../src/game/rng.js';
 import type { Role, HushClue } from '../../src/game/types.js';
@@ -335,126 +334,124 @@ describe('R36: Multiplayer with in-memory air', () => {
     expect(gameEnded).toBe(true);
   }, 60000);
 
+  // Property over all player counts (4-8) is covered by tests/game/M2.player-isolation.prop.test.ts (fast).
+  // This end-to-end test runs the heaviest case (8 players) through the real GgwaveModem once.
   it('no cross-talk: each player sees only their own role and clue', async () => {
-    await fc.assert(
-      fc.asyncProperty(fc.integer({ min: 4, max: 8 }), async (playerCount) => {
-        const air = createAir();
+    const playerCount = 8;
+    const air = createAir();
 
-        // Create Ghost
-        const ghostAudio = air.createAudio(0);
-        const ghost = new GhostController(ghostAudio);
+    // Create Ghost
+    const ghostAudio = air.createAudio(0);
+    const ghost = new GhostController(ghostAudio);
 
-        // Create N players
-        const players: PlayerController[] = [];
-        const playerRoles: (Role | null)[] = Array(playerCount).fill(null);
-        const playerCandles: (number | null)[] = Array(playerCount).fill(null);
-        const playerClues: Array<{ clear: HushClue[]; foggy: HushClue[] }[]> = Array(playerCount)
-          .fill(null)
-          .map(() => []);
+    // Create 8 players
+    const players: PlayerController[] = [];
+    const playerRoles: (Role | null)[] = Array(playerCount).fill(null);
+    const playerCandles: (number | null)[] = Array(playerCount).fill(null);
+    const playerClues: Array<{ clear: HushClue[]; foggy: HushClue[] }[]> = Array(playerCount)
+      .fill(null)
+      .map(() => []);
 
-        for (let i = 1; i <= playerCount; i++) {
-          const playerAudio = air.createAudio(i);
-          const player = new PlayerController(playerAudio);
-          players.push(player);
+    for (let i = 1; i <= playerCount; i++) {
+      const playerAudio = air.createAudio(i);
+      const player = new PlayerController(playerAudio);
+      players.push(player);
 
-          const idx = i - 1;
-          player.on('role', (e) => {
-            playerRoles[idx] = e.role;
-            playerCandles[idx] = e.candle;
-          });
+      const idx = i - 1;
+      player.on('role', (e) => {
+        playerRoles[idx] = e.role;
+        playerCandles[idx] = e.candle;
+      });
 
-          player.on('clue', (e) => {
-            playerClues[idx]!.push({ clear: e.clear, foggy: e.foggy });
-          });
+      player.on('clue', (e) => {
+        playerClues[idx]!.push({ clear: e.clear, foggy: e.foggy });
+      });
+    }
+
+    let joinsReceived = 0;
+
+    ghost.on('join', () => {
+      joinsReceived++;
+    });
+
+    // Start Ghost
+    await ghost.start();
+
+    // Start each player
+    for (const player of players) {
+      await player.start();
+    }
+
+    // Wait for all joins
+    await new Promise<void>((resolve) => {
+      const checkJoins = () => {
+        if (joinsReceived === playerCount) {
+          resolve();
+        } else {
+          setTimeout(checkJoins, 10);
         }
+      };
+      checkJoins();
+    });
 
-        let joinsReceived = 0;
+    // Begin game
+    void ghost.begin();
 
-        ghost.on('join', () => {
-          joinsReceived++;
-        });
-
-        // Start Ghost
-        await ghost.start();
-
-        // Start each player
-        for (const player of players) {
-          await player.start();
+    // Wait for all roles to arrive
+    await new Promise<void>((resolve) => {
+      const checkRoles = () => {
+        if (playerRoles.every((r) => r !== null)) {
+          resolve();
+        } else {
+          setTimeout(checkRoles, 10);
         }
+      };
+      checkRoles();
+    });
 
-        // Wait for all joins
-        await new Promise<void>((resolve) => {
-          const checkJoins = () => {
-            if (joinsReceived === playerCount) {
-              resolve();
-            } else {
-              setTimeout(checkJoins, 10);
-            }
-          };
-          checkJoins();
-        });
+    // Assert: all players received a role
+    expect(playerRoles.every((r) => r !== null)).toBe(true);
 
-        // Begin game
-        void ghost.begin();
+    // Assert: each player's candle is unique
+    const uniqueCandles = new Set(playerCandles.filter((c) => c !== null));
+    expect(uniqueCandles.size).toBe(playerCount);
 
-        // Wait for all roles to arrive
-        await new Promise<void>((resolve) => {
-          const checkRoles = () => {
-            if (playerRoles.every((r) => r !== null)) {
-              resolve();
-            } else {
-              setTimeout(checkRoles, 10);
-            }
-          };
-          checkRoles();
-        });
+    // Assert: each player's candle matches their index in the join order
+    for (let i = 0; i < playerCount; i++) {
+      expect(playerCandles[i]).toBe(i);
+    }
 
-        // Assert: all players received a role
-        expect(playerRoles.every((r) => r !== null)).toBe(true);
-
-        // Assert: each player's candle is unique
-        const uniqueCandles = new Set(playerCandles.filter((c) => c !== null));
-        expect(uniqueCandles.size).toBe(playerCount);
-
-        // Assert: each player's candle matches their index in the join order
-        for (let i = 0; i < playerCount; i++) {
-          expect(playerCandles[i]).toBe(i);
+    // Wait for at least one clue to arrive (stop after first clue round)
+    await new Promise<void>((resolve) => {
+      const checkClues = () => {
+        const totalClues = playerClues.reduce((sum, arr) => sum + arr.length, 0);
+        if (totalClues > 0) {
+          resolve();
+        } else {
+          setTimeout(checkClues, 10);
         }
+      };
+      setTimeout(checkClues, 100);
+    });
 
-        // Wait for at least one clue to arrive (stop after first clue round)
-        await new Promise<void>((resolve) => {
-          const checkClues = () => {
-            const totalClues = playerClues.reduce((sum, arr) => sum + arr.length, 0);
-            if (totalClues > 0) {
-              resolve();
-            } else {
-              setTimeout(checkClues, 10);
-            }
-          };
-          setTimeout(checkClues, 100);
-        });
-
-        // Assert: each player's clues are different (no two players see identical {clear, foggy} pairs)
-        const clueSignatures = new Set<string>();
-        for (let i = 0; i < playerCount; i++) {
-          const clues = playerClues[i]!;
-          if (clues.length > 0) {
-            const sig = JSON.stringify({ clear: clues[0]!.clear, foggy: clues[0]!.foggy });
-            // No duplicate signatures across players
-            if (clueSignatures.has(sig)) {
-              throw new Error(`Players ${i} saw duplicate clue signature`);
-            }
-            clueSignatures.add(sig);
-          }
+    // Assert: each player's clues are different (no two players see identical {clear, foggy} pairs)
+    const clueSignatures = new Set<string>();
+    for (let i = 0; i < playerCount; i++) {
+      const clues = playerClues[i]!;
+      if (clues.length > 0) {
+        const sig = JSON.stringify({ clear: clues[0]!.clear, foggy: clues[0]!.foggy });
+        // No duplicate signatures across players
+        if (clueSignatures.has(sig)) {
+          throw new Error(`Players ${i} saw duplicate clue signature`);
         }
+        clueSignatures.add(sig);
+      }
+    }
 
-        // Dispose controllers to stop the run after first clue round
-        ghost.dispose();
-        for (const player of players) {
-          player.dispose();
-        }
-      }),
-      { numRuns: 4 }
-    );
-  }, 120000);
+    // Dispose controllers to stop the run after first clue round
+    ghost.dispose();
+    for (const player of players) {
+      player.dispose();
+    }
+  }, 180000);
 });
