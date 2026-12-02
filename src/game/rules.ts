@@ -314,28 +314,90 @@ export function banish(
 }
 
 /**
+ * Check whether dawn has arrived (R30).
+ *
+ * Dawn happens when:
+ * - Game has exactly 5 players, AND
+ * - Vote count is 2 or more, AND
+ * - At least one Possessed is still in the game
+ *
+ * When dawn arrives, the Possessed win automatically.
+ *
+ * @param state - current game state
+ * @param voteCount - number of votes that have occurred
+ * @returns true if dawn has arrived, false otherwise
+ *
+ * @example
+ * const state = { roles: ['Living', 'Possessed', 'Living', 'Living', 'Living'], banished: new Set([0, 2]), playerCount: 5 };
+ * const dawn = isDawn(state, 2);
+ * // dawn === true (5 players, 2 votes, 1 Possessed still in)
+ */
+export function isDawn(
+  state: GameState,
+  voteCount: number
+): boolean {
+  // Dawn only applies to 5-player games.
+  if (state.playerCount !== 5) {
+    return false;
+  }
+
+  // Dawn only happens after the second vote.
+  if (voteCount < 2) {
+    return false;
+  }
+
+  // Count living Possessed.
+  let possessedCount = 0;
+  for (let i = 0; i < state.playerCount; i += 1) {
+    if (!state.banished.has(i)) {
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+      if (state.roles[i]! === 'Possessed') {
+        possessedCount += 1;
+      }
+    }
+  }
+
+  // Dawn arrives if at least one Possessed remains.
+  return possessedCount > 0;
+}
+
+/**
  * Check for a winner in the current game state.
  *
  * Returns:
  * - 'living': all Possessed players are banished (Living wins).
- * - 'possessed': Possessed count >= Living count (Possessed wins).
+ * - 'possessed': Possessed count >= Living count, OR dawn has arrived (R30).
  * - null: game continues.
  *
+ * Dawn rule (R30): In a 5-player game, after the second vote, if a Possessed
+ * is still in the game, the Possessed win automatically. The optional voteCount
+ * parameter enables this check. Calls with one argument behave as before (no dawn).
+ *
  * @param state - current game state
+ * @param voteCount - optional number of votes that have occurred (for dawn rule)
  * @returns Winner or null if game continues
  *
  * @example
+ * // Standard win check
  * const state = { roles: ['Living', 'Possessed'], banished: new Set([1]), playerCount: 2 };
  * const result = winner(state);
  * // result === 'living'
  *
  * @example
- * const state = { roles: ['Living', 'Possessed', 'Living'], banished: new Set([0]), playerCount: 3 };
- * const result = winner(state);
- * // result === 'possessed' (1 Possessed, 1 Living left; Possessed >= Living)
+ * // Dawn rule
+ * const state = { roles: ['Living', 'Possessed', 'Living', 'Living', 'Living'], banished: new Set([0, 2]), playerCount: 5 };
+ * const result = winner(state, 2);
+ * // result === 'possessed' (dawn has arrived)
+ *
+ * @example
+ * // Before dawn
+ * const state = { roles: ['Living', 'Possessed', 'Living', 'Living', 'Living'], banished: new Set([0]), playerCount: 5 };
+ * const result = winner(state, 1);
+ * // result === null (only 1 vote so far)
  */
 export function winner(
-  state: GameState
+  state: GameState,
+  voteCount?: number
 ): 'living' | 'possessed' | null {
   let livingCount = 0;
   let possessedCount = 0;
@@ -354,6 +416,11 @@ export function winner(
   // All Possessed banished: Living wins.
   if (possessedCount === 0) {
     return 'living';
+  }
+
+  // Check dawn rule if voteCount is provided.
+  if (voteCount !== undefined && isDawn(state, voteCount)) {
+    return 'possessed';
   }
 
   // Possessed >= Living: Possessed wins.

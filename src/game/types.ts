@@ -7,19 +7,43 @@ export type Role = 'Living' | 'Possessed';
 
 /**
  * A clue given to a player about the roles in the game.
- * Clues are structured data, encrypted and sent on air in ~3 bytes; the UI renders them as words.
+ * Clues are structured data, encrypted and sent on air; the UI renders them as words.
  *
- * @property 'not-possessed' - claims a named candle is Living (true for Living players, may be false for Possessed).
- * @property 'one-of-possessed' - claims at least one of two named candles is Possessed (true for Living players, may be false for Possessed).
+ * Old Séance clue shapes (kept for makeOmen compatibility):
+ * - 'not-possessed': claims a named candle is Living
+ * - 'one-of-possessed': claims at least one of a or b is Possessed
+ *
+ * HUSH has 5 clue shapes:
+ * - 'human': claims a named candle is Living (clear)
+ * - 'one-of': claims at least one of 2 or 3 named candles is Possessed (clear if 2, foggy if 3)
+ * - 'next-to': claims a Possessed sits next to a named candle (clear)
+ * - 'same-side': claims two named candles are on the same side (both Living or both Possessed) (foggy)
  *
  * Constraints:
  * - A clue never names the receiving candle's index.
  * - A clue never names a banished candle.
- * - In 'one-of-possessed', a and b are always different.
+ * - In 'one-of', ids are in ascending order and all different.
+ * - In 'same-side', a < b.
+ * - Living players always receive true clues.
+ * - Possessed players receive a mix of true and false clues (55% false).
  */
 export type Clue =
   | { kind: 'not-possessed'; candle: number }
-  | { kind: 'one-of-possessed'; a: number; b: number };
+  | { kind: 'one-of-possessed'; a: number; b: number }
+  | { kind: 'human'; a: number }
+  | { kind: 'one-of'; ids: number[] } // length 2 or 3
+  | { kind: 'next-to'; a: number }
+  | { kind: 'same-side'; a: number; b: number };
+
+/**
+ * HUSH clue types only (R29).
+ * Used by makeClues to return only the new clue shapes.
+ */
+export type HushClue =
+  | { kind: 'human'; a: number }
+  | { kind: 'one-of'; ids: number[] } // length 2 or 3
+  | { kind: 'next-to'; a: number }
+  | { kind: 'same-side'; a: number; b: number };
 
 /**
  * Injected randomness function.
@@ -69,3 +93,52 @@ export type OmenResult = ReadonlyMap<number, Clue>;
 export type BanishResult =
   | { ok: true; role: Role; state: GameState }
   | GameError;
+
+/**
+ * Type of challenge presented to players.
+ * - 'song': repeat the Ghost's melody
+ * - 'knocks': count the knocks
+ * - 'catch': catch the spirit at the right moment
+ */
+export type ChallengeType = 'song' | 'knocks' | 'catch';
+
+/**
+ * Random event that affects a round (R31).
+ * - 'blackout': one player gets no clue this round
+ * - 'truth': the Ghost tells everyone that one named player is human
+ * - 'double': a player who wins the challenge gets two clues
+ * - 'silence': 10 seconds when nobody may speak
+ */
+export type Event = 'blackout' | 'truth' | 'double' | 'silence';
+
+/**
+ * Result of a completed game.
+ * Used to calculate XP and update stats.
+ */
+export type GameResult = {
+  won: boolean;
+  challengesWon: number;
+  votesCorrect: number;
+};
+
+/**
+ * Player statistics across all games.
+ * Stored in localStorage, used to check badge eligibility.
+ */
+export type PlayerStats = {
+  gamesPlayed: number;
+  gamesWon: number;
+  gamesWonAsPossessed: number;
+  songChallengesWon: number;
+  consecutiveCorrectVotes: number;
+};
+
+/**
+ * Badge identifiers for achievements.
+ * - 'first-win': won your first game
+ * - 'sharp-eye': 5 consecutive correct votes
+ * - 'master-liar': won 3 games as Possessed
+ * - 'perfect-memory': won 10 song challenges
+ * - 'ghost-friend': played 20 games
+ */
+export type Badge = 'first-win' | 'sharp-eye' | 'master-liar' | 'perfect-memory' | 'ghost-friend';

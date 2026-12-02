@@ -1,0 +1,231 @@
+import type { Clue, HushClue, GameState, RNG } from './types.js';
+
+/**
+ * Weight for "human" clues (they clear someone outright, so rarer than puzzle-like shapes).
+ */
+export const HUMAN_WEIGHT = 0.35;
+
+/**
+ * Helper to create a 'one-of' clue with IDs in ascending order.
+ *
+ * @param a - first candle index
+ * @param b - second candle index
+ * @returns Clue with a < b
+ *
+ * @example
+ * oneOf(3, 1) // { kind: 'one-of', ids: [1, 3] }
+ */
+export function oneOf(a: number, b: number): HushClue {
+  return a < b
+    ? { kind: 'one-of', ids: [a, b] }
+    : { kind: 'one-of', ids: [b, a] };
+}
+
+/**
+ * Check if a clue is factually true about the current game state.
+ *
+ * @param clue - the clue to check
+ * @param state - current game state
+ * @returns true if the clue is factually correct, false otherwise
+ *
+ * @example
+ * const state = { roles: ['Living', 'Possessed'], banished: new Set(), playerCount: 2 };
+ * isTrue({ kind: 'human', a: 0 }, state) // true
+ * isTrue({ kind: 'human', a: 1 }, state) // false
+ */
+export function isTrue(clue: Clue, state: GameState): boolean {
+  const n = state.playerCount;
+  const possessedAlive = (i: number) =>
+    !state.banished.has(i) && state.roles[i] === 'Possessed';
+
+  switch (clue.kind) {
+    // Old Séance kinds
+    case 'not-possessed':
+      return state.roles[clue.candle] === 'Living';
+    case 'one-of-possessed':
+      return possessedAlive(clue.a) || possessedAlive(clue.b);
+    // HUSH kinds
+    case 'human':
+      return state.roles[clue.a] === 'Living';
+    case 'one-of':
+      return clue.ids.some((i) => possessedAlive(i));
+    case 'next-to':
+      return (
+        possessedAlive((clue.a + 1) % n) ||
+        possessedAlive((clue.a + n - 1) % n)
+      );
+    case 'same-side':
+      return state.roles[clue.a] === state.roles[clue.b];
+  }
+}
+
+/**
+ * Generate all possible clues for a receiver, never naming the receiver or banished players.
+ *
+ * @param receiver - candle index of the receiving player
+ * @param state - current game state
+ * @param foggy - if true, only foggy shapes (one-of-3, same-side); if false, only clear shapes (human, one-of-2, next-to)
+ * @returns array of candidate clues
+ *
+ * @internal
+ */
+function candidates(
+  receiver: number,
+  state: GameState,
+  foggy: boolean
+): HushClue[] {
+  // Collect all living players except the receiver, in ascending order.
+  const others: number[] = [];
+  for (let i = 0; i < state.playerCount; i += 1) {
+    if (i !== receiver && !state.banished.has(i)) {
+      others.push(i);
+    }
+  }
+  others.sort((x, y) => x - y);
+
+  const out: HushClue[] = [];
+
+  for (let x = 0; x < others.length; x += 1) {
+    const a = others[x]!; // eslint-disable-line @typescript-eslint/no-non-null-assertion
+
+    if (!foggy) {
+      // Clear shapes.
+      out.push({ kind: 'human', a });
+      out.push({ kind: 'next-to', a });
+    }
+
+    for (let y = x + 1; y < others.length; y += 1) {
+      const b = others[y]!; // eslint-disable-line @typescript-eslint/no-non-null-assertion
+
+      if (foggy) {
+        // Foggy shape: same-side.
+        out.push({ kind: 'same-side', a, b });
+      } else {
+        // Clear shape: one-of-2.
+        out.push({ kind: 'one-of', ids: [a, b] });
+      }
+
+      if (foggy) {
+        // Foggy shape: one-of-3.
+        for (let z = y + 1; z < others.length; z += 1) {
+          const c = others[z]!; // eslint-disable-line @typescript-eslint/no-non-null-assertion
+          out.push({ kind: 'one-of', ids: [a, b, c] });
+        }
+      }
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Pick a clue from a list using weighted random selection.
+ *
+ * "human" clues have weight HUMAN_WEIGHT (0.35); all other shapes have weight 1.0.
+ *
+ * @param list - array of clues to choose from
+ * @param rng - injected RNG function
+ * @returns a randomly chosen clue, or null if list is empty
+ *
+ * @internal
+ */
+function pick(list: HushClue[], rng: RNG): HushClue | null {
+  if (list.length === 0) {
+    return null;
+  }
+
+  const weight = (x: HushClue) => (x.kind === 'human' ? HUMAN_WEIGHT : 1);
+  const total = list.reduce((t, x) => t + weight(x), 0);
+  let r = rng() * total;
+
+  for (const x of list) {
+    r -= weight(x);
+    if (r < 0) {
+      return x;
+    }
+  }
+
+  // Fallback to last element (handles floating-point edge cases).
+  return list[list.length - 1]!; // eslint-disable-line @typescript-eslint/no-non-null-assertion
+}
+
+/**
+ * Generate a clear clue and a foggy clue for a player (R29).
+ *
+ * Clear clues: 'human', 'one-of' (2 IDs), 'next-to'.
+ * Foggy clues: 'one-of' (3 IDs), 'same-side'.
+ *
+ * Rules:
+ * - Living players always receive true clues (both clear and foggy).
+ * - Possessed players receive false clues 55% of the time (independently for each clue).
+ * - Clues never name the receiver or any banished player.
+ * - If no suitable clue exists, returns a true clue from the other category.
+ *
+ * @param state - current game state
+ * @param receiver - candle index of the receiving player
+ * @param rng - injected RNG function returning [0, 1)
+ * @returns `{ clear: Clue, foggy: Clue }`
+ *
+ * @example
+ * const state = { roles: ['Living', 'Possessed', 'Living', 'Living', 'Living'], banished: new Set(), playerCount: 5 };
+ * const clues = makeClues(state, 0, Math.random);
+ * // clues.clear might be { kind: 'human', a: 2 }
+ * // clues.foggy might be { kind: 'same-side', a: 2, b: 3 }
+ * // Both are factually true (receiver 0 is Living).
+ */
+export function makeClues(
+  state: GameState,
+  receiver: number,
+  rng: RNG
+): { clear: HushClue; foggy: HushClue } {
+  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+  const receiverRole = state.roles[receiver]!;
+
+  // Generate candidate clues for clear and foggy shapes.
+  const clearCandidates = candidates(receiver, state, false);
+  const foggyCandidates = candidates(receiver, state, true);
+
+  // Split each set into truths and lies.
+  const clearTruths = clearCandidates.filter((c) => isTrue(c, state));
+  const clearLies = clearCandidates.filter((c) => !isTrue(c, state));
+  const foggyTruths = foggyCandidates.filter((c) => isTrue(c, state));
+  const foggyLies = foggyCandidates.filter((c) => !isTrue(c, state));
+
+  let clear: HushClue | null = null;
+  let foggy: HushClue | null = null;
+
+  if (receiverRole === 'Living') {
+    // Living players always get true clues.
+    clear = pick(clearTruths, rng);
+    foggy = pick(foggyTruths, rng);
+  } else {
+    // Possessed players get false clues 55% of the time (independently for each clue).
+    if (clearLies.length > 0 && rng() < 0.55) {
+      clear = pick(clearLies, rng);
+    } else {
+      clear = pick(clearTruths, rng);
+    }
+
+    if (foggyLies.length > 0 && rng() < 0.55) {
+      foggy = pick(foggyLies, rng);
+    } else {
+      foggy = pick(foggyTruths, rng);
+    }
+  }
+
+  // Fallback: if a clue could not be generated, use a true clue from the other category.
+  if (clear === null) {
+    clear =
+      pick(clearTruths, rng) ??
+      pick(foggyTruths, rng) ??
+      ({ kind: 'human', a: (receiver + 1) % state.playerCount } as HushClue);
+  }
+  if (foggy === null) {
+    foggy =
+      pick(foggyTruths, rng) ??
+      pick(clearTruths, rng) ??
+      ({ kind: 'human', a: (receiver + 1) % state.playerCount } as HushClue);
+  }
+
+  return { clear, foggy };
+}

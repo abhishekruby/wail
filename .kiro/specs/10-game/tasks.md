@@ -119,7 +119,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 9. Update types for HUSH
 
-- [ ] Update `src/game/types.ts` for HUSH (R29, R30, R31, R32):
+- [x] Update `src/game/types.ts` for HUSH (R29, R30, R31, R32):
   - Keep `type Role = 'Living' | 'Possessed'` unchanged (UI shows "Human" via i18n).
   - Extend `Clue` type with 5 kinds:
     ```typescript
@@ -152,7 +152,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 10. Update rules.ts for dawn
 
-- [ ] Update `src/game/rules.ts` (R30):
+- [x] Update `src/game/rules.ts` (R30):
   - Keep `'Living'` and `'Possessed'` unchanged.
   - Extend `winner(state, voteCount?)` to accept optional `voteCount` parameter.
   - Implement dawn rule: with 5 players and `voteCount >= 2` and a Possessed still in, return `'possessed'`.
@@ -164,7 +164,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 11. Create clues.ts with HUSH clue engine
 
-- [ ] Create `src/game/clues.ts` (R29):
+- [x] Create `src/game/clues.ts` (R29):
   - Export helper `oneOf(a, b)` that returns IDs in ascending order.
   - Export `makeClues(state, receiver, rng)` that returns `{ clear: Clue; foggy: Clue }`.
   - Build the world: seats form a ring, so neighbor of i is `(i + 1) % n` and `(i - 1 + n) % n`.
@@ -180,7 +180,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 12. Create events.ts
 
-- [ ] Create `src/game/events.ts` (R31):
+- [x] Create `src/game/events.ts` (R31):
   - Export `type Event = 'blackout' | 'truth' | 'double' | 'silence'`.
   - Export `pickEvent(round, previousEvent, rng)` that returns `Event | null`.
   - If `round === 1`, return `null`.
@@ -192,7 +192,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 13. Create progress.ts
 
-- [ ] Create `src/game/progress.ts` (R32):
+- [x] Create `src/game/progress.ts` (R32):
   - Export `scoreGame(result)` that returns XP number.
     - 50 for playing, +120 for winning, +40 per challenge won, +60 per correct vote.
   - Export `levelFor(xp)` that returns level number.
@@ -208,7 +208,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 14. Create challenges.ts (stub)
 
-- [ ] Create `src/game/challenges.ts` (stub for now, full logic later):
+- [x] Create `src/game/challenges.ts` (stub for now, full logic later):
   - Export `type ChallengeType = 'song' | 'knocks' | 'catch'`.
   - Export `checkSong(pattern, input)` that returns boolean (stub: always `true` for now).
   - Export `checkKnocks(count, input)` that returns boolean (stub: always `true` for now).
@@ -221,7 +221,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 15. Create R29.clue-rules.prop.test.ts
 
-- [ ] Create `tests/game/R29.clue-rules.prop.test.ts`:
+- [x] Create `tests/game/R29.clue-rules.prop.test.ts`:
   - Generate a GameState with known roles and banished players using fast-check arbitraries.
   - For each receiver, call `makeClues(state, receiver, rng)` with deterministic RNG.
   - Property 1: Never names the receiver.
@@ -239,7 +239,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 16. Create R30.dawn.prop.test.ts
 
-- [ ] Create `tests/game/R30.dawn.prop.test.ts`:
+- [x] Create `tests/game/R30.dawn.prop.test.ts`:
   - Generate game scenarios with 5 players using fast-check arbitraries.
   - Simulate banishing players and check `winner(state, voteCount)` after each vote.
   - Property 1: With 5 players, after the second vote with a Possessed still in, winner returns `'possessed'`.
@@ -253,7 +253,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 17. Create R31.events.prop.test.ts
 
-- [ ] Create `tests/game/R31.events.prop.test.ts`:
+- [x] Create `tests/game/R31.events.prop.test.ts`:
   - Use fast-check to generate round numbers (1 to 10) and previous events.
   - Call `pickEvent(round, previousEvent, rng)` with deterministic RNG.
   - Property 1: None in round 1 (always returns `null` when `round === 1`).
@@ -266,7 +266,7 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
 
 ### 18. Create R32.xp.prop.test.ts
 
-- [ ] Create `tests/game/R32.xp.prop.test.ts`:
+- [x] Create `tests/game/R32.xp.prop.test.ts`:
   - Use fast-check to generate `GameResult` objects (won, challengesWon, votesCorrect).
   - Call `scoreGame(result)` and verify the formula is exact:
     - `50 + (won ? 120 : 0) + 40 * challengesWon + 60 * votesCorrect`
