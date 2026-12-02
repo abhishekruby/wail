@@ -72,6 +72,122 @@ export interface Strings {
     explanation: string;
     button: string;
   };
+
+  stepRole: string;
+  stepClue: string;
+  stepTalk: string;
+  stepVote: string;
+
+  holdToSeeRole: string;
+  holdToSeeClue: string;
+  roleHuman: string;
+  rolePossessed: string;
+  roleHumanSubtitle: string;
+  rolePossessedSubtitle: string;
+
+  challengeSongTitle: string;
+  challengeSongRule: string;
+  challengeKnocksTitle: string;
+  challengeKnocksRule: string;
+  challengeCatchTitle: string;
+  challengeCatchRule: string;
+  challengeReady: string;
+  challengeWin: string;
+  challengeLose: string;
+
+  clueYour: string;
+  clueCursed: string;
+
+  sayAccuse: string;
+  sayDefend: string;
+  sayShare: string;
+  sayFake: string;
+  sayVoteNow: string;
+
+  hushTitle: string;
+  hushSubtitle: string;
+  curseBtnLabel: string;
+
+  revealHuman: string;
+  revealPossessed: string;
+
+  endWinnerLiving: string;
+  endWinnerPossessed: string;
+  endSubtitleDawn: string;
+  endSubtitleCaught: string;
+  endXpGain: string;
+  endLevel: string;
+  endPlayAgain: string;
+
+  badgeFirstWin: string;
+  badgeSharpEye: string;
+  badgeMasterLiar: string;
+  badgePerfectMemory: string;
+  badgeGhostFriend: string;
+
+  teaserMultiplayer: string;
+  teaserCurse: string;
+  teaserEvents: string;
+
+  clueHuman: string;
+  clueOneOf2: string;
+  clueOneOf3: string;
+  clueNextTo: string;
+  clueSameSide: string;
+
+  // Clue formatting with names (FR7.3)
+  clueHumanName: (name: string) => string;
+  clueOneOf2Names: (a: string, b: string) => string;
+  clueOneOf3Names: (a: string, b: string, c: string) => string;
+  clueNextToName: (name: string) => string;
+  clueSameSideNames: (a: string, b: string) => string;
+
+  eventBlackout: string;
+  eventTruth: string;
+  eventDouble: string;
+  eventSilence: string;
+
+  errorLowPowerLine: string;
+  errorLowPowerExplanation: string;
+
+  statusYouAreOut: string;
+  ghostLineRound: string;
+  ghostLineChallenge: string;
+  ghostLineTalk: string;
+  ghostLineVote: string;
+  ghostLineTie: string;
+
+  // Bot line variety (FR7.4)
+  botClaimVariants: readonly ((clueText: string) => string)[];
+  botAccusePlayerVariants: readonly ((name: string) => string)[];
+  botAccuseYouVariants: readonly string[];
+  botTrustPlayerVariants: readonly ((name: string) => string)[];
+  botTrustYouVariants: readonly string[];
+  botDefendBlamePlayerVariants: readonly ((name: string) => string)[];
+  botDefendBlameYouVariants: readonly string[];
+
+  // Legacy (kept for backward compatibility)
+  botClaim: (clueText: string) => string;
+  botAccusePlayer: (name: string) => string;
+  botAccuseYou: string;
+  botTrustPlayer: (name: string) => string;
+  botTrustYou: string;
+  botDefendBlamePlayer: (name: string) => string;
+  botDefendBlameYou: string;
+
+  // Fix bug 6: add missing strings
+  you: string;
+  playerN: (n: number) => string;
+  botN: (n: number) => string;
+  tapNameToVote: string;
+  tapNameToAccuse: string;
+  tapNameToShiftBlame: string;
+  tapNameToFrame: string;
+  nameIsHuman: (name: string) => string;
+  iThinkIts: (name: string) => string;
+  imHumanLookAt: (name: string) => string;
+  myClue: (clueText: string) => string;
+  clueSameAnd: string;
 }
 
 export const en: Strings = {
@@ -93,7 +209,7 @@ export const en: Strings = {
   language: 'Language',
   languageToggle: 'Language',
   hearTheGhost: 'Hear the Ghost',
-  multiplayerComingSoon: 'Multiplayer coming soon. Join by sound, roles over the Ghost\'s broadcast.',
+  multiplayerComingSoon: "Multiplayer coming soon. Join by sound, roles over the Ghost's broadcast.",
 
   howToPlaySlides: [
     {
@@ -108,7 +224,7 @@ export const en: Strings = {
     },
     {
       emoji: '🧩',
-      title: 'Win the Ghost\'s challenge',
+      title: "Win the Ghost's challenge",
       text: 'Beat a quick challenge to get a clear clue. Fail, and your clue is foggy.'
     },
     {
@@ -154,37 +270,194 @@ export const en: Strings = {
 
   errorMicBlocked: {
     line: "It's rude to ignore a ghost.",
-    explanation: 'Tap Allow microphone so I can hear you.',
-    button: 'Try again'
+    explanation: "Tap Allow microphone so I can hear you.",
+    button: "Try again"
   },
 
   errorSoundOff: {
-    line: 'I need sound to speak.',
-    explanation: 'Turn up your volume and unmute your device.',
-    button: 'Try again'
+    line: "I refuse to whisper into silence.",
+    explanation: "Turn your volume up.",
+    button: "Got it"
   },
 
   errorNobodyJoined: {
-    line: 'The room is empty.',
-    explanation: 'Tap Join on every phone and hold it near the Ghost for 3 seconds.',
-    button: 'Got it'
+    line: "Even the dead have friends. You don't, yet.",
+    explanation: "Ask everyone to tap Join, then hold their phone near the Ghost.",
+    button: "Back"
   },
 
   errorOfflineFirstLoad: {
-    line: 'You need the internet once.',
-    explanation: 'After that, airplane mode works. I promise.',
-    button: 'Reload'
+    line: "I need the internet exactly once.",
+    explanation: "Load this page online one time. After that, airplane mode works.",
+    button: "Reload"
   },
 
   errorNoWebAudio: {
-    line: 'Your browser is too old for ghosts.',
-    explanation: 'Web Audio is not supported. Try Chrome, Firefox, or Safari.',
-    button: 'Got it'
+    line: "This browser cannot hear ghosts.",
+    explanation: "Open HUSH in Chrome or Safari.",
+    button: "Back"
   },
 
   errorNoWebGL: {
-    line: 'I cannot light the candles.',
-    explanation: 'WebGL is not available. The 3D scene needs it.',
-    button: 'Got it'
-  }
+    line: "Your device can't see my table. I'll draw it in chalk.",
+    explanation: "The game works the same, just flatter.",
+    button: "Continue"
+  },
+
+  stepRole: 'Role',
+  stepClue: 'Clue',
+  stepTalk: 'Talk',
+  stepVote: 'Vote',
+
+  holdToSeeRole: "Hold to see your role",
+  holdToSeeClue: "Hold to see your clue",
+  roleHuman: "HUMAN",
+  rolePossessed: "POSSESSED",
+  roleHumanSubtitle: "Find the Possessed. Vote them out before dawn.",
+  rolePossessedSubtitle: "Keep it secret. Lie. Survive until dawn.",
+
+  challengeSongTitle: "Repeat the Ghost's song",
+  challengeSongRule: "Listen. Then play the same pattern.",
+  challengeKnocksTitle: "Count the knocks",
+  challengeKnocksRule: "Listen carefully and count the knocks.",
+  challengeCatchTitle: "Catch the spirit",
+  challengeCatchRule: "Tap each spirit as it appears. Catch 3 out of 4.",
+  challengeReady: "Ready",
+  challengeWin: "You win a clear clue!",
+  challengeLose: "Too bad. Your clue will be foggy.",
+
+  clueYour: "Your clue:",
+  clueCursed: "Cursed. No clue this round.",
+
+  sayAccuse: "🫵 Accuse",
+  sayDefend: "🛡️ Defend me",
+  sayShare: "📜 Share clue",
+  sayFake: "🎭 Fake a clue",
+  sayVoteNow: "Vote now",
+
+  hushTitle: "🤫 HUSH",
+  hushSubtitle: "Stay silent while the Ghost speaks",
+  curseBtnLabel: "Curse",
+
+  revealHuman: "HUMAN",
+  revealPossessed: "POSSESSED",
+
+  endWinnerLiving: "HUMANS WIN",
+  endWinnerPossessed: "THE GHOST WINS",
+  endSubtitleDawn: "The candles burn out. The Ghost wins.",
+  endSubtitleCaught: "The Possessed is caught. The humans win.",
+  endXpGain: "XP gained",
+  endLevel: "Level",
+  endPlayAgain: "Play again",
+
+  badgeFirstWin: "🏆 First win",
+  badgeSharpEye: "👁️ Sharp eye",
+  badgeMasterLiar: "🎭 Master liar",
+  badgePerfectMemory: "🧠 Perfect memory",
+  badgeGhostFriend: "👻 Ghost friend",
+
+  teaserMultiplayer: "Next: Play with friends in one room. Join by sound.",
+  teaserCurse: "The Possessed can curse the Ghost's voice to block nearby clues.",
+  teaserEvents: "Random events shake up each round.",
+
+  clueHuman: "is human",
+  clueOneOf2: "One of these two is Possessed:",
+  clueOneOf3: "One of these three is Possessed:",
+  clueNextTo: "A Possessed sits next to",
+  clueSameSide: "are on the same side",
+
+  // Clue formatting with names (FR7.3)
+  clueHumanName: (name: string) => `${name} is human.`,
+  clueOneOf2Names: (a: string, b: string) => `One of them is Possessed: ${a}, ${b}`,
+  clueOneOf3Names: (a: string, b: string, c: string) => `One of them is Possessed: ${a}, ${b}, ${c}`,
+  clueNextToName: (name: string) => `A Possessed sits next to ${name}.`,
+  clueSameSideNames: (a: string, b: string) => `${a} and ${b} are on the same side.`,
+
+  eventBlackout: "🌑 Blackout",
+  eventTruth: "✨ Gift of truth",
+  eventDouble: "🔮 Double clue",
+  eventSilence: "🤐 Silence",
+
+  errorLowPowerLine: "The ghost dims its glow to save your soul.",
+  errorLowPowerExplanation: "Low-power mode enabled. The scene is simpler but the game works the same.",
+
+  statusYouAreOut: "You are out. Watch the others.",
+  ghostLineRound: "Lights off. Phones up. Nobody laughs.",
+  ghostLineChallenge: "Win my challenge and I give you two clues.",
+  ghostLineTalk: "Talk. Accuse. Defend. Lie.",
+  ghostLineVote: "Point at the Possessed. The Ghost breaks ties.",
+  ghostLineTie: "The votes are tied. The Ghost decides.",
+
+  // Bot line variety (FR7.4): at least 4 phrasings each
+  botClaimVariants: [
+    (clueText: string) => `My clue: ${clueText}`,
+    (clueText: string) => `I know something: ${clueText}`,
+    (clueText: string) => `The Ghost told me: ${clueText}`,
+    (clueText: string) => `Listen: ${clueText}`,
+  ],
+
+  botAccusePlayerVariants: [
+    (name: string) => `I think it's ${name}.`,
+    (name: string) => `${name} is acting strange.`,
+    (name: string) => `I don't trust ${name}.`,
+    (name: string) => `My suspicion falls on ${name}.`,
+  ],
+
+  botAccuseYouVariants: [
+    "I think it's you.",
+    "You're acting strange.",
+    "I don't trust you.",
+    "My suspicion falls on you.",
+  ],
+
+  botTrustPlayerVariants: [
+    (name: string) => `${name} is fine, I think.`,
+    (name: string) => `I trust ${name}.`,
+    (name: string) => `${name} seems honest to me.`,
+    (name: string) => `I believe ${name}.`,
+  ],
+
+  botTrustYouVariants: [
+    "I believe you.",
+    "You seem honest to me.",
+    "I trust you.",
+    "You're fine, I think.",
+  ],
+
+  botDefendBlamePlayerVariants: [
+    (name: string) => `Not me! Look at ${name}.`,
+    (name: string) => `I'm human! Check ${name}.`,
+    (name: string) => `Why me? It's ${name}!`,
+    (name: string) => `You're wrong. It's ${name}.`,
+  ],
+
+  botDefendBlameYouVariants: [
+    "Not me! Maybe it's you.",
+    "I'm human! Check yourself.",
+    "Why me? Could be you!",
+    "You're wrong. What about you?",
+  ],
+
+  // Legacy single-phrasing (kept for backward compatibility, but variants are preferred)
+  botClaim: (clueText: string) => `My clue: ${clueText}`,
+  botAccusePlayer: (name: string) => `I don't trust ${name}.`,
+  botAccuseYou: "You're acting strange.",
+  botTrustPlayer: (name: string) => `${name} is fine, I think.`,
+  botTrustYou: "I believe you.",
+  botDefendBlamePlayer: (name: string) => `Not me! Look at ${name}.`,
+  botDefendBlameYou: "Not me! Maybe it's you.",
+
+  // Fix bug 6: add missing strings
+  you: "You",
+  playerN: (n: number) => `Player ${n}`,
+  botN: (n: number) => `Bot ${n}`,
+  tapNameToVote: "Tap a name to vote them out",
+  tapNameToAccuse: "Tap a name to accuse them",
+  tapNameToShiftBlame: "Tap a name to shift blame",
+  tapNameToFrame: "Tap a name to frame them",
+  nameIsHuman: (name: string) => `${name} is human.`,
+  iThinkIts: (name: string) => `I think it's ${name}.`,
+  imHumanLookAt: (name: string) => `I'm human! Look at ${name}.`,
+  myClue: (clueText: string) => `My clue: ${clueText}`,
+  clueSameAnd: "and",
 };

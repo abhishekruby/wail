@@ -45,6 +45,9 @@ The rules that made it work:
 | Table build | The low-power check counted 120 frames instead of 3 seconds (a 30 FPS phone switched late); then a float sum of 90 × 1/30 = 2.9999 s; and two of Kiro's own property tests contradicted each other | fast-check found all three in the first run |
 | App shell build | Kiro reported done, but a `.ts` file held JSX; the parse error hid 6 more type errors in the table | `npm run typecheck`; lesson: run the type check after every agent, not only the tests |
 | Browser play-test | The logo became "हश" in Hindi; letter-spacing broke Devanagari apart; settings switches were invisible to screen readers | Clicking through the built app |
+| Play alone controller | A crash when the human is voted out; Possessed bots never cursed; half the Ghost events missing; timers divided by 8 twice (64× in fast mode); vote ties always went to the lowest seat | Reading the code against doc 12 |
+| Play alone test | The Ghost's message was sent once instead of 3 salted passes, so a longer message (Double clue) sometimes never arrived | Kiro's own integration test failed; the fix is the same rule the protocol steering states |
+| Live explainer | Tapping "Hear the Ghost" turned the page white: a canvas sized from its own width grew to 33 million px; the real cause was an edit that split a CSS rule in two, so the browser dropped every rule after it | Measuring the element chain in the browser, then reading the CSS |
 
 **Spec-driven vs vibe coding, in our experience:** vibe coding was faster for finding what is fun (the prototype went through 5 versions in 3 days). But the bugs that would have broken the game for real players were caught only because the specs forced property tests: the signed CRC-32, the salt ggwave never decodes, and the clue order that gave away the answer. None of them shows up when you click through a demo.
 

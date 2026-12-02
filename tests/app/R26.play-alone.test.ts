@@ -2,6 +2,23 @@ import { describe, it, expect } from 'vitest';
 import { PlayAloneController } from '../../src/app/play-alone.js';
 import { seededRNG } from '../../src/game/rng.js';
 
+/**
+ * Helper: auto-acknowledge all gates for a controller.
+ * Subscribes to 'roles-assigned', 'clue-ready', and 'reveal' events
+ * and calls controller.acknowledge() for each.
+ */
+function autoAck(c: PlayAloneController): void {
+  c.on('roles-assigned', () => {
+    setTimeout(() => c.acknowledge(), 10);
+  });
+  c.on('clue-ready', () => {
+    setTimeout(() => c.acknowledge(), 10);
+  });
+  c.on('reveal', () => {
+    setTimeout(() => c.acknowledge(), 10);
+  });
+}
+
 describe('R26: Play alone integration', () => {
   it('runs a full game with instant wait', async () => {
     const rng = seededRNG(42);
@@ -10,6 +27,8 @@ describe('R26: Play alone integration', () => {
       wait: () => Promise.resolve(),
       fast: false,
     });
+
+    autoAck(controller);
 
     let rolesAssigned = false;
     let humanCluesArrived = false;
@@ -73,6 +92,8 @@ describe('R26: Play alone integration', () => {
       fast: true,
     });
 
+    autoAck(controller);
+
     let gameEnded = false;
 
     controller.on('challenge-start', () => {
@@ -102,6 +123,8 @@ describe('R26: Play alone integration', () => {
       fast: false,
       forceRole: 'possessed',
     });
+
+    autoAck(controller);
 
     let myRole: 'Living' | 'Possessed' | null = null;
 
@@ -133,6 +156,8 @@ describe('R26: Play alone integration', () => {
       forceRole: 'human',
     });
 
+    autoAck(controller);
+
     let myRole: 'Living' | 'Possessed' | null = null;
 
     controller.on('roles-assigned', (e) => {
@@ -161,6 +186,8 @@ describe('R26: Play alone integration', () => {
       wait: () => Promise.resolve(),
       fast: false,
     });
+
+    autoAck(controller);
 
     let youAreOut = false;
     let gameEnded = false;
@@ -200,6 +227,8 @@ describe('R26: Play alone integration', () => {
         forceRole: 'human', // Force human so bot is Possessed.
       });
 
+      autoAck(controller);
+
       let curseCount = 0;
 
       controller.on('challenge-start', () => {
@@ -231,6 +260,8 @@ describe('R26: Play alone integration', () => {
       wait: () => Promise.resolve(),
       fast: false,
     });
+
+    autoAck(controller);
 
     let tieSeats: number[] = [];
     let banished: number = -1;
@@ -272,6 +303,8 @@ describe('R26: Play alone integration', () => {
         wait: () => Promise.resolve(),
         fast: false,
       });
+
+      autoAck(controller);
 
       let sawDouble = false;
       let gotTwoClues = false;

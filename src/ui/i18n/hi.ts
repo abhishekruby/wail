@@ -79,38 +79,195 @@ export const hi: Strings = {
   explainerDecoded: 'डिकोड किया:',
 
   errorMicBlocked: {
-    line: 'भूत को नज़रअंदाज़ करना अच्छा नहीं।',
-    explanation: 'माइक्रोफ़ोन की अनुमति दें ताकि मैं आपको सुन सकूँ।',
-    button: 'फिर कोशिश करें'
+    line: "भूत को नज़रअंदाज़ करना अच्छा नहीं।",
+    explanation: "माइक्रोफ़ोन की अनुमति दें ताकि मैं आपको सुन सकूँ।",
+    button: "फिर कोशिश करें"
   },
 
   errorSoundOff: {
-    line: 'मुझे बोलने के लिए आवाज़ चाहिए।',
-    explanation: 'अपना वॉल्यूम बढ़ाएँ और म्यूट हटाएँ।',
-    button: 'फिर कोशिश करें'
+    line: "मैं ख़ामोशी में फुसफुसाने से इनकार करता हूँ।",
+    explanation: "अपना वॉल्यूम बढ़ाएँ।",
+    button: "समझ गए"
   },
 
   errorNobodyJoined: {
-    line: 'कमरा ख़ाली है।',
-    explanation: 'हर फ़ोन पर जॉइन दबाएँ और 3 सेकंड के लिए भूत के पास रखें।',
-    button: 'समझ गए'
+    line: "मरे हुओं के भी दोस्त होते हैं। तुम्हारे अभी नहीं हैं।",
+    explanation: "सबसे कहें कि जॉइन दबाएँ, फिर फ़ोन भूत के पास रखें।",
+    button: "पीछे"
   },
 
   errorOfflineFirstLoad: {
-    line: 'आपको एक बार इंटरनेट चाहिए।',
-    explanation: 'उसके बाद हवाई जहाज़ मोड काम करेगा। वादा है।',
-    button: 'दोबारा लोड करें'
+    line: "मुझे इंटरनेट बस एक बार चाहिए।",
+    explanation: "इस पेज को एक बार ऑनलाइन लोड करें। उसके बाद हवाई जहाज़ मोड काम करेगा।",
+    button: "दोबारा लोड करें"
   },
 
   errorNoWebAudio: {
-    line: 'आपका ब्राउज़र भूतों के लिए बहुत पुराना है।',
-    explanation: 'वेब ऑडियो काम नहीं करता। क्रोम, फ़ायरफ़ॉक्स, या सफ़ारी आज़माएँ।',
-    button: 'समझ गए'
+    line: "यह ब्राउज़र भूत नहीं सुन सकता।",
+    explanation: "HUSH को क्रोम या सफ़ारी में खोलें।",
+    button: "पीछे"
   },
 
   errorNoWebGL: {
-    line: 'मैं मोमबत्तियाँ नहीं जला सकता।',
-    explanation: 'वेबजीएल उपलब्ध नहीं है। 3डी दृश्य के लिए यह ज़रूरी है।',
-    button: 'समझ गए'
-  }
+    line: "तुम्हारा डिवाइस मेरी मेज़ नहीं देख सकता। मैं इसे चाक से बनाऊँगा।",
+    explanation: "खेल वैसे ही काम करता है, बस चपटा।",
+    button: "जारी रखें"
+  },
+
+  stepRole: 'रोल',
+  stepClue: 'सुराग',
+  stepTalk: 'बात',
+  stepVote: 'वोट',
+
+  holdToSeeRole: "अपना रोल देखने के लिए दबाएँ रखें",
+  holdToSeeClue: "अपना सुराग देखने के लिए दबाएँ रखें",
+  roleHuman: "इंसान",
+  rolePossessed: "प्रेतग्रस्त",
+  roleHumanSubtitle: "प्रेतग्रस्त को ढूँढो। भोर से पहले उसे बाहर करो।",
+  rolePossessedSubtitle: "राज़ रखो। झूठ बोलो। भोर तक बचे रहो।",
+
+  challengeSongTitle: "भूत का गाना दोहराओ",
+  challengeSongRule: "सुनो। फिर वही पैटर्न बजाओ।",
+  challengeKnocksTitle: "दस्तक गिनो",
+  challengeKnocksRule: "ध्यान से सुनो और दस्तकें गिनो।",
+  challengeCatchTitle: "आत्मा को पकड़ो",
+  challengeCatchRule: "हर आत्मा को दिखने पर छूओ। 4 में से 3 पकड़ो।",
+  challengeReady: "तैयार",
+  challengeWin: "तुम्हें साफ़ सुराग मिला!",
+  challengeLose: "अफ़सोस। तुम्हारा सुराग धुंधला होगा।",
+
+  clueYour: "तुम्हारा सुराग:",
+  clueCursed: "शाप। इस राउंड में कोई सुराग नहीं।",
+
+  sayAccuse: "🫵 शक करो",
+  sayDefend: "🛡️ अपना बचाव",
+  sayShare: "📜 सुराग बताओ",
+  sayFake: "🎭 झूठा सुराग",
+  sayVoteNow: "अभी वोट दो",
+
+  hushTitle: "🤫 चुप",
+  hushSubtitle: "जब भूत बोले तो चुप रहो",
+  curseBtnLabel: "शाप",
+
+  revealHuman: "इंसान",
+  revealPossessed: "प्रेतग्रस्त",
+
+  endWinnerLiving: "इंसान जीते",
+  endWinnerPossessed: "भूत जीता",
+  endSubtitleDawn: "मोमबत्तियाँ बुझ गईं। भूत जीता।",
+  endSubtitleCaught: "प्रेतग्रस्त पकड़ा गया। इंसान जीते।",
+  endXpGain: "XP मिला",
+  endLevel: "लेवल",
+  endPlayAgain: "फिर खेलें",
+
+  badgeFirstWin: "🏆 पहली जीत",
+  badgeSharpEye: "👁️ तेज़ नज़र",
+  badgeMasterLiar: "🎭 माहिर झूठा",
+  badgePerfectMemory: "🧠 पक्की याददाश्त",
+  badgeGhostFriend: "👻 भूत का दोस्त",
+
+  teaserMultiplayer: "आगे: दोस्तों के साथ एक कमरे में खेलो। आवाज़ से जुड़ो।",
+  teaserCurse: "प्रेतग्रस्त भूत की आवाज़ पर शाप डाल सकता है और पास वाले सुराग रोक सकता है।",
+  teaserEvents: "हर राउंड में अचानक घटनाएँ होती हैं।",
+
+  clueHuman: "इंसान है",
+  clueOneOf2: "इन दोनों में से एक प्रेतग्रस्त है:",
+  clueOneOf3: "इन तीनों में से एक प्रेतग्रस्त है:",
+  clueNextTo: "एक प्रेतग्रस्त इनके बगल में बैठा है",
+  clueSameSide: "एक ही तरफ़ हैं",
+
+  // Clue formatting with names (FR7.3)
+  clueHumanName: (name: string) => `${name} इंसान है।`,
+  clueOneOf2Names: (a: string, b: string) => `इनमें से एक प्रेतग्रस्त है: ${a}, ${b}`,
+  clueOneOf3Names: (a: string, b: string, c: string) => `इनमें से एक प्रेतग्रस्त है: ${a}, ${b}, ${c}`,
+  clueNextToName: (name: string) => `एक प्रेतग्रस्त ${name} के बगल में बैठा है।`,
+  clueSameSideNames: (a: string, b: string) => `${a} और ${b} एक ही तरफ़ हैं।`,
+
+  eventBlackout: "🌑 अँधेरा",
+  eventTruth: "✨ सच का तोहफ़ा",
+  eventDouble: "🔮 दोहरा सुराग",
+  eventSilence: "🤐 ख़ामोशी",
+
+  errorLowPowerLine: "भूत अपनी चमक कम कर रहा है तुम्हारी आत्मा बचाने के लिए।",
+  errorLowPowerExplanation: "लो-पावर मोड चालू है। दृश्य सरल है पर खेल वैसे ही काम करता है।",
+
+  statusYouAreOut: "तुम बाहर हो। बाकियों को देखो।",
+  ghostLineRound: "रोशनी बुझाओ। फ़ोन ऊपर उठाओ। कोई हँसे मत।",
+  ghostLineChallenge: "मेरी चुनौती जीतो और मैं तुम्हें दो सुराग दूँगा।",
+  ghostLineTalk: "बात करो। शक करो। बचाव करो। झूठ बोलो।",
+  ghostLineVote: "प्रेतग्रस्त पर इशारा करो। भूत बराबरी तोड़ता है।",
+  ghostLineTie: "वोट बराबर हैं। भूत फ़ैसला करता है।",
+
+  // Bot line variety (FR7.4): at least 4 phrasings each
+  botClaimVariants: [
+    (clueText: string) => `मेरा सुराग: ${clueText}`,
+    (clueText: string) => `मुझे कुछ पता है: ${clueText}`,
+    (clueText: string) => `भूत ने मुझे बताया: ${clueText}`,
+    (clueText: string) => `सुनो: ${clueText}`,
+  ],
+
+  botAccusePlayerVariants: [
+    (name: string) => `मुझे लगता है ${name} है।`,
+    (name: string) => `${name} अजीब हरकत कर रहे हैं।`,
+    (name: string) => `मुझे ${name} पर भरोसा नहीं।`,
+    (name: string) => `मेरा शक ${name} पर है।`,
+  ],
+
+  botAccuseYouVariants: [
+    "मुझे लगता है तुम हो।",
+    "तुम अजीब हरकत कर रहे हो।",
+    "मुझे तुम पर भरोसा नहीं।",
+    "मेरा शक तुम पर है।",
+  ],
+
+  botTrustPlayerVariants: [
+    (name: string) => `${name} ठीक है, मुझे लगता है।`,
+    (name: string) => `मुझे ${name} पर भरोसा है।`,
+    (name: string) => `${name} ईमानदार लगते हैं।`,
+    (name: string) => `मैं ${name} पर यकीन करता हूँ।`,
+  ],
+
+  botTrustYouVariants: [
+    "मुझे तुम पर भरोसा है।",
+    "तुम ईमानदार लगते हो।",
+    "मुझे तुम पर यकीन है।",
+    "तुम ठीक हो, मुझे लगता है।",
+  ],
+
+  botDefendBlamePlayerVariants: [
+    (name: string) => `मैं नहीं! ${name} को देखो।`,
+    (name: string) => `मैं इंसान हूँ! ${name} को जाँचो।`,
+    (name: string) => `मुझे क्यों? ${name} है!`,
+    (name: string) => `तुम ग़लत हो। ${name} है।`,
+  ],
+
+  botDefendBlameYouVariants: [
+    "मैं नहीं! शायद तुम हो।",
+    "मैं इंसान हूँ! खुद को जाँचो।",
+    "मुझे क्यों? तुम हो सकते हो!",
+    "तुम ग़लत हो। तुम्हारे बारे में क्या?",
+  ],
+
+  // Legacy single-phrasing (kept for backward compatibility, but variants are preferred)
+  botClaim: (clueText: string) => `मेरा सुराग: ${clueText}`,
+  botAccusePlayer: (name: string) => `मुझे ${name} पर भरोसा नहीं।`,
+  botAccuseYou: "तुम अजीब हरकत कर रहे हो।",
+  botTrustPlayer: (name: string) => `${name} ठीक है, मुझे लगता है।`,
+  botTrustYou: "मुझे तुम पर भरोसा है।",
+  botDefendBlamePlayer: (name: string) => `मैं नहीं! ${name} को देखो।`,
+  botDefendBlameYou: "मैं नहीं! शायद तुम हो।",
+
+  // Fix bug 6: add missing strings
+  you: "तुम",
+  playerN: (n: number) => `खिलाड़ी ${n}`,
+  botN: (n: number) => `बॉट ${n}`,
+  tapNameToVote: "किसी नाम पर टैप करके उन्हें बाहर करो",
+  tapNameToAccuse: "किसी नाम पर टैप करके शक करो",
+  tapNameToShiftBlame: "किसी नाम पर टैप करके दोष डालो",
+  tapNameToFrame: "किसी नाम पर टैप करके फँसाओ",
+  nameIsHuman: (name: string) => `${name} इंसान है।`,
+  iThinkIts: (name: string) => `मुझे लगता है ${name} है।`,
+  imHumanLookAt: (name: string) => `मैं इंसान हूँ! ${name} को देखो।`,
+  myClue: (clueText: string) => `मेरा सुराग: ${clueText}`,
+  clueSameAnd: "और",
 };

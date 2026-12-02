@@ -1,0 +1,445 @@
+/**
+ * Sound module for HUSH (FR4.4)
+ * All audio effects and Web Audio initialization.
+ */
+
+import { getAudioContext, resumeAudio } from '../audio/audio-context.js';
+import { GgwaveModem } from '../modem/ggwave-modem.js';
+import { buildFrame } from '../protocol/index.js';
+
+let ctx: AudioContext | null = null;
+let masterGain: GainNode | null = null;
+let analyser: AnalyserNode | null = null;
+let droneOsc: OscillatorNode | null = null;
+let droneGain: GainNode | null = null;
+let droneFilter: BiquadFilterNode | null = null;
+let calmMode = false;
+let vibrateEnabled = true;
+
+/**
+ * Initialize Web Audio context and nodes.
+ */
+export async function initAudio(): Promise<void> {
+  ctx = getAudioContext();
+  await resumeAudio();
+
+  masterGain = ctx.createGain();
+  masterGain.gain.value = 0.9;
+  masterGain.connect(ctx.destination);
+
+  analyser = ctx.createAnalyser();
+  analyser.fftSize = 256;
+  analyser.connect(masterGain);
+}
+
+/**
+ * Set calm mode on/off.
+ * Calm mode reduces volume to 0.55.
+ */
+export function setCalm(on: boolean): void {
+  calmMode = on;
+  if (masterGain) {
+    masterGain.gain.value = on ? 0.55 : 0.9;
+  }
+}
+
+/**
+ * Vibrate device (skipped if calm mode is on).
+ */
+export function vibrate(pattern: number | number[]): void {
+  if (!calmMode && vibrateEnabled && navigator.vibrate) {
+    navigator.vibrate(pattern);
+  }
+}
+
+/**
+ * Enable/disable vibration.
+ */
+export function setVibrate(on: boolean): void {
+  vibrateEnabled = on;
+}
+
+/**
+ * Start the drone: a 55 Hz sawtooth oscillator with lowpass filter.
+ */
+export function startDrone(): void {
+  if (!ctx || !masterGain) return;
+
+  if (droneOsc) {
+    droneOsc.stop();
+    droneOsc.disconnect();
+  }
+
+  droneOsc = ctx.createOscillator();
+  droneOsc.type = 'sawtooth';
+  droneOsc.frequency.value = 55;
+
+  droneFilter = ctx.createBiquadFilter();
+  droneFilter.type = 'lowpass';
+  droneFilter.frequency.value = 400;
+  droneFilter.Q.value = 1;
+
+  droneGain = ctx.createGain();
+  droneGain.gain.value = 0;
+
+  droneOsc.connect(droneFilter);
+  droneFilter.connect(droneGain);
+  droneGain.connect(masterGain);
+
+  droneOsc.start();
+}
+
+/**
+ * Ramp drone gain to a level over time.
+ */
+export function droneTo(level: number, seconds: number): void {
+  if (!ctx || !droneGain) return;
+  droneGain.gain.linearRampToValueAtTime(level, ctx.currentTime + seconds);
+}
+
+/**
+ * Play two kick drum thumps (heartbeat).
+ */
+export function heartbeat(vol = 0.9): void {
+  if (!ctx || !masterGain) return;
+
+  const kick = (delay: number) => {
+    // ctx and masterGain checked above, non-null in this scope
+    const osc = ctx!.createOscillator();
+    osc.frequency.setValueAtTime(150, ctx!.currentTime + delay);
+    osc.frequency.exponentialRampToValueAtTime(
+      0.01,
+      ctx!.currentTime + delay + 0.5
+    );
+
+    const gain = ctx!.createGain();
+    gain.gain.setValueAtTime(vol, ctx!.currentTime + delay);
+    gain.gain.exponentialRampToValueAtTime(
+      0.01,
+      ctx!.currentTime + delay + 0.5
+    );
+
+    osc.connect(gain);
+    gain.connect(masterGain!);
+
+    osc.start(ctx!.currentTime + delay);
+    osc.stop(ctx!.currentTime + delay + 0.5);
+  };
+
+  kick(0);
+  kick(0.15);
+}
+
+/**
+ * Looping heartbeat at a given BPM.
+ * Returns a stop function.
+ */
+export function heartLoop(bpm: () => number, vol = 0.7): () => void {
+  let running = true;
+  let timeoutId: number | undefined;
+
+  const loop = () => {
+    if (!running) return;
+    heartbeat(vol);
+    const ms = (60_000 / bpm()) * 2; // 2 beats per heartbeat
+    timeoutId = window.setTimeout(loop, ms);
+  };
+
+  loop();
+
+  return () => {
+    running = false;
+    if (timeoutId !== undefined) {
+      clearTimeout(timeoutId);
+    }
+  };
+}
+
+/**
+ * Play a tone (triangle oscillator).
+ */
+export function tone(freq: number, duration: number): void {
+  if (!ctx || !masterGain) return;
+
+  const osc = ctx.createOscillator();
+  osc.type = 'triangle';
+  osc.frequency.value = freq;
+
+  const gain = ctx.createGain();
+  gain.gain.value = 0.3;
+
+  osc.connect(gain);
+  gain.connect(masterGain);
+
+  osc.start();
+  osc.stop(ctx.currentTime + duration / 1000);
+}
+
+/**
+ * Play a knock sound (kick drum + filtered noise).
+ */
+export function knock(): void {
+  if (!ctx || !masterGain) return;
+
+  // Kick drum component
+  const osc = ctx.createOscillator();
+  osc.frequency.setValueAtTime(80, ctx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.08);
+
+  const oscGain = ctx.createGain();
+  oscGain.gain.setValueAtTime(0.6, ctx.currentTime);
+  oscGain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.08);
+
+  osc.connect(oscGain);
+  oscGain.connect(masterGain);
+
+  osc.start();
+  osc.stop(ctx.currentTime + 0.08);
+
+  // Filtered noise component
+  const bufferSize = ctx.sampleRate * 0.08;
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+
+  const noiseFilter = ctx.createBiquadFilter();
+  noiseFilter.type = 'lowpass';
+  noiseFilter.frequency.value = 180;
+
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.setValueAtTime(0.15, ctx.currentTime);
+  noiseGain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.08);
+
+  noise.connect(noiseFilter);
+  noiseFilter.connect(noiseGain);
+  noiseGain.connect(masterGain);
+
+  noise.start();
+}
+
+/**
+ * Play a tick sound (bandpass-filtered noise burst).
+ */
+export function tick(): void {
+  if (!ctx || !masterGain) return;
+
+  const bufferSize = ctx.sampleRate * 0.03;
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = 2200;
+  filter.Q.value = 2;
+
+  const gain = ctx.createGain();
+  gain.gain.value = 0.18;
+
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(masterGain);
+
+  noise.start();
+}
+
+/**
+ * Play the Ghost's voice: encode random bytes through ggwave.
+ */
+export async function ghostVoice(bodyBytes: number): Promise<void> {
+  if (!ctx) return;
+
+  const bytes = new Uint8Array(bodyBytes);
+  for (let i = 0; i < bodyBytes; i++) {
+    bytes[i] = Math.floor(Math.random() * 256);
+  }
+
+  const frameResult = buildFrame({
+    type: 1,
+    messageId: Math.floor(Math.random() * 65536),
+    seq: 1,
+    body: bytes,
+  });
+
+  if (!frameResult.ok) return;
+
+  const modem = await GgwaveModem.create({
+    sampleRate: ctx.sampleRate,
+    speed: 'normal',
+    volume: 10,
+  });
+
+  const encoded = modem.encode(frameResult.frame);
+  if (!encoded.ok) return;
+
+  await playSamples(encoded.samples);
+}
+
+/**
+ * Blow out a candle (lowpass-filtered noise fade).
+ */
+export function blow(): void {
+  if (!ctx || !masterGain) return;
+
+  const bufferSize = ctx.sampleRate * 0.6;
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 300;
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.2, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.6);
+
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(masterGain);
+
+  noise.start();
+}
+
+/**
+ * Play a chord sting.
+ * Dark: minor chord with bass (red reveal).
+ * Bright: major chord with high notes (green reveal).
+ */
+export function sting(dark: boolean): void {
+  if (!ctx || !masterGain) return;
+
+  const freqs = dark
+    ? [110, 131, 165, 220] // A2, C3, E3, A3 (minor)
+    : [220, 277, 330, 440]; // A3, C#4, E4, A4 (major)
+
+  for (const freq of freqs) {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 1.2);
+
+    osc.connect(gain);
+    gain.connect(masterGain);
+
+    osc.start();
+    osc.stop(ctx.currentTime + 1.2);
+  }
+}
+
+/**
+ * Play a falling scream (1300 Hz → 140 Hz sawtooth + noise).
+ */
+export function scream(): void {
+  if (!ctx || !masterGain) return;
+
+  const duration = 1.4;
+
+  // Sawtooth component
+  const osc = ctx.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(1300, ctx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(
+    140,
+    ctx.currentTime + duration
+  );
+
+  const oscGain = ctx.createGain();
+  oscGain.gain.setValueAtTime(0.25, ctx.currentTime);
+  oscGain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + duration);
+
+  osc.connect(oscGain);
+  oscGain.connect(masterGain);
+
+  osc.start();
+  osc.stop(ctx.currentTime + duration);
+
+  // Noise component
+  const bufferSize = ctx.sampleRate * duration;
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+
+  const noiseFilter = ctx.createBiquadFilter();
+  noiseFilter.type = 'bandpass';
+  noiseFilter.frequency.value = 800;
+  noiseFilter.Q.value = 1;
+
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.setValueAtTime(0.1, ctx.currentTime);
+  noiseGain.gain.exponentialRampToValueAtTime(
+    0.01,
+    ctx.currentTime + duration
+  );
+
+  noise.connect(noiseFilter);
+  noiseFilter.connect(noiseGain);
+  noiseGain.connect(masterGain);
+
+  noise.start();
+}
+
+/**
+ * Get current voice level (0–1) from analyser.
+ * Drives the orb pulse.
+ */
+export function voiceLevel(): number {
+  if (!analyser) return 0;
+
+  const buffer = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteFrequencyData(buffer);
+
+  let sum = 0;
+  for (let i = 0; i < buffer.length; i++) {
+    sum += buffer[i]!;
+  }
+
+  const avg = sum / buffer.length / 255;
+  return Math.min(1, avg * 2.5);
+}
+
+/**
+ * Play audio samples through Web Audio.
+ * Returns a promise that resolves when playback ends.
+ */
+export async function playSamples(samples: Float32Array): Promise<void> {
+  if (!ctx || !masterGain) return;
+
+  // Copy to ensure we have ArrayBuffer (not ArrayBufferLike like SharedArrayBuffer)
+  const safeSamples = new Float32Array(samples);
+  
+  const buffer = ctx.createBuffer(1, safeSamples.length, ctx.sampleRate);
+  buffer.copyToChannel(safeSamples, 0);
+
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(masterGain);
+
+  return new Promise<void>((resolve) => {
+    source.onended = () => resolve();
+    source.start();
+  });
+}

@@ -23,7 +23,7 @@ export interface PlayAloneOptions {
  * Typed event map for PlayAloneController.
  */
 export interface PlayAloneEvents {
-  'roles-assigned': { myRole: Role; names: string[] };
+  'roles-assigned': { myRole: Role; names: string[]; roles: Role[] };
   'event': { event: Event | null };
   'challenge-start': { kind: ChallengeType; data: ChallengeData };
   'hush-start': { samples: Float32Array; sampleRate: number };
@@ -38,6 +38,7 @@ export interface PlayAloneEvents {
   'vote-cast': { from: number; to: number };
   'tie': { seats: number[] };
   'reveal': { seat: number; role: Role };
+  'round-start': { round: number }; // Fix bug 5: emitted at start of each round
   'end': { winner: 'living' | 'possessed'; stats: GameResult };
 }
 
@@ -66,6 +67,7 @@ export class PlayAloneController {
   private emitter: EventTarget;
   private resolveChallenge?: (won: boolean) => void;
   private resolveVote?: (target: number) => void;
+  private resolveAcknowledge?: () => void;
   private skipRequested: boolean = false;
   private myClues: HushClue[] = [];
   private round: number = 0;
@@ -129,10 +131,12 @@ export class PlayAloneController {
     const names = ['You', ...BOT_NAMES.slice(0, 4)];
 
     // Emit roles-assigned.
-    this.emit('roles-assigned', { myRole: this.state.roles[0]!, names });
+    this.emit('roles-assigned', { myRole: this.state.roles[0]!, names, roles: Array.from(this.state.roles) });
 
-    // Wait for role reveal.
-    await this.wait(2000);
+    // Wait for UI to acknowledge (HoldToSee onDone).
+    await new Promise<void>((resolve) => {
+      this.resolveAcknowledge = resolve;
+    });
 
     // Game loop: rounds until winner.
     while (true) {
@@ -156,7 +160,13 @@ export class PlayAloneController {
       // Pick event.
       const event = pickEvent(this.round, this.previousEvent, this.options.rng);
       this.previousEvent = event;
+
+      // Fix bug 5: Emit round-start for UI to clear arrows and reset tags.
+      this.emit('round-start', { round: this.round });
       this.emit('event', { event });
+
+      // Fix bug 5: Clear bot round state at start of each round.
+      this.bots.newRound();
 
       if (event === 'truth') {
         // Ghost tells everyone one player is human.
@@ -201,6 +211,12 @@ export class PlayAloneController {
       const revealResult = this.state.roles[banished]!;
       this.emit('reveal', { seat: banished, role: revealResult });
 
+      // Fix bug 4: Wait for UI to acknowledge (RevealScreen onDone -> acknowledge()).
+      // The cinematic plays for at least 3 s even with ?fast.
+      await new Promise<void>((resolve) => {
+        this.resolveAcknowledge = resolve;
+      });
+
       // Check if vote was correct.
       if (revealResult === 'Possessed') {
         this.votesCorrect += 1;
@@ -213,8 +229,6 @@ export class PlayAloneController {
       }
 
       this.voteCount += 1;
-
-      await this.wait(3000);
 
       // Check for winner after vote.
       const wAfter = winner(this.state, this.voteCount);
@@ -295,6 +309,17 @@ export class PlayAloneController {
    */
   skipToVote(): void {
     this.skipRequested = true;
+  }
+
+  /**
+   * Acknowledge that the UI has finished showing a held reveal (role or clue).
+   * Called by HoldToSee onDone.
+   */
+  acknowledge(): void {
+    if (this.resolveAcknowledge) {
+      this.resolveAcknowledge();
+      this.resolveAcknowledge = undefined;
+    }
   }
 
   /**
@@ -476,9 +501,10 @@ export class PlayAloneController {
     // Emit hush-start with samples.
     this.emit('hush-start', { samples: finalAudio, sampleRate: SAMPLE_RATE });
 
-    // Wait for the broadcast's real duration before applying curse or continuing.
+    // Fix bug 6: Wait for the broadcast's real duration, never divided by 8.
+    // The ?fast flag only shortens game timers, not the Ghost's voice.
     const broadcastDuration = (finalAudio.length / SAMPLE_RATE) * 1000;
-    await this.wait(broadcastDuration);
+    await this.options.wait(broadcastDuration);
 
     // Decode the audio.
     const reassembler = createReassembler();
@@ -519,6 +545,11 @@ export class PlayAloneController {
       clues: receivedClues,
       won,
       cursed: seat0Cursed,
+    });
+
+    // Wait for UI to acknowledge (HoldToSee onDone).
+    await new Promise<void>((resolve) => {
+      this.resolveAcknowledge = resolve;
     });
 
     // Human reads their clues.

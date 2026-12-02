@@ -11,8 +11,15 @@ type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer'
 
 export function App() {
   const [screen, setScreen] = useState<Screen>('title');
+  const [gameId, setGameId] = useState(0);
 
-  const navigate = (s: Screen) => setScreen(s);
+  const navigate = (s: Screen) => {
+    if (s === 'alone') {
+      // Increment gameId so a new PlayAlone mounts fresh on Play again
+      setGameId((prev) => prev + 1);
+    }
+    setScreen(s);
+  };
 
   return (
     <I18nProvider>
@@ -32,9 +39,12 @@ export function App() {
         <PlayWithFriends navigate={navigate} />
       </div>
 
-      <div class={`layer ${screen === 'alone' ? 'on' : ''}`}>
-        <PlayAlone navigate={navigate} />
-      </div>
+      {/* Only render PlayAlone when screen === 'alone', with key that changes on Play again */}
+      {screen === 'alone' && (
+        <div class="layer on">
+          <PlayAlone key={gameId} navigate={navigate} />
+        </div>
+      )}
 
       <div class={`layer ${screen === 'explainer' ? 'on' : ''}`}>
         <HowItWorks navigate={navigate} />

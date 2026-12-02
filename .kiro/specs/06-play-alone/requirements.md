@@ -440,6 +440,44 @@ interface Progress {
 - Different seeds produce different first values
 - Output values are in [0, 1)
 
+### FR6: Play-test fixes (Dec 2, 2026)
+
+**FR6.1:** `src/ui/App.tsx` SHALL only render `<PlayAlone>` when `screen === 'alone'` and give it a `key` prop that increments on each "Play alone" navigation, so a new game mounts fresh (audio and table start from user tap, not page load).
+
+**FR6.2:** `src/ui/PlayAlone.tsx` SHALL fix stale closures by storing live values (`picking`, `phase`, `names`, `myRole`, `banished`, `cursedUsed`) in a `useRef` that updates on every render, and have all handlers (including `onTagTap`) read `liveRef.current` instead of closure state.
+
+**FR6.3:** The talk timer SHALL be a CSS animation (`animation: timer-countdown var(--talk-ms) linear forwards`) that animates `transform: scaleX(1)` to `scaleX(0)`, not a `requestAnimationFrame` loop that re-renders 60 times per second.
+
+**FR6.4:** Low-power and no-WebGL notices SHALL be non-blocking toasts at the top (z-index 30, auto-hide after 5s, tap to close), not blocking `<GhostError>` dialogs that cover the challenge.
+
+**FR6.5:** `initAudio()` failure SHALL show the R33 no-Web-Audio Ghost error toast (`t.errorNoWebAudio.line` and `t.errorNoWebAudio.explanation`), not a 'webgl-failed' error.
+
+**FR6.6:** All hard-coded English strings in `src/ui/PlayAlone.tsx` SHALL move to `src/ui/i18n/en.ts` and `src/ui/i18n/hi.ts`:
+- `'Tap a name to vote them out'` → `t.tapNameToVote`
+- `'Tap a name to accuse them'` → `t.tapNameToAccuse`
+- `'Tap a name to shift blame'` → `t.tapNameToShiftBlame`
+- `'Tap a name to frame them'` → `t.tapNameToFrame`
+- `'You'` → `t.you`
+- `` `Player ${n}` `` → `t.playerN(n)`
+- `` `Bot ${n}` `` → `t.botN(n)`
+- `` `${name} is human.` `` → `t.nameIsHuman(name)`
+- `` `I think it's ${name}.` `` → `t.iThinkIts(name)`
+- `` `I'm human! Look at ${name}.` `` → `t.imHumanLookAt(name)`
+- `` `My clue: ${clueText}` `` → `t.myClue(clueText)`
+- `'and'` (in same-side clue) → `t.clueSameAnd`
+
+**FR6.7:** The HUD (`src/ui/play-alone.css`) SHALL have `z-index: 10` (not 5) so the step bar, status line, and chat sit above the canvas (z-index 0) and name tags (z-index 2), ensuring readability on 1500×780 laptop and 375×812 phone in portrait and landscape.
+
+### FR7: Play-test round 2 fixes (Dec 2, 2026, evening)
+
+**FR7.1 (Missing CSS):** Complete CSS SHALL be written for all challenge, hold-to-see, hush, reveal, and end screen components in `src/ui/play-alone.css`, matching the look in `spikes/feel.html`. Buttons and runes at least 56 px; layout must work at 375×812 and 1500×780; panels use `var(--panel)` with backdrop blur.
+
+**FR7.2 (Acknowledge gates):** `src/app/play-alone.ts` SHALL add `acknowledge(): void` method that acts as a Promise-based gate. After `'roles-assigned'` and after `'clue-ready'`, the controller waits until the UI calls `controller.acknowledge()`. The HoldToSee `onDone` callback calls `acknowledge()`. The test's auto-player calls `acknowledge()` on those events (do not weaken assertions).
+
+**FR7.3 (Clue text uses names):** Clue text SHALL use player names from the live names array (and "you" for seat 0) instead of seat numbers ("Player 3 and Player 4" → "Ravi and Sam"). Templates in `en.ts` and `hi.ts` accept name parameters.
+
+**FR7.4 (Bot line variety):** Every bot line kind SHALL have at least 4 phrasings in `en.ts` and `hi.ts`. Bots pick one with the game RNG, never the same phrasing twice in a row in one talk phase. Include the target's name where it fits.
+
 ## Non-functional requirements
 
 ### NFR1: Layer rules
@@ -485,6 +523,27 @@ interface Progress {
 - The modem test (in-memory encode → decode) proves the protocol works without a mic or network.
 - Judges see this first. The first 30 seconds decide if they keep playing.
 
+
+### FR8: Play-test round 3 fixes (Dec 2, 2026, Task 28)
+
+**FR8.1:** `.pick-overlay` SHALL have `pointer-events: none` and no backdrop blur on name tags. `.tags` (the SVG overlay with name labels) SHALL have `z-index` above `.pick-overlay` (e.g., 26 vs 25). While picking (vote, accuse, defend, fake), tappable name tags SHALL be highlighted (glow, cursor pointer); banished seats and the human's own seat are not tappable.
+
+**FR8.2:** `src/ui/clue-text.ts` SHALL export one `clueText(clue: HushClue, names: string[], t: Strings): string` function. Seat 0 is formatted as `t.you`; other seats use `names[i]`. Every component (HoldToSee, CluePanel, formatLine in PlayAlone.tsx) SHALL use this single formatter.
+
+**FR8.3:** Bot lines SHALL use the `*Variants` arrays from `en.ts` and `hi.ts` (at least 4 phrasings each). `formatLine` SHALL pick one variant with a seeded RNG, never the same phrasing twice in a row in one talk phase. After implementing variants, delete the old single-string keys (`botAccuseYou`, `botClaim`, etc.) from `Strings`, `en.ts`, and `hi.ts`.
+
+**FR8.4:** RevealScreen SHALL add an acknowledge gate: after showing the verdict (minimum 3 seconds even with `?fast`), call `onDone()`, which calls `controller.acknowledge()`. The controller waits for this gate before proceeding to the next round. The cinematic (dim all but voted seat, 3 heartbeats, verdict, eyes red if Possessed) always plays for at least 3 s.
+
+**FR8.5:** At the start of each round, `src/app/play-alone.ts` SHALL clear vote arrows via `clearArrows()` callback (passed in options) AND reset vote counts on tags. Banished seats' candles stay out and their tags show they are out (dimmed, struck name) via `figure(i, 'gone')`.
+
+**FR8.6:** The broadcast wait SHALL use the real audio length (`(samples.length / sampleRate) * 1000`), never divided by 8. The `?fast` flag only shortens game timers (talk, challenge countdown, delays between bot lines), never the Ghost's voice duration. The HUSH overlay and Curse window SHALL stay visible for the full broadcast duration.
+
+**FR8.7:** Readability over the 3D scene SHALL be improved:
+- Step bar: 15px font, current step bright with `var(--green)` underline (3px), completed steps muted (`var(--muted)`)
+- Chat: 16px lines on a `var(--panel)` background with `backdrop-filter: blur(6px)`, last 4 lines visible, speaker name bold
+- Clue panel: 16px font
+- Status line: 16px font, `var(--green)` color for Ghost messages
+- Test at both 1568×765 (laptop) and 375×812 (portrait phone)
 
 ## Findings
 

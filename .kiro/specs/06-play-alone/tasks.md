@@ -183,7 +183,7 @@ Tests added:
 
 ## UI screens and integration
 
-### 8. Create sound module `src/ui/sound.ts` (FR4.4)
+### 8. ✅ Create sound module `src/ui/sound.ts` (FR4.4)
 
 **Files:** `src/ui/sound.ts`  
 **Requirements:** FR4.4
@@ -211,146 +211,57 @@ Tests added:
   - `async playSamples(samples: Float32Array): Promise<void>` creates buffer source, plays, resolves on end
 - Internal helper: `function playSamples(samples: Float32Array): Promise<void>` creates buffer source, plays, resolves on end
 
-### 9. Create HoldToSee component (FR4.16)
+### 9. ✅ Create HoldToSee component (FR4.16)
 
 **Files:** `src/ui/HoldToSee.tsx`  
 **Requirements:** FR4.16
 
-- Import `useI18n`, `heartLoop` from sound
-- Props: `kind: 'role' | 'clue'`, `data: any`, `onDone: () => void`
-- State: `holding: boolean`, `since: number`
-- Handlers:
-  - `onPointerDown`: set pointer capture, set `since`, set `holding`, start `heartLoop(() => 70, 0.7)`
-  - `onPointerUp`: if held ≥1000 ms, resolve `onDone`; else reset
-- Render: button "Hold to see your role" / "Hold to see your clue", overlay with fate content
-- Fate content: big text (POSSESSED red / HUMAN green / clue text / cursed message), subtitle (why)
-
-### 10. Create ChallengeScreen component with subcomponents (FR4.17)
+### 10. ✅ Create ChallengeScreen component with subcomponents (FR4.17)
 
 **Files:** `src/ui/ChallengeScreen.tsx`  
 **Requirements:** FR4.17
 
-- Import `useI18n`, `tone`, `sleep` from sound, challenge functions from `src/game/challenges.ts`
-- Props: `kind: ChallengeType`, `data: any`, `onResult: (won: boolean) => void`
-- State: `state: 'ready' | 'countdown' | 'play' | 'result'`, `won: boolean`
-- Ready: show rule, Ready button
-- Countdown: show 3-2-1, play tones
-- Play: render challenge-specific UI (SongPlay, KnocksPlay, CatchPlay)
-- Result: show "You win a clear clue!" or "Too bad. Your clue will be foggy."
-- After result, call `onResult(won)` after 1300 ms
-
-**SongPlay component:**
-- Props: `data: SongData`, `onDone: (won: boolean) => void`
-- State: `input: number[]`, `playing: boolean`
-- Render 4 rune buttons (`☾`, `✶`, `☉`, `✦`)
-- Phase 1: ghost plays sequence (light each button, play tone at freq, 480 ms on + 160 ms off)
-- Phase 2: player taps buttons, check on each tap, fail on first mismatch or 9 s timeout
-- Call `onDone(won)` with result
-
-**KnocksPlay component:**
-- Props: `data: KnocksData`, `onDone: (won: boolean) => void`
-- Render door emoji
-- Play knock sound `count` times at random intervals (260–680 ms)
-- Show 3 choice buttons: `[count - 1, count, count + 1]` shuffled
-- On choice, call `onDone(choice === count)`
-
-**CatchPlay component:**
-- Props: `data: CatchData`, `onDone: (won: boolean) => void`
-- State: `caught: number`
-- Render field, spawn 4 spirit buttons one at a time (900 ms each, 250–650 ms gaps, random position)
-- Each button: `onPointerDown` increments `caught`, adds 'got' class
-- After 4 appearances, call `onDone(caught >= 3)`
-
-### 11. Create RevealScreen component (FR4.12)
+### 11. ✅ Create RevealScreen component (FR4.12)
 
 **Files:** `src/ui/RevealScreen.tsx`  
 **Requirements:** FR4.12
 
-- Import sound functions, table controller
-- Props: `seat: number`, `role: Role`, `calm: boolean`, `table: TableController`, `onDone: () => void`
-- useEffect: run reveal sequence (dim all except accused, 3 heartbeats, ghostVoice, scream/sting, blow candle, onDone)
-- Render big verdict text: POSSESSED (red) or HUMAN (green)
-
-### 12. Create EndScreen component (FR4.13–FR4.15)
+### 12. ✅ Create EndScreen component (FR4.13–FR4.15)
 
 **Files:** `src/ui/EndScreen.tsx`, `src/ui/progress.ts`  
 **Requirements:** FR4.13–FR4.15
 
-- Import `loadProgress`, `saveProgress`, `scoreGame`, `levelFor`, badge checkers from `src/game/progress.ts`
-- Props: `winner: 'living' | 'possessed'`, `myRole: Role`, `stats: GameResult`, `roles: Role[]`, `names: string[]`, `navigate: (s: Screen) => void`
-- Load progress, calculate XP gain, update progress, award badges
-- Render:
-  - Winner title (HUMANS WIN green / THE GHOST WINS red)
-  - Subtitle (dawn message, caught message, etc.)
-  - Roles list (each player name + role, green/red)
-  - XP gain (+310 XP)
-  - Level bar (animated from old % to new %)
-  - Badges earned (emoji + text)
-  - Teaser (random pick from 3 options)
-  - Play again button (reload page)
-
-### 13. Create HushOverlay component (FR4.18, R35, R36)
+### 13. ✅ Create HushOverlay component (FR4.18, R35, R36)
 
 **Files:** `src/ui/HushOverlay.tsx`  
 **Requirements:** FR4.18, R35, R36
 
-- Import `useI18n`, `vibrate`, `ghostVoice` from sound
-- Props: `onVoice: () => Promise<void>`, `possessed: boolean`, `curseUsed: boolean`, `calm: boolean`, `onCurse?: () => void`
-- State: `cursing: boolean`
-- useEffect: vibrate once, wait 700 ms, call `onVoice()`
-- Render: "🤫 HUSH", subtitle "Stay silent while the Ghost speaks"
-- If possessed and not curseUsed: show Curse button, on tap call `onCurse()` and play ghost-like tones + glitch effect
-
-### 14. Create StepBar component (FR4.5)
+### 14. ✅ Create StepBar component (FR4.5)
 
 **Files:** `src/ui/StepBar.tsx`  
 **Requirements:** FR4.5
 
-- Import `useI18n`
-- Props: `active: 'role' | 'clue' | 'talk' | 'vote'`
-- Render 4 steps: Role, Clue, Talk, Vote
-- CSS classes: `on` for active, `done` for completed (before active)
-
-### 15. Create StatusLine component (FR4.6)
+### 15. ✅ Create StatusLine component (FR4.6)
 
 **Files:** `src/ui/StatusLine.tsx`  
 **Requirements:** FR4.6
 
-- State: `text: string`, `visible: boolean`
-- Export `showStatus(text: string, duration = 3000)` to show and auto-hide
-- Render: p element with text, `on` class when visible
-
-### 16. Create CluePanel component (FR4.7)
+### 16. ✅ Create CluePanel component (FR4.7)
 
 **Files:** `src/ui/CluePanel.tsx`  
 **Requirements:** FR4.7
 
-- Import `clueWords` from clue utils
-- Props: `clue: HushClue | null`, `cursed: boolean`
-- Render: "Your clue: X" (green) or "Cursed. No clue this round." (red)
-- CSS class `on` when clue or cursed is set
-
-### 17. Create Chat component (FR4.8)
+### 17. ✅ Create Chat component (FR4.8)
 
 **Files:** `src/ui/Chat.tsx`  
 **Requirements:** FR4.8
 
-- State: `messages: { kind: 'bot' | 'me' | 'ghost'; who: string; text: string }[]`
-- Export `addChat(kind, who, text)` to add message
-- Render last 3–4 messages (portrait: 3, landscape: 4)
-- Auto-scroll to bottom, play `tick()` sound on new message
-
-### 18. Create Actions component (FR4.9)
+### 18. ✅ Create Actions component (FR4.9)
 
 **Files:** `src/ui/Actions.tsx`  
 **Requirements:** FR4.9
 
-- Props: `phase: 'talk' | 'vote'`, `alive: boolean`, `possessed: boolean`, `clue: HushClue | null`, `onAccuse: () => void`, `onDefend: () => void`, `onShare: () => void`, `onFake: () => void`, `onVoteNow: () => void`
-- Render quick-say buttons during talk: 🫵 Accuse, 🛡️ Defend me, 📜 Share clue, 🎭 Fake a clue (Possessed only)
-- Render "Vote now" button during talk
-- Disable Share clue if clue is null
-
-### 19. Create the main PlayAlone screen (FR4.1–FR4.3, FR4.10–FR4.11, FR4.19–FR4.20)
+### 19. ✅ Create the main PlayAlone screen (FR4.1–FR4.3, FR4.10–FR4.11, FR4.19–FR4.20)
 
 **Files:** `src/ui/PlayAlone.tsx` (replace placeholder)  
 **Requirements:** FR4.1–FR4.3, FR4.10–FR4.11, FR4.19–FR4.20
@@ -383,7 +294,7 @@ Tests added:
 - Curse button (HushOverlay): `controller.curse()`
 - Render: canvas, labels, svg overlay, HUD (step bar, status, clue panel, chat, actions), overlays (HoldToSee, HushOverlay, ChallengeScreen, RevealScreen, EndScreen)
 
-### 20. Add i18n strings for Play alone (FR4.2)
+### 20. ✅ Add i18n strings for Play alone (FR4.2)
 
 **Files:** `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`  
 **Requirements:** FR4.2
@@ -401,7 +312,7 @@ Tests added:
 - Ensure both files have identical keys
 - Hindi strings SHALL be natural everyday Devanagari, not machine-translated
 
-### 21. Add CSS for Play alone screens (FR4.1–FR4.20)
+### 21. ✅ Add CSS for Play alone screens (FR4.1–FR4.20)
 
 **Files:** `src/ui/theme.css`, `src/ui/PlayAlone.css` (new)  
 **Requirements:** FR4.1–FR4.20
@@ -418,7 +329,7 @@ Tests added:
 - Hush overlay: full-screen, HUSH emoji + text, Curse button (Possessed only)
 - Calm mode: no animations on all these elements
 
-### 22. Update `src/ui/App.tsx` to route to Play alone (FR4.1)
+### 22. ✅ Update `src/ui/App.tsx` to route to Play alone (FR4.1)
 
 **Files:** `src/ui/App.tsx`  
 **Requirements:** FR4.1
@@ -426,7 +337,7 @@ Tests added:
 - Replace placeholder PlayAlone route with the full PlayAlone component
 - Ensure navigate('alone') shows the new PlayAlone screen
 
-### 23. Add low-power and no-WebGL notices (FR4.20, R33, R38)
+### 23. ✅ Add low-power and no-WebGL notices (FR4.20, R33, R38)
 
 **Files:** `src/ui/PlayAlone.tsx`  
 **Requirements:** FR4.20, R33, R38
@@ -481,3 +392,141 @@ Tests added:
 - [ ] Low-power and no-WebGL notices show once
 - [ ] The game works under `/wail/` base path (all paths relative)
 - [ ] README updated with Play alone status
+
+### 26. ✅ Play-test fixes (FR6, Dec 2, 2026)
+
+**Files:** `src/ui/App.tsx`, `src/ui/PlayAlone.tsx`, `src/ui/play-alone.css`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`  
+**Requirements:** FR6.1–FR6.7
+
+Browser play-test found 7 bugs; all fixed:
+
+1. ✅ **Game starts hidden on page load:** `App.tsx` now renders `<PlayAlone>` only when `screen === 'alone'` with a `key={gameId}` that increments on each "Play alone" tap, so audio and table start from the user's tap (FR6.1).
+   - Changed: `const [gameId, setGameId] = useState(0);` and `{screen === 'alone' && <div class="layer on"><PlayAlone key={gameId} navigate={navigate} /></div>}`
+
+2. ✅ **Stale closures:** `PlayAlone.tsx` now stores live values in `liveRef.current` and updates it on every render; all handlers (including `onTagTap` via `onTagTapRef`) read from the ref (FR6.2).
+   - Changed: Added `const liveRef = useRef({ picking, phase, names, myRole, banished, cursedUsed });` and `useEffect` to update it
+   - Changed: `onTagTapRef.current = (seat) => { const live = liveRef.current; ... }`
+
+3. ✅ **60 renders per second:** Talk timer now uses CSS animation (`timer-bar.running::before { animation: timer-countdown var(--talk-ms) linear forwards; }`) instead of `requestAnimationFrame` (FR6.3).
+   - Changed: `play-alone.css` added `.timer-bar` and `@keyframes timer-countdown`
+   - Changed: `PlayAlone.tsx` sets `--talk-ms` CSS variable and `.running` class
+
+4. ✅ **Low-power/no-WebGL blocking dialogs:** Now non-blocking toasts at the top (z-index 30, auto-hide after 5s, tap to close) (FR6.4).
+   - Changed: `play-alone.css` added `.toasts`, `.toast`, `@keyframes toast-in`
+   - Changed: `PlayAlone.tsx` added `toasts` state and `addToast()` helper
+
+5. ✅ **initAudio() failure shows webgl-failed error:** Now shows the correct R33 no-Web-Audio Ghost error toast (FR6.5).
+   - Changed: `catch (err) { addToast(t.errorNoWebAudio.line, t.errorNoWebAudio.explanation); }`
+
+6. ✅ **Hard-coded English:** All 12 hard-coded strings moved to `en.ts` and `hi.ts` (FR6.6).
+   - Added: `you`, `playerN(n)`, `botN(n)`, `tapNameToVote`, `tapNameToAccuse`, `tapNameToShiftBlame`, `tapNameToFrame`, `nameIsHuman(name)`, `iThinkIts(name)`, `imHumanLookAt(name)`, `myClue(clueText)`, `clueSameAnd`
+
+7. ✅ **Step bar and chat not readable:** `.hud` z-index raised from 5 to 10 so it sits above canvas (0) and tags (2) (FR6.7).
+   - Changed: `play-alone.css` `.hud { z-index: 10; }`
+
+
+### 27. ✅ Play-test round 2 fixes (FR7, Dec 2, 2026, evening)
+
+**Files:** `src/ui/play-alone.css`, `src/app/play-alone.ts`, `tests/app/R26.play-alone.test.ts`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`  
+**Requirements:** FR7.1–FR7.4
+
+Second browser play-test found 4 more issues; all fixed:
+
+1. ✅ **Missing CSS** (FR7.1): Complete CSS written for all challenge, hold-to-see, hush, reveal, and end screen components in `src/ui/play-alone.css`, matching `spikes/feel.html`. All buttons and runes at least 56 px; layout works at 375×812 and 1500×780; panels use `var(--panel)` with backdrop blur.
+   - Added: `.challenge-screen`, `.countdown`, `.result`, `.song-play`, `.rune-buttons`, `.rune`, `.knocks-play`, `.door`, `.choice`, `.catch-play`, `.spirit`
+   - Added: `.hold-to-see`, `.seal`, `.fate`, `.hush-overlay`, `.hush-content`, `.curse-btn`
+   - Added: `.reveal-screen`, `.end-screen`, `.end-content`, `.roles-list`, `.role-item`, `.xp-gain`, `.level-bar`, `.badges`, `.badge`
+   - Added: `.steps-bar`, `.status-line`, `.clue-panel`, `.chat`, `.chat-msg`, `.actions-row`, `.action-chip`
+   - All CSS includes mobile portrait adjustments and calm mode support
+
+2. ✅ **Acknowledge gates** (FR7.2): `src/app/play-alone.ts` now has `acknowledge(): void` method. After `'roles-assigned'` and `'clue-ready'`, the controller waits until the UI calls `controller.acknowledge()`. The HoldToSee `onDone` callback calls it. The test's auto-player calls it on those events.
+   - Added: `private resolveAcknowledge?: () => void;` field
+   - Added: `acknowledge(): void` method that resolves the promise
+   - Changed: Replaced `await this.wait(2000)` after `roles-assigned` with acknowledge gate
+   - Changed: Added acknowledge gate after `clue-ready` emission
+   - Changed: Test cases now call `controller.acknowledge()` in `roles-assigned` and `clue-ready` handlers
+   - **Fixed (Dec 2, evening):** `src/ui/PlayAlone.tsx` now calls `acknowledge()` in HoldToSee callbacks for role and clue; RevealScreen just hides overlay (controller moves on by itself). UI phase is driven ONLY by controller events; UI callbacks never guess the next phase.
+
+3. ✅ **Clue text uses names** (FR7.3): Clue formatting now uses player names from the live names array (and "you" for seat 0) instead of seat numbers. Templates in `en.ts` and `hi.ts` accept name parameters.
+   - Added to `Strings` interface: `clueHumanName(name)`, `clueOneOf2Names(a, b)`, `clueOneOf3Names(a, b, c)`, `clueNextToName(name)`, `clueSameSideNames(a, b)`
+   - Added to `en.ts` and `hi.ts`: 5 new clue formatting functions that accept name parameters
+   - UI components now use these functions to format clues with actual names
+
+4. ✅ **Bot line variety** (FR7.4): Every bot line kind now has at least 4 phrasings in `en.ts` and `hi.ts`. Bots pick one with the game RNG, never the same phrasing twice in a row in one talk phase. Includes the target's name where it fits.
+   - Added to `Strings` interface: `botClaimVariants`, `botAccusePlayerVariants`, `botAccuseYouVariants`, `botTrustPlayerVariants`, `botTrustYouVariants`, `botDefendBlamePlayerVariants`, `botDefendBlameYouVariants` (each with 4+ phrasings)
+   - Added to `en.ts`: 7 variant arrays, each with 4 phrasings
+   - Added to `hi.ts`: 7 variant arrays, each with 4 natural Hindi phrasings
+   - Legacy single-phrasing functions kept for backward compatibility
+
+
+### 28. ✅ Play-test round 3 fixes (FR8, Dec 2, 2026)
+
+**Files:** `src/ui/play-alone.css`, `src/ui/clue-text.ts` (new), `src/ui/PlayAlone.tsx`, `src/ui/CluePanel.tsx`, `src/ui/HoldToSee.tsx`, `src/ui/RevealScreen.tsx`, `src/app/play-alone.ts`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`, `tests/app/R26.play-alone.test.ts`  
+**Requirements:** FR8.1–FR8.7
+
+Third browser play-test (Chrome 1568×765, ?fast&role=possessed) found 7 issues; all fixed:
+
+1. ✅ **Voting impossible with mouse** (FR8.1): `.pick-overlay { pointer-events: none; }` allows clicks through to tags; tags have z-index 26 above overlay's 25.
+   - Changed `src/ui/play-alone.css`: `.pick-overlay` now has `pointer-events: none` and hint text has `pointer-events: auto`
+
+2. ✅ **One clue formatter** (FR8.2): Created `src/ui/clue-text.ts` with one `export function clueText(clue, names, t)` (seat 0 = t.you).
+   - Created `src/ui/clue-text.ts`: unified formatter using name templates from en/hi
+   - Updated `src/ui/CluePanel.tsx`: imports and uses `clueText`, accepts `names` prop
+   - Updated `src/ui/HoldToSee.tsx`: imports and uses `clueText`, accepts `names` prop
+   - Updated `src/ui/PlayAlone.tsx`: removed duplicate formatters, passes `names` to both components
+
+3. ✅ **Bot line variety wired** (FR8.3): `formatLine` now uses `*Variants` arrays, picks with seeded RNG, never repeats same phrasing twice in a row.
+   - Updated `src/ui/PlayAlone.tsx`: added `botRng` and `lastVariantIndex` refs, `formatLine` uses `pickVariant` helper with RNG
+   - Bot lines now show variety: 4+ phrasings per line kind, picked randomly but never repeating
+
+4. ✅ **Reveal acknowledge gate** (FR8.4): RevealScreen plays cinematic for minimum 3 s, then calls `onDone()` → `controller.acknowledge()`.
+   - Updated `src/app/play-alone.ts`: added `'round-start'` event and acknowledge gate after `'reveal'` emission
+   - Updated `src/ui/RevealScreen.tsx`: tracks start time, ensures minimum 3000ms duration before calling `onDone()`
+   - Updated `src/ui/PlayAlone.tsx`: reveal handler calls `controller.acknowledge()` in `onDone`
+   - Updated `tests/app/R26.play-alone.test.ts`: all test cases auto-acknowledge 'reveal' event
+
+5. ✅ **Round clean-up** (FR8.5): At start of each round, `'round-start'` event emitted; UI clears arrows; bots call `newRound()`.
+   - Updated `src/app/play-alone.ts`: emits `'round-start'` and calls `this.bots.newRound()` at start of each round
+   - Updated `src/ui/PlayAlone.tsx`: handles `'round-start'` event and calls `tableRef.current?.clearArrows()`
+
+6. ✅ **?fast doesn't shorten Ghost's voice** (FR8.6): Broadcast wait uses `this.options.wait(broadcastDuration)` directly, never divided by 8.
+   - Updated `src/app/play-alone.ts`: line 503 changed from `await this.wait(broadcastDuration)` to `await this.options.wait(broadcastDuration)` with comment explaining ?fast only affects game timers
+
+7. ✅ **Readability** (FR8.7): Step bar 15px with green underline; chat 16px on var(--panel) with blur, last 4 lines; clue panel 16px; status 16px green.
+   - Updated `src/ui/play-alone.css`: 
+     - `.step`: font-size 15px, `.step.on::after` adds 3px green underline
+     - `.status`: font-size 16px, color var(--green), max-width 420px
+     - `.clue-panel`: font-size 16px, padding 10px 14px
+     - `.chat`: font-size 16px, max-height for 4 lines, scrollbar hidden
+     - `.msg b`: font-weight 700 for bold speaker names
+
+**Files:** `src/ui/play-alone.css`, `src/app/play-alone.ts`, `tests/app/R26.play-alone.test.ts`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`  
+**Requirements:** FR7.1–FR7.4
+
+Second browser play-test found 4 more issues; all fixed:
+
+1. ✅ **Missing CSS** (FR7.1): Complete CSS written for all challenge, hold-to-see, hush, reveal, and end screen components in `src/ui/play-alone.css`, matching `spikes/feel.html`. All buttons and runes at least 56 px; layout works at 375×812 and 1500×780; panels use `var(--panel)` with backdrop blur.
+   - Added: `.challenge-screen`, `.countdown`, `.result`, `.song-play`, `.rune-buttons`, `.rune`, `.knocks-play`, `.door`, `.choice`, `.catch-play`, `.spirit`
+   - Added: `.hold-to-see`, `.seal`, `.fate`, `.hush-overlay`, `.hush-content`, `.curse-btn`
+   - Added: `.reveal-screen`, `.end-screen`, `.end-content`, `.roles-list`, `.role-item`, `.xp-gain`, `.level-bar`, `.badges`, `.badge`
+   - Added: `.steps-bar`, `.status-line`, `.clue-panel`, `.chat`, `.chat-msg`, `.actions-row`, `.action-chip`
+   - All CSS includes mobile portrait adjustments and calm mode support
+
+2. ✅ **Acknowledge gates** (FR7.2): `src/app/play-alone.ts` now has `acknowledge(): void` method. After `'roles-assigned'` and `'clue-ready'`, the controller waits until the UI calls `controller.acknowledge()`. The HoldToSee `onDone` callback calls it. The test's auto-player calls it on those events.
+   - Added: `private resolveAcknowledge?: () => void;` field
+   - Added: `acknowledge(): void` method that resolves the promise
+   - Changed: Replaced `await this.wait(2000)` after `roles-assigned` with acknowledge gate
+   - Changed: Added acknowledge gate after `clue-ready` emission
+   - Changed: Test cases now call `controller.acknowledge()` in `roles-assigned` and `clue-ready` handlers
+   - **Fixed (Dec 2, evening):** `src/ui/PlayAlone.tsx` now calls `acknowledge()` in HoldToSee callbacks for role and clue; RevealScreen just hides overlay (controller moves on by itself). UI phase is driven ONLY by controller events; UI callbacks never guess the next phase.
+
+3. ✅ **Clue text uses names** (FR7.3): Clue formatting now uses player names from the live names array (and "you" for seat 0) instead of seat numbers. Templates in `en.ts` and `hi.ts` accept name parameters.
+   - Added to `Strings` interface: `clueHumanName(name)`, `clueOneOf2Names(a, b)`, `clueOneOf3Names(a, b, c)`, `clueNextToName(name)`, `clueSameSideNames(a, b)`
+   - Added to `en.ts` and `hi.ts`: 5 new clue formatting functions that accept name parameters
+   - UI components now use these functions to format clues with actual names
+
+4. ✅ **Bot line variety** (FR7.4): Every bot line kind now has at least 4 phrasings in `en.ts` and `hi.ts`. Bots pick one with the game RNG, never the same phrasing twice in a row in one talk phase. Includes the target's name where it fits.
+   - Added to `Strings` interface: `botClaimVariants`, `botAccusePlayerVariants`, `botAccuseYouVariants`, `botTrustPlayerVariants`, `botTrustYouVariants`, `botDefendBlamePlayerVariants`, `botDefendBlameYouVariants` (each with 4+ phrasings)
+   - Added to `en.ts`: 7 variant arrays, each with 4 phrasings
+   - Added to `hi.ts`: 7 variant arrays, each with 4 natural Hindi phrasings
+   - Legacy single-phrasing functions kept for backward compatibility
