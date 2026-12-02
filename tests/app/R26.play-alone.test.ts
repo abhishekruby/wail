@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { PlayAloneController } from '../../src/app/play-alone.js';
 import { seededRNG } from '../../src/game/rng.js';
+import type { HushClue } from '../../src/game/types.js';
 
 /**
  * Helper: auto-acknowledge all gates for a controller.
@@ -311,7 +312,9 @@ describe('R26: Play alone integration', () => {
   }, 60_000);
 
   it('double clue event delivers two clues', async () => {
-    // Run multiple games until we see a double event.
+    // Run multiple games until we see a double event while the human is alive.
+    let foundValidDouble = false;
+    
     for (let seed = 0; seed < 50; seed++) {
       const rng = seededRNG(seed);
       const controller = new PlayAloneController({
@@ -323,12 +326,18 @@ describe('R26: Play alone integration', () => {
       autoAck(controller);
 
       let sawDouble = false;
-      let gotTwoClues = false;
+      let humanOut = false;
+      let clueCount = 0;
 
       controller.on('event', (e) => {
-        if (e.event === 'double') {
+        if (e.event === 'double' && !humanOut) {
           sawDouble = true;
         }
+      });
+
+      controller.on('you-are-out', () => {
+        humanOut = true;
+        sawDouble = false;
       });
 
       controller.on('challenge-start', () => {
@@ -336,8 +345,8 @@ describe('R26: Play alone integration', () => {
       });
 
       controller.on('clue-ready', (e) => {
-        if (sawDouble && e.clues.length === 2) {
-          gotTwoClues = true;
+        if (sawDouble) {
+          clueCount = e.clues.length;
         }
       });
 
@@ -350,10 +359,14 @@ describe('R26: Play alone integration', () => {
       controller.dispose();
 
       if (sawDouble) {
-        expect(gotTwoClues).toBe(true);
+        expect(clueCount).toBe(2);
+        foundValidDouble = true;
         break;
       }
     }
+    
+    // Fail if no valid double round was found
+    expect(foundValidDouble).toBe(true);
   }, 60_000);
 
   it('forceRole ensures exactly one Possessed and seat 0 has forced role (FR9.1)', async () => {
@@ -516,4 +529,138 @@ describe('R26: Play alone integration', () => {
 
     controller.dispose();
   }, 60_000);
+
+  it('one scream, five secrets: sealed boxes are readable (FR12)', async () => {
+    const rng = seededRNG(888);
+    const controller = new PlayAloneController({
+      rng,
+      wait: () => Promise.resolve(),
+      fast: false,
+    });
+
+    autoAck(controller);
+
+    let firstRoundSealedBoxes: { boxes: Array<{ seat: number; name: string; hex: string }>; opened: boolean } | null = null;
+    let clueReadyReceived = false;
+    let humanClues: HushClue[] = [];
+    let roundNumber = 0;
+
+    controller.on('round-start', () => {
+      roundNumber += 1;
+    });
+
+    controller.on('sealed-boxes', (e) => {
+      // Keep only the FIRST round's sealed-boxes event
+      if (roundNumber === 1 && firstRoundSealedBoxes === null) {
+        firstRoundSealedBoxes = e;
+      }
+    });
+
+    controller.on('clue-ready', (e) => {
+      if (roundNumber === 1) {
+        clueReadyReceived = true;
+        humanClues = e.clues;
+      }
+    });
+
+    controller.on('challenge-start', () => {
+      setTimeout(() => controller.submitChallenge(true), 10);
+    });
+
+    controller.on('vote-start', () => {
+      setTimeout(() => controller.submitVote(1), 10);
+    });
+
+    await controller.start();
+
+    // Assert: sealed-boxes event was emitted for first round
+    expect(firstRoundSealedBoxes).not.toBeNull();
+    
+    // Assert: 5 boxes (one per seat, nobody banished in round 1)
+    expect(firstRoundSealedBoxes!.boxes.length).toBe(5);
+    
+    // Assert: each box has seat, name, and hex
+    for (const box of firstRoundSealedBoxes!.boxes) {
+      expect(typeof box.seat).toBe('number');
+      expect(box.seat).toBeGreaterThanOrEqual(0);
+      expect(box.seat).toBeLessThan(5);
+      expect(typeof box.name).toBe('string');
+      expect(box.name.length).toBeGreaterThan(0);
+      expect(typeof box.hex).toBe('string');
+      // Hex should be 4 bytes in format "XX XX XX XX"
+      expect(box.hex).toMatch(/^[0-9A-F]{2} [0-9A-F]{2} [0-9A-F]{2} [0-9A-F]{2}$/);
+    }
+    
+    // Assert: clue-ready was received in first round
+    expect(clueReadyReceived).toBe(true);
+    
+    controller.dispose();
+  }, 60_000);
+
+  it('bot curse does not affect human when seat 0 is not in cursedSeats', async () => {
+    // Run over many seeds to find cases where:
+    // - A bot curses (cursed: false for human in that round)
+    // - Seat 0 is not in cursedSeats (not curser, not neighbor)
+    // - Every 'clue-ready' with cursed:false has clues (no 'lost' reason from another's curse)
+
+    let foundBotCurseNotAffectingHuman = false;
+
+    for (let seed = 0; seed < 50; seed++) {
+      const rng = seededRNG(seed);
+      const controller = new PlayAloneController({
+        rng,
+        wait: () => Promise.resolve(),
+        fast: false,
+        forceRole: 'human', // Ensure seat 0 is human, so a bot is Possessed
+      });
+
+      autoAck(controller);
+
+      const clueReadyEvents: Array<{
+        clues: HushClue[];
+        cursed: boolean;
+        reason: 'blackout' | 'lost' | null;
+      }> = [];
+
+      controller.on('clue-ready', (e) => {
+        clueReadyEvents.push({
+          clues: e.clues,
+          cursed: e.cursed,
+          reason: e.reason,
+        });
+      });
+
+      controller.on('challenge-start', () => {
+        setTimeout(() => controller.submitChallenge(true), 10);
+      });
+
+      controller.on('vote-start', () => {
+        setTimeout(() => controller.submitVote(1), 10);
+      });
+
+      await controller.start();
+
+      // Check: for every clue-ready with cursed:false and no blackout, there should be clues (no 'lost' from bot curse)
+      for (const event of clueReadyEvents) {
+        if (!event.cursed && event.reason !== 'blackout') {
+          // Expect clues, not 'lost' reason
+          if (event.clues.length > 0 && event.reason === null) {
+            foundBotCurseNotAffectingHuman = true;
+          } else if (event.reason === 'lost') {
+            // This is the bug: human got 'lost' even though cursed:false
+            // With the fix, this should never happen
+            throw new Error(
+              `Bug: seed ${seed} has clue-ready with cursed:false but reason:'lost'. ` +
+              `This means bot curse affected human even though seat 0 was not in cursedSeats.`
+            );
+          }
+        }
+      }
+
+      controller.dispose();
+    }
+
+    // We expect to find at least one case where bot curse happened but didn't affect human
+    expect(foundBotCurseNotAffectingHuman).toBe(true);
+  }, 120_000);
 });

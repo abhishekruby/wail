@@ -72,6 +72,9 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
   const [cursedUsed, setCursedUsed] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [toastIdCounter, setToastIdCounter] = useState(0);
+  const [sealedBoxes, setSealedBoxes] = useState<Array<{ seat: number; name: string; hex: string }>>([]);
+  const [boxOpened, setBoxOpened] = useState(false);
+  const [roundClues, setRoundClues] = useState<Array<{ round: number; seat: number; clues: HushClue[]; blackout: boolean; cursed: boolean }>>([]);
 
   const controllerRef = useRef<PlayAloneController | null>(null);
   const tableRef = useRef<TableController | null>(null);
@@ -229,6 +232,12 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
         });
       });
 
+      // FR12.5: Handle sealed-boxes event
+      controller.on('sealed-boxes', (e) => {
+        setSealedBoxes(e.boxes);
+        setBoxOpened(e.opened);
+      });
+
       controller.on('hush-end', () => {
         setHushActive(false);
         setHushCanCurse(false);
@@ -328,6 +337,7 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
         tableRef.current?.clearArrows();
         setWinner(e.winner);
         setGameResult(e.stats);
+        setRoundClues(e.roundClues); // FR12.6
         setPhase('end');
       });
 
@@ -562,6 +572,8 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
             window.matchMedia('(prefers-reduced-motion: reduce)').matches
           ).calm}
           onCurse={hushCanCurse ? handleCurse : undefined}
+          sealedBoxes={sealedBoxes}
+          boxOpened={boxOpened}
         />
       )}
 
@@ -589,6 +601,7 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
           stats={gameResult}
           roles={roles}
           names={names}
+          roundClues={roundClues}
         />
       )}
 

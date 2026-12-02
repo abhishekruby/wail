@@ -1,13 +1,95 @@
+import { useState, useEffect } from 'preact/hooks';
 import { useI18n } from './i18n/use-i18n';
-import { SettingsIcon } from './icons';
+import { SettingsIcon, CheckIcon } from './icons';
+import { lowDrone, getAudioCtx } from './sound';
+import { loadSettings } from './settings';
 
 type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer' | 'ghost' | 'player';
 
-export function Title({ navigate }: { navigate: (s: Screen) => void }) {
+export function Title({ navigate, isActive }: { navigate: (s: Screen) => void; isActive: boolean }) {
   const { t, lang, setLang } = useI18n();
+  const [firstInteraction, setFirstInteraction] = useState(false);
+  const [drone, setDrone] = useState<{ start: () => void; stop: () => void } | null>(null);
+  const [offlineReady, setOfflineReady] = useState(false);
+
+  // Listen for offline-ready event (FR13.2)
+  useEffect(() => {
+    const handleOfflineReady = () => setOfflineReady(true);
+    window.addEventListener('hush:offline-ready', handleOfflineReady);
+    return () => window.removeEventListener('hush:offline-ready', handleOfflineReady);
+  }, []);
+
+  // Start drone on first interaction (FR12.2)
+  useEffect(() => {
+    if (!firstInteraction) return;
+
+    const settings = loadSettings(
+      (k) => {
+        try {
+          return localStorage.getItem(k);
+        } catch {
+          return null;
+        }
+      },
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    );
+
+    // Only start drone if sound is on and calm mode is off (FR12.4)
+    if (!settings.sound || settings.calm) return;
+
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+
+    const droneController = lowDrone();
+    setDrone(droneController);
+    droneController.start();
+
+    return () => {
+      droneController.stop();
+    };
+  }, [firstInteraction]);
+
+  // Stop drone when title is no longer active (FR12.3, FR12.6)
+  useEffect(() => {
+    if (!isActive && drone) {
+      drone.stop();
+      setDrone(null);
+    }
+  }, [isActive, drone]);
+
+  const handleFirstInteraction = () => {
+    if (!firstInteraction) {
+      setFirstInteraction(true);
+    }
+  };
+
+  const handleNavigate = (screen: Screen) => {
+    // Stop drone before navigating away (FR12.3, FR12.6)
+    if (drone) {
+      drone.stop();
+      setDrone(null);
+    }
+    navigate(screen);
+  };
 
   return (
-    <>
+    <div onClick={handleFirstInteraction} onTouchStart={handleFirstInteraction}>
+      {/* Decorative fog (FR12.1) */}
+      <div class="fog"></div>
+
+      {/* Decorative candle flame (FR12.1) */}
+      <div class="candle-flame"></div>
+
+      {/* Decorative ghost eyes (FR12.1) */}
+      <div class="ghost-eyes" style={{ top: '25%', left: '20%' }}>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="ghost-eyes" style={{ top: '35%', right: '25%', animationDelay: '2s' }}>
+        <span></span>
+        <span></span>
+      </div>
+
       <button 
         class="lang-toggle" 
         onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
@@ -16,7 +98,7 @@ export function Title({ navigate }: { navigate: (s: Screen) => void }) {
         {lang === 'en' ? 'EN' : 'हिं'}
       </button>
 
-      <button class="settings-btn" onClick={() => navigate('settings')} aria-label={t.settings}>
+      <button class="settings-btn" onClick={() => handleNavigate('settings')} aria-label={t.settings}>
         <SettingsIcon size={20} />
       </button>
 
@@ -26,23 +108,29 @@ export function Title({ navigate }: { navigate: (s: Screen) => void }) {
         <p class="lead">{t.leadText}</p>
 
         <div class="stack">
-          <button class="btn" onClick={() => navigate('alone')}>
+          <button class="btn" onClick={() => handleNavigate('alone')}>
             {t.playAlone}
           </button>
-          <button class="btn" onClick={() => navigate('friends')}>
+          <button class="btn" onClick={() => handleNavigate('friends')}>
             {t.playWithFriends}
           </button>
         </div>
 
         <div class="links">
-          <button class="link-btn" onClick={() => navigate('howto')}>
+          <button class="link-btn" onClick={() => handleNavigate('howto')}>
             {t.howToPlay}
           </button>
-          <button class="link-btn" onClick={() => navigate('explainer')}>
+          <button class="link-btn" onClick={() => handleNavigate('explainer')}>
             {t.howDoesItWork}
           </button>
         </div>
+
+        {offlineReady && (
+          <div class="offline-badge">
+            <CheckIcon size={14} /> {t.worksOffline}
+          </div>
+        )}
       </div>
-    </>
+    </div>
   );
 }

@@ -468,3 +468,50 @@ export async function playSamples(samples: Float32Array): Promise<void> {
     source.start();
   });
 }
+
+/**
+ * Low ambient drone for title screen (FR12).
+ * Two sine oscillators at 55 Hz and 82.5 Hz.
+ * Uses the shared AudioContext from getAudioCtx().
+ * Returns start and stop functions.
+ */
+export function lowDrone(): { start: () => void; stop: () => void } {
+  const audioCtx = getAudioCtx();
+  if (!audioCtx || !masterGain) return { start: () => {}, stop: () => {} };
+
+  const gain = audioCtx.createGain();
+  gain.gain.value = 0;
+  gain.connect(masterGain);
+
+  const osc1 = audioCtx.createOscillator();
+  osc1.type = 'sine';
+  osc1.frequency.value = 55; // A1
+  osc1.connect(gain);
+
+  const osc2 = audioCtx.createOscillator();
+  osc2.type = 'sine';
+  osc2.frequency.value = 82.5; // E2
+  osc2.connect(gain);
+
+  return {
+    start() {
+      osc1.start();
+      osc2.start();
+      gain.gain.linearRampToValueAtTime(0.03, audioCtx.currentTime + 2);
+    },
+    stop() {
+      gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 1);
+      setTimeout(() => {
+        try {
+          osc1.stop();
+          osc2.stop();
+          osc1.disconnect();
+          osc2.disconnect();
+          gain.disconnect();
+        } catch {
+          // Already stopped or disconnected
+        }
+      }, 1100);
+    },
+  };
+}

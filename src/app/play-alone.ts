@@ -8,6 +8,18 @@ import { generateSong, generateKnocks, generateCatch, CHALLENGES } from '../game
 import { pickEvent } from '../game/events.js';
 import { GgwaveModem } from '../modem/index.js';
 import { splitPayload, resaltFrame, decodeFrame, createReassembler } from '../protocol/index.js';
+import { encodeClueBox, decodeClueBox, encodeClue, decodeClue } from '../game/messages.js';
+import { makeClueBox } from '../game/session.js';
+import {
+  createKeyPair,
+  exportPublicKey,
+  importPublicKey,
+  fingerprint,
+  deriveSharedKey,
+  seal,
+  open,
+  ivFor,
+} from '../pipeline/keyx.js';
 
 /**
  * Options for PlayAloneController.
@@ -20,6 +32,17 @@ export interface PlayAloneOptions {
 }
 
 /**
+ * Per-round clue record for end screen.
+ */
+export interface RoundClueRecord {
+  round: number;
+  seat: number;
+  clues: HushClue[];
+  blackout: boolean;
+  cursed: boolean;
+}
+
+/**
  * Typed event map for PlayAloneController.
  */
 export interface PlayAloneEvents {
@@ -29,6 +52,7 @@ export interface PlayAloneEvents {
   'challenge-result': { won: boolean }; // Bug 3 fix
   'hush-start': { samples: Float32Array; sampleRate: number; sliceLengths: number[] }; // FR11.3: add sliceLengths
   'frame-heard': { pass: number; index: number; total: number; ok: boolean }; // FR11.2
+  'sealed-boxes': { boxes: Array<{ seat: number; name: string; hex: string }>; opened: boolean }; // FR12.5
   'hush-end': Record<string, never>;
   'clue-ready': { clues: HushClue[]; won: boolean; cursed: boolean; reason: 'blackout' | 'lost' | null }; // Bug 2: add reason
   'truth': { clue: HushClue };
@@ -41,7 +65,7 @@ export interface PlayAloneEvents {
   'tie': { seats: number[] };
   'reveal': { seat: number; role: Role };
   'round-start': { round: number }; // Fix bug 5: emitted at start of each round
-  'end': { winner: 'living' | 'possessed'; stats: GameResult };
+  'end': { winner: 'living' | 'possessed'; stats: GameResult; roundClues: RoundClueRecord[] };
 }
 
 /**
@@ -79,6 +103,13 @@ export class PlayAloneController {
   private talkSchedule: Array<{ delay: number; bot: number }> = [];
   private talkAbort: boolean = false;
   private youAreOutEmitted: boolean = false;
+  // FR12.1: Key pairs and game ID for sealed boxes
+  private gameId!: Uint8Array;
+  private ghostKeyPair!: CryptoKeyPair;
+  private seatKeys!: Array<{ keyPair: CryptoKeyPair; sharedKey: CryptoKey }>;
+  private names!: string[];
+  // FR12.6: Per-round clue records for end screen
+  private roundClues: RoundClueRecord[] = [];
 
   constructor(options: PlayAloneOptions) {
     this.options = options;
@@ -90,9 +121,36 @@ export class PlayAloneController {
    */
   async start(): Promise<void> {
     // Initialize modems.
-    const config = { sampleRate: SAMPLE_RATE, speed: 'normal' as const, volume: 10 };
+    const config = { sampleRate: SAMPLE_RATE, speed: 'fast' as const, volume: 10 };
     this.txModem = await GgwaveModem.create(config);
     this.rxModem = await GgwaveModem.create(config);
+
+    // FR12.1: Create Ghost key pair and game ID
+    this.ghostKeyPair = await createKeyPair();
+    this.gameId = globalThis.crypto.getRandomValues(new Uint8Array(16));
+
+    // FR12.1: Create seat key pairs and derive shared keys
+    this.seatKeys = [];
+    const ghostPublicKey = await exportPublicKey(this.ghostKeyPair);
+    const ghostPublicKeyImported = await importPublicKey(ghostPublicKey);
+    if (!ghostPublicKeyImported.ok) {
+      throw new Error('Failed to import Ghost public key');
+    }
+
+    for (let i = 0; i < 5; i++) {
+      const keyPair = await createKeyPair();
+      const seatPublicKey = await exportPublicKey(keyPair);
+      const seatPublicKeyImported = await importPublicKey(seatPublicKey);
+      if (!seatPublicKeyImported.ok) {
+        throw new Error(`Failed to import seat ${i} public key`);
+      }
+      const sharedKey = await deriveSharedKey(
+        keyPair.privateKey,
+        ghostPublicKeyImported.publicKey,
+        this.gameId
+      );
+      this.seatKeys.push({ keyPair, sharedKey });
+    }
 
     // Assign roles: human is seat 0, bots are seats 1-4.
     const result = assignRoles(5, this.options.rng);
@@ -136,10 +194,10 @@ export class PlayAloneController {
     this.bots = new Bots(this.state.roles, botSeats, this.options.rng);
 
     // Generate names.
-    const names = ['You', ...BOT_NAMES.slice(0, 4)];
+    this.names = ['You', ...BOT_NAMES.slice(0, 4)];
 
     // Emit roles-assigned.
-    this.emit('roles-assigned', { myRole: this.state.roles[0]!, names, roles: Array.from(this.state.roles) });
+    this.emit('roles-assigned', { myRole: this.state.roles[0]!, names: this.names, roles: Array.from(this.state.roles) });
 
     // Wait for UI to acknowledge (HoldToSee onDone).
     await new Promise<void>((resolve) => {
@@ -161,6 +219,7 @@ export class PlayAloneController {
             challengesWon: this.challengesWon,
             votesCorrect: this.votesCorrect,
           },
+          roundClues: this.roundClues,
         });
         break;
       }
@@ -252,6 +311,7 @@ export class PlayAloneController {
             challengesWon: this.challengesWon,
             votesCorrect: this.votesCorrect,
           },
+          roundClues: this.roundClues,
         });
         break;
       }
@@ -386,16 +446,12 @@ export class PlayAloneController {
   }
 
   /**
-   * Generate clues, encode through modem, emit with progressive decoding (FR11.3).
+   * Generate clues with real multiplayer sealed boxes (FR12.1-FR12.6).
    */
   private async generateClues(won: boolean, event: Event | null): Promise<void> {
-    // Generate clues for all alive players.
-    const clues: Map<number, { clear: HushClue; foggy: HushClue }> = new Map();
-    for (let i = 0; i < 5; i++) {
-      if (!this.state.banished.has(i)) {
-        clues.set(i, makeClues(this.state, i, this.options.rng));
-      }
-    }
+    // FR12.2: Pick one blackoutTarget per round for all seats
+    const alive = Array.from({ length: 5 }, (_, i) => i).filter((i) => !this.state.banished.has(i));
+    const blackoutTarget = event === 'blackout' ? alive[Math.floor(this.options.rng() * alive.length)]! : null;
 
     // Bot curses: if Possessed bot (alive, not cursed yet), curse with 45% chance from round 1.
     let botCurses = false;
@@ -410,36 +466,46 @@ export class PlayAloneController {
       this.curseUsed = true;
     }
 
-    // Human's clues.
-    let humanClues: HushClue[] = [];
-    let clueReason: 'blackout' | 'lost' | null = null;
-
-    if (this.state.banished.has(0)) {
-      humanClues = [];
-    } else {
-      const humanClueData = clues.get(0)!;
-
-      if (event === 'blackout') {
-        const alive = Array.from({ length: 5 }, (_, i) => i).filter((i) => !this.state.banished.has(i));
-        const blackoutTarget = alive[Math.floor(this.options.rng() * alive.length)]!;
-        if (blackoutTarget === 0) {
-          humanClues = [];
-          clueReason = 'blackout';
-        } else {
-          humanClues = [won ? humanClueData.clear : humanClueData.foggy];
+    // Compute cursedSeats BEFORE broadcast (FR9: curser + both neighbors lose clues)
+    const cursedSeats: number[] = [];
+    if (botCurses || (this.curseUsed && this.state.roles[0] === 'Possessed')) {
+      const curserSeat = botCurses ? this.curser : 0;
+      const candidates = [(curserSeat + 4) % 5, curserSeat, (curserSeat + 1) % 5];
+      for (const s of candidates) {
+        if (!this.state.banished.has(s)) {
+          cursedSeats.push(s);
         }
-      } else if (event === 'double' && won) {
-        humanClues = [humanClueData.clear, humanClueData.foggy];
-      } else {
-        humanClues = [won ? humanClueData.clear : humanClueData.foggy];
       }
     }
 
-    this.myClues = humanClues;
+    // FR12.2: Build sealed box for every alive seat
+    const players: Array<{ fingerprint: Uint8Array; sealedClues: Uint8Array; seat: number }> = [];
+    
+    for (let seat = 0; seat < 5; seat++) {
+      if (!this.state.banished.has(seat)) {
+        // Build clue box with makeClueBox
+        const box = makeClueBox(this.state, seat, event, blackoutTarget, this.options.rng);
+        
+        // Encode the box
+        const encodedBox = encodeClueBox(box);
+        
+        // Seal with seat's shared key and iv for this round
+        const iv = await ivFor('clue', this.round, seat);
+        const sealedClues = await seal(this.seatKeys[seat]!.sharedKey, iv, encodedBox);
+        
+        // Get fingerprint for this seat
+        const seatPublicKey = await exportPublicKey(this.seatKeys[seat]!.keyPair);
+        const fp = await fingerprint(seatPublicKey);
+        
+        players.push({ fingerprint: fp, sealedClues, seat });
+      }
+    }
 
-    // Encode the clue message (always the real clues, never JSON null).
-    const clueBytes = new TextEncoder().encode(JSON.stringify(humanClues));
-    const split = splitPayload(clueBytes, {
+    // FR12.2: Encode the multiplayer clue message
+    const clueMessage = encodeClue(this.round, event, players);
+    
+    // Split and broadcast at speed 'fast'
+    const split = splitPayload(clueMessage, {
       kind: 0,
       flags: { compressed: false, locked: false, broadcast: true },
     });
@@ -447,7 +513,7 @@ export class PlayAloneController {
       throw new Error(split.error);
     }
 
-    // Build 3 passes with resalted frames.
+    // Build 3 passes with resalted frames
     const audioChunks: Float32Array[] = [];
     for (let pass = 0; pass < 3; pass++) {
       for (const frame of split.frames) {
@@ -460,23 +526,26 @@ export class PlayAloneController {
       }
     }
 
-    let finalAudio = this.concatenateAudio(audioChunks);
-
-    // Bot curse: mix noise before anything else.
+    // Keep clean audio for human decoding
+    const cleanAudio = this.concatenateAudio(audioChunks);
+    
+    // Build the final playback waveform (with curse noise if bot curses)
+    let finalAudio: Float32Array = cleanAudio.slice(); // copy
     if (botCurses) {
       finalAudio = this.addCurseNoise(finalAudio);
     }
 
-    // Clarification 1: If the human calls curse() during the broadcast, mix curse noise into every slice
-    // that has not been fed yet. This is handled below in the progressive decode loop.
-    
-    // Store slice lengths for the UI.
+    // Store slice lengths for the UI
     const sliceLengths = audioChunks.map((c) => c.length);
 
-    // Emit hush-start with final mixed waveform and slice lengths.
+    // Emit hush-start with the noisy waveform (what the room hears)
     this.emit('hush-start', { samples: finalAudio, sampleRate: SAMPLE_RATE, sliceLengths });
 
-    // Progressive decode: feed slices step by step, emit frame-heard for each.
+    // Human decodes from clean audio UNLESS seat 0 is cursed
+    const humanIsCursed = cursedSeats.includes(0);
+    let decoderAudio = humanIsCursed ? finalAudio.slice() : cleanAudio.slice();
+
+    // Progressive decode
     const reassembler = createReassembler();
     let decoded: Uint8Array | null = null;
     let sliceIndex = 0;
@@ -485,24 +554,23 @@ export class PlayAloneController {
       for (let frameIdx = 0; frameIdx < split.frames.length; frameIdx++) {
         const sliceLength = audioChunks[pass * split.frames.length + frameIdx]!.length;
         const sliceStart = audioChunks.slice(0, pass * split.frames.length + frameIdx).reduce((sum, c) => sum + c.length, 0);
-        const slice = finalAudio.slice(sliceStart, sliceStart + sliceLength);
-
-        // Wait for this slice's audio duration (using the injected wait, respecting ?fast).
+        
+        // Wait for slice duration
         const sliceDuration = (sliceLength / SAMPLE_RATE) * 1000;
         await this.wait(sliceDuration);
 
-        // Clarification 1: Check if human cursed during this wait.
-        // If so, mix curse noise into this slice and all remaining slices.
-        const humanCursed = this.curseUsed && this.state.roles[0] === 'Possessed' && !this.wasCursed;
-        if (humanCursed && sliceIndex === pass * split.frames.length + frameIdx) {
+        // Check if human cursed during this wait
+        const humanJustCursed = this.curseUsed && this.state.roles[0] === 'Possessed' && !this.wasCursed;
+        if (humanJustCursed) {
           this.wasCursed = true;
-          // Mix curse noise into the remaining audio (from sliceStart to end).
-          const remaining = finalAudio.slice(sliceStart);
+          // From this moment on, mix curse noise into remaining slices for the human's decoder
+          const remaining = decoderAudio.slice(sliceStart);
           const cursedRemaining = this.addCurseNoise(remaining);
-          finalAudio.set(cursedRemaining, sliceStart);
+          decoderAudio.set(cursedRemaining, sliceStart);
         }
 
-        // Feed slice to decoder.
+        // Feed slice to decoder from decoderAudio (clean or noisy depending on cursedSeats)
+        const slice = decoderAudio.slice(sliceStart, sliceStart + sliceLength);
         let frameOk = false;
         for (const bytes of this.rxModem.feed(slice)) {
           const frame = decodeFrame(bytes);
@@ -515,7 +583,7 @@ export class PlayAloneController {
           }
         }
 
-        // Emit frame-heard (once per slice, ok only if CRC-16 passed).
+        // Emit frame-heard
         this.emit('frame-heard', {
           pass: pass + 1,
           index: frameIdx,
@@ -527,17 +595,10 @@ export class PlayAloneController {
       }
     }
 
-    // Decide cursed status for this round.
-    const cursed = botCurses || this.wasCursed;
-
-    // Cursed seats: curser-1, curser, curser+1 (wrapping, alive only).
-    const cursedSeats: number[] = [];
-    if (cursed) {
-      const candidates = [
-        (this.curser + 4) % 5,
-        this.curser,
-        (this.curser + 1) % 5,
-      ];
+    // If human cursed during the broadcast, update cursedSeats now (FR9.2)
+    if (this.wasCursed && this.state.roles[0] === 'Possessed') {
+      cursedSeats.length = 0; // Clear the array
+      const candidates = [(0 + 4) % 5, 0, (0 + 1) % 5]; // Human is at seat 0
       for (const s of candidates) {
         if (!this.state.banished.has(s)) {
           cursedSeats.push(s);
@@ -545,45 +606,145 @@ export class PlayAloneController {
       }
     }
 
-    // Bots in cursed seats do NOT read their clue.
-    for (let i = 1; i < 5; i++) {
-      if (!this.state.banished.has(i)) {
-        const botClues = clues.get(i)!;
-        const botClue = won ? botClues.clear : botClues.foggy;
+    // FR12.5: Emit sealed-boxes event with ciphertext hex
+    const sealedBoxesDisplay = players.map((p) => ({
+      seat: p.seat,
+      name: this.names[p.seat]!,
+      hex: Array.from(p.sealedClues.slice(0, 4))
+        .map((b) => b.toString(16).padStart(2, '0').toUpperCase())
+        .join(' '),
+    }));
+    this.emit('sealed-boxes', { boxes: sealedBoxesDisplay, opened: false });
 
-        if (!cursedSeats.includes(i)) {
-          this.bots.readClue(i, botClue);
+    // FR12.3: Human opens their box
+    let receivedClues: HushClue[] = [];
+    let clueReason: 'blackout' | 'lost' | null = null;
+
+    if (decoded && !this.state.banished.has(0)) {
+      const clueMsg = decodeClue(decoded);
+      if (clueMsg.ok) {
+        // Find human's box by fingerprint
+        const humanPublicKey = await exportPublicKey(this.seatKeys[0]!.keyPair);
+        const humanFingerprint = await fingerprint(humanPublicKey);
+        
+        const humanBox = clueMsg.message.players.find((p) =>
+          p.fingerprint.every((b, i) => b === humanFingerprint[i])
+        );
+
+        if (humanBox) {
+          // Open with human's key
+          const humanIv = await ivFor('clue', this.round, 0);
+          const opened = await open(this.seatKeys[0]!.sharedKey, humanIv, humanBox.sealedClues);
+          
+          if (opened.ok) {
+            // Decode the box
+            const boxResult = decodeClueBox(opened.plaintext);
+            if (boxResult.ok) {
+              // Pick clear or foggy based on challenge result
+              const chosenClues = won ? boxResult.box.clear : boxResult.box.foggy;
+              receivedClues = chosenClues;
+              
+              if (chosenClues.length === 0 && blackoutTarget === 0) {
+                clueReason = 'blackout';
+              }
+            } else {
+              clueReason = 'lost';
+            }
+          } else {
+            clueReason = 'lost';
+          }
+        } else {
+          clueReason = 'lost';
+        }
+      } else {
+        clueReason = 'lost';
+      }
+    } else if (!decoded && !this.state.banished.has(0)) {
+      clueReason = 'lost';
+    }
+
+    // FR12.4: Bots open their own boxes
+    if (decoded) {
+      const clueMsg = decodeClue(decoded);
+      if (clueMsg.ok) {
+        for (let seat = 1; seat < 5; seat++) {
+          if (!this.state.banished.has(seat) && !cursedSeats.includes(seat)) {
+            const botPublicKey = await exportPublicKey(this.seatKeys[seat]!.keyPair);
+            const botFingerprint = await fingerprint(botPublicKey);
+            
+            const botBox = clueMsg.message.players.find((p) =>
+              p.fingerprint.every((b, i) => b === botFingerprint[i])
+            );
+
+            if (botBox) {
+              const botIv = await ivFor('clue', this.round, seat);
+              const botOpened = await open(this.seatKeys[seat]!.sharedKey, botIv, botBox.sealedClues);
+              
+              if (botOpened.ok) {
+                const botBoxResult = decodeClueBox(botOpened.plaintext);
+                if (botBoxResult.ok) {
+                  // Bot picks clear or foggy (using same logic as today: won determines which half)
+                  const botClue = won ? botBoxResult.box.clear[0] : botBoxResult.box.foggy[0];
+                  if (botClue) {
+                    this.bots.readClue(seat, botClue);
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }
 
-    // Bots raise suspicion of cursed seats.
-    if (cursed && cursedSeats.length > 0) {
+    // Bots raise suspicion of cursed seats
+    if (botCurses && cursedSeats.length > 0) {
       this.bots.cursed(cursedSeats, 0.5);
     }
 
-    // Parse clues.
-    let receivedClues: HushClue[] = [];
-    if (decoded) {
-      try {
-        const json = new TextDecoder().decode(decoded);
-        const parsed = JSON.parse(json);
-        receivedClues = (Array.isArray(parsed) ? parsed.filter((c: unknown) => c !== null) : []) as HushClue[];
-      } catch {
-        receivedClues = [];
-        if (clueReason === null && humanClues.length > 0) {
-          clueReason = 'lost';
+    // FR12.6: Store per-round clue record
+    for (let seat = 0; seat < 5; seat++) {
+      if (!this.state.banished.has(seat)) {
+        let seatClues: HushClue[] = [];
+        
+        if (seat === 0) {
+          seatClues = receivedClues;
+        } else if (decoded && !cursedSeats.includes(seat)) {
+          const clueMsg = decodeClue(decoded);
+          if (clueMsg.ok) {
+            const seatPublicKey = await exportPublicKey(this.seatKeys[seat]!.keyPair);
+            const seatFingerprint = await fingerprint(seatPublicKey);
+            const seatBox = clueMsg.message.players.find((p) =>
+              p.fingerprint.every((b, i) => b === seatFingerprint[i])
+            );
+            if (seatBox) {
+              const seatIv = await ivFor('clue', this.round, seat);
+              const seatOpened = await open(this.seatKeys[seat]!.sharedKey, seatIv, seatBox.sealedClues);
+              if (seatOpened.ok) {
+                const seatBoxResult = decodeClueBox(seatOpened.plaintext);
+                if (seatBoxResult.ok) {
+                  const seatClue = won ? seatBoxResult.box.clear[0] : seatBoxResult.box.foggy[0];
+                  if (seatClue) {
+                    seatClues = [seatClue];
+                  }
+                }
+              }
+            }
+          }
         }
-      }
-    } else {
-      if (clueReason === null && humanClues.length > 0) {
-        clueReason = 'lost';
+        
+        this.roundClues.push({
+          round: this.round,
+          seat,
+          clues: seatClues,
+          blackout: blackoutTarget === seat,
+          cursed: cursedSeats.includes(seat),
+        });
       }
     }
 
     this.emit('hush-end', {});
 
-    // Emit clue-ready.
+    // Emit clue-ready
     this.emit('clue-ready', {
       clues: receivedClues,
       won,
@@ -591,12 +752,12 @@ export class PlayAloneController {
       reason: clueReason,
     });
 
-    // Wait for UI to acknowledge.
+    // Wait for UI to acknowledge
     await new Promise<void>((resolve) => {
       this.resolveAcknowledge = resolve;
     });
 
-    // Human reads their clues.
+    // Human reads their clues (for bot suspicion logic)
     for (const clue of receivedClues) {
       this.bots.readClue(0, clue);
     }

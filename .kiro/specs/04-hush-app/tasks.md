@@ -607,9 +607,80 @@ Emoji used as UI art (🫵 🛡️ 📜 🕯️ 📦 🤫 👻 🚪 ⚙️ 🎭 
 - HUSH overlay content is centered
 - TypeScript strict passes
 
+### 37b. Fix hand-drawn icons with Lucide reference paths ✅
+
+**Files:** `src/ui/icons.ts`, `src/ui/Title.tsx`, `src/ui/theme.css`  
+**Requirement:** FR11 (consistent icon set), FR6 (branding)
+
+Browser review (Dec 3): hand-drawn icon paths in `src/ui/icons.ts` are not recognisable (candle looks like a pen, accuse like a hammer, fake like an ice cream, settings like an asterisk, puzzle is broken, ghost and hush are tiny blobs).
+
+**What to change:**
+
+1. **Replace all icon paths in `src/ui/icons.ts` with Lucide reference SVG paths from `docs/assets/lucide/`:**
+   - Add comment at top of file: `// Icon paths from Lucide (lucide.dev), ISC licence, see docs/assets/lucide/LICENSE`
+   - Mapping (Lucide SVG filename → HUSH icon function name):
+     - `hand.svg` → `AccuseIcon`
+     - `shield.svg` → `DefendIcon`
+     - `scroll-text.svg` → `ShareIcon`
+     - `drama.svg` → `FakeIcon`
+     - `flame.svg` → `CandleIcon`
+     - `ghost.svg` → `GhostIcon`
+     - `package.svg` → `PackageIcon`
+     - `door-closed.svg` → `DoorIcon`
+     - `eclipse.svg` → `BlackoutIcon`
+     - `sparkles.svg` → `TruthIcon`
+     - `orbit.svg` → `DoubleIcon`
+     - `volume-x.svg` → `SilenceIcon`
+     - `lock.svg` → `LockIcon`
+     - `lock-open.svg` → `UnlockIcon` (new, add it)
+     - `check.svg` → `CheckIcon`
+     - `moon.svg` → `MoonIcon`
+     - `sun.svg` → `SunIcon`
+     - `star.svg` → `StarIcon`
+     - `puzzle.svg` → `PuzzleIcon`
+     - `repeat.svg` → `RepeatIcon`
+     - `audio-waveform.svg` → `SignalIcon`
+     - `vote.svg` → `VoteIcon`
+     - `settings.svg` → `SettingsIcon`
+     - `eye.svg` → `EyeIcon` (new, add it)
+     - `trophy.svg` → `TrophyIcon` (new, add it)
+     - `key-round.svg` → `KeyIcon` (new, add it)
+     - `brain.svg` → `BrainIcon` (new, add it)
+   - For `HushIcon`: use `volume-x.svg` OR keep a finger-to-lips shape only if it reads clearly (try Lucide first; if volume-x looks wrong for "hush", hand-draw a clear finger-to-lips that is at least 16 px wide)
+   - Copy the `<path d="...">` from each Lucide SVG exactly, preserving all path commands
+   - Keep all existing icon props: `size`, `className`, `style`, `aria-hidden`
+   - **Fix size prop:** currently ignored. Ensure `width={props.size ?? 20}` and `height={props.size ?? 20}` are applied to the `<svg>` element
+
+2. **Fix icon-only button color in `src/ui/Title.tsx`:**
+   - `.settings-btn` currently has `color: rgb(0,0,0)`, making the currentColor icon invisible on dark background
+   - Add inline style or class: `style={{ color: 'var(--text)' }}` or add `.settings-btn { color: var(--text); }` to `src/ui/theme.css`
+   - Apply same fix to language button (`.language-btn`) if it is also affected
+
+3. **Fix icon size in green buttons in `src/ui/theme.css`:**
+   - Icons inside `.btn` buttons are too small next to text
+   - Add rule: `.btn svg { width: 18px; height: 18px; vertical-align: middle; }`
+
+**Files touched:**
+- `src/ui/icons.ts`: replace all paths with Lucide reference paths, add 4 new icons (Unlock, Eye, Trophy, Key, Brain), fix size prop
+- `src/ui/Title.tsx`: fix settings button color (and language button if needed)
+- `src/ui/theme.css`: fix icon size in green buttons
+
+**Strings:** None.
+
+**Tests:** None (icons are visual; size prop fix is verified by inspection).
+
+**Done when:**
+- Every icon path is copied from the matching Lucide SVG in `docs/assets/lucide/`
+- Comment at top of `icons.ts` credits Lucide with ISC licence
+- Size prop works: icons render at the specified size (not always 24 px)
+- Settings and language buttons have `color: var(--text)` so icons are visible
+- Icons inside `.btn` green buttons render at 18 px and align with text
+- 4 new icons (Unlock, Eye, Trophy, Key, Brain) are exported and available for use
+- TypeScript strict passes
+
 ---
 
-## 38. Add CSS-only title screen animation and low drone sound
+## 38. Add CSS-only title screen animation and low drone sound ✅
 
 **Files:** `src/ui/Title.tsx`, `src/ui/theme.css`, `src/ui/sound.ts`  
 **Requirement:** FR12 (title feels alive), FR5 (sound setting), FR8 (calm mode)
@@ -676,7 +747,7 @@ Today the title screen is static. Add life with CSS where possible, and a subtle
 
 ---
 
-## 39. Show offline-ready badge on title when service worker caches app
+## 39. Show offline-ready badge on title when service worker caches app ✅
 
 **Files:** `src/main.tsx`, `src/ui/Title.tsx`, `src/ui/theme.css`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`, `src/ui/offline-badge.ts`, `tests/ui/FR13.offline-badge.test.ts`  
 **Requirement:** FR13 (offline badge), FR7 (PWA)
@@ -740,7 +811,7 @@ After the service worker has cached the app, the user should see confirmation th
 
 ---
 
-## 40. Add meta tags and Open Graph for sharing
+## 40. Add meta tags and Open Graph for sharing ✅
 
 **Files:** `index.html`, `vite.config.ts`  
 **Requirement:** FR14 (share metadata), FR6 (branding)

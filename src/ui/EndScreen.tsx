@@ -6,8 +6,17 @@
 import { h } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
 import { useI18n } from './i18n/use-i18n.js';
-import type { Role, GameResult } from '../game/types.js';
+import type { Role, GameResult, HushClue } from '../game/types.js';
 import type { Strings } from './i18n/en.js';
+import { clueText } from './clue-text.js';
+
+interface RoundClueRecord {
+  round: number;
+  seat: number;
+  clues: HushClue[];
+  blackout: boolean;
+  cursed: boolean;
+}
 
 interface EndScreenProps {
   winner: 'living' | 'possessed';
@@ -15,11 +24,12 @@ interface EndScreenProps {
   stats: GameResult;
   roles: Role[];
   names: string[];
+  roundClues?: RoundClueRecord[]; // FR12.6
 }
 
 const LEVEL_XP = 300;
 
-export function EndScreen({ winner, myRole, stats, roles, names }: EndScreenProps) {
+export function EndScreen({ winner, myRole, stats, roles, names, roundClues = [] }: EndScreenProps) {
   const { t } = useI18n();
   const [progress, setProgress] = useState(loadProgress());
   const [oldXp] = useState(progress.xp);
@@ -76,6 +86,42 @@ export function EndScreen({ winner, myRole, stats, roles, names }: EndScreenProp
             </div>
           ))}
         </div>
+
+        {/* FR12.6: What the Ghost told each phone */}
+        {roundClues.length > 0 && (
+          <div class="ghost-told">
+            <h2 class="ghost-told-heading">{t.endWhatGhostTold}</h2>
+            {/* Group by round */}
+            {Array.from(new Set(roundClues.map((r) => r.round))).map((roundNum) => {
+              const roundRecords = roundClues.filter((r) => r.round === roundNum);
+              return (
+                <div key={roundNum} class="ghost-told-round">
+                  <div class="round-label">{t.endRoundN(roundNum)}</div>
+                  <div class="round-clues">
+                    {roundRecords.map((record) => {
+                      const name = names[record.seat] ?? `Seat ${record.seat}`;
+                      let clueDisplay: string;
+                      if (record.blackout) {
+                        clueDisplay = t.endSeatBlackout;
+                      } else if (record.cursed) {
+                        clueDisplay = t.endSeatCursed;
+                      } else if (record.clues.length === 0) {
+                        clueDisplay = '—';
+                      } else {
+                        clueDisplay = record.clues.map((c) => clueText(c, names, t)).join(', ');
+                      }
+                      return (
+                        <div key={record.seat} class="seat-clue">
+                          <span class="seat-name">{name}:</span> {clueDisplay}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         <div class="xp-gain">
           +{xpGain} {t.endXpGain}

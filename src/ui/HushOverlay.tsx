@@ -7,7 +7,7 @@ import { h } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { useI18n } from './i18n/use-i18n.js';
 import { vibrate, ghostVoice, getPlaybackAnalyser } from './sound.js';
-import { CheckIcon } from './icons.js';
+import { CheckIcon, LockIcon, UnlockIcon } from './icons.js';
 
 interface HushOverlayProps {
   onVoice: () => Promise<void>;
@@ -19,6 +19,8 @@ interface HushOverlayProps {
   frameStatus?: boolean[]; // array of ok/fail per frame
   messageComplete?: boolean;
   reducedMotion?: boolean;
+  sealedBoxes?: Array<{ seat: number; name: string; hex: string }>; // FR12.5
+  boxOpened?: boolean; // FR12.5: whether the human's box has been opened
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -33,6 +35,8 @@ export function HushOverlay({
   frameStatus = [],
   messageComplete = false,
   reducedMotion = false,
+  sealedBoxes = [],
+  boxOpened = false,
 }: HushOverlayProps) {
   const { t } = useI18n();
   const [cursing, setCursing] = useState(false);
@@ -151,6 +155,37 @@ export function HushOverlay({
               const chipClass = status === true ? 'ok' : status === false ? 'fail' : '';
               return (
                 <div key={i} class={`hush-frame-chip ${chipClass}`} />
+              );
+            })}
+          </div>
+        )}
+
+        {/* FR12.5: Sealed boxes display */}
+        {sealedBoxes.length > 0 && (
+          <div class="hush-sealed-boxes">
+            {sealedBoxes.map((box) => {
+              const isYours = box.seat === 0;
+              const opened = isYours && boxOpened;
+              return (
+                <div key={box.seat} class={`sealed-box ${opened ? 'opened' : ''}`}>
+                  <div class="box-name">{box.name}</div>
+                  <div class="box-hex">{box.hex}</div>
+                  <div class="box-status">
+                    {opened ? (
+                      <>
+                        <UnlockIcon size={14} />
+                        <span class="opened-text">{t.sealedBoxOpenedWithKey}</span>
+                      </>
+                    ) : (
+                      <>
+                        <LockIcon size={14} />
+                        <span class="locked-text">
+                          {isYours ? t.sealedBoxYourClue : t.sealedBoxOnlyName(box.name)}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
               );
             })}
           </div>

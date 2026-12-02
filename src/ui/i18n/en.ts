@@ -17,6 +17,7 @@ export interface Strings {
   language: string;
   languageToggle: string;
   hearTheGhost: string;
+  worksOffline: string;
   multiplayerComingSoon: string;
   loadingGhostLine: string;
   loadingGhostSubline: string;
@@ -126,6 +127,11 @@ export interface Strings {
   curseBtnLabel: string;
   hushMessageComplete: string; // FR11.4
   hushOpeningBox: string; // FR11.4
+  
+  // FR12.5: Sealed boxes display in HUSH overlay
+  sealedBoxOpenedWithKey: string;
+  sealedBoxOnlyName: (name: string) => string;
+  sealedBoxYourClue: string;
 
   revealHuman: string;
   revealPossessed: string;
@@ -137,6 +143,12 @@ export interface Strings {
   endXpGain: string;
   endLevel: string;
   endPlayAgain: string;
+  
+  // FR12.6: End screen "What the Ghost told each phone" section
+  endWhatGhostTold: string;
+  endRoundN: (n: number) => string;
+  endSeatBlackout: string;
+  endSeatCursed: string;
 
   badgeFirstWin: string;
   badgeSharpEye: string;
@@ -228,6 +240,7 @@ export const en: Strings = {
   language: 'Language',
   languageToggle: 'Language',
   hearTheGhost: 'Hear the Ghost',
+  worksOffline: 'Works offline',
   multiplayerComingSoon: "Multiplayer coming soon. Join by sound, roles over the Ghost's broadcast.",
   loadingGhostLine: "The Ghost is lighting the candles…",
   loadingGhostSubline: "First visit takes a moment. After this, it works offline.",
@@ -369,6 +382,11 @@ export const en: Strings = {
   curseBtnLabel: "Curse",
   hushMessageComplete: "Message complete. CRC-32 ✓", // FR11.4
   hushOpeningBox: "Opening your sealed box…", // FR11.4
+  
+  // FR12.5: Sealed boxes display
+  sealedBoxOpenedWithKey: "Opened with your key",
+  sealedBoxOnlyName: (name: string) => `Only ${name}'s phone can open this`,
+  sealedBoxYourClue: "Your clue: [hold to see]",
 
   revealHuman: "HUMAN",
   revealPossessed: "POSSESSED",
@@ -380,6 +398,12 @@ export const en: Strings = {
   endXpGain: "XP gained",
   endLevel: "Level",
   endPlayAgain: "Play again",
+  
+  // FR12.6: End screen "What the Ghost told each phone"
+  endWhatGhostTold: "What the Ghost told each phone",
+  endRoundN: (n: number) => `Round ${n}`,
+  endSeatBlackout: "Blackout",
+  endSeatCursed: "Cursed",
 
   badgeFirstWin: "First win",
   badgeSharpEye: "Sharp eye",

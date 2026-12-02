@@ -26,7 +26,7 @@ export function App() {
   return (
     <I18nProvider>
       <div class={`layer ${screen === 'title' ? 'on' : ''}`}>
-        <Title navigate={navigate} />
+        <Title navigate={navigate} isActive={screen === 'title'} />
       </div>
 
       <div class={`layer ${screen === 'howto' ? 'on' : ''}`}>

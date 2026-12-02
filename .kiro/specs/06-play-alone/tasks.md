@@ -720,11 +720,13 @@ While the Ghost speaks, the HUSH overlay shows:
 - Tests green
 - Manual smoke test: tap Play alone, play through one round, watch the HUSH overlay show the spectrogram and frame chips lighting up, see "Message complete. CRC-32 ✓", then hold to see the clue
 
-### 33. One scream, five secrets (FR12, Task 33)
+### 33. ✅ One scream, five secrets (FR12, Task 33)
 
 **Files:** `src/app/play-alone.ts`, `src/ui/HushOverlay.tsx`, `src/ui/EndScreen.tsx`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`, `tests/app/R26.play-alone.test.ts`  
 **Requirements:** FR12.1–FR12.5  
 **Dependencies:** Spec 10 task 33 (compact clue box, `makeClueBox`) must be built first.
+
+**Follow-up fix (Dec 3) ✅:** Curse rule bug fixed. cursedSeats now computed before broadcast; human decodes from clean waveform unless seat 0 is cursed. TypeScript errors fixed: undefined `cursed` variable changed to `botCurses` on line 691; ArrayBuffer type error in `ivFor` fixed by wrapping buffer in new Uint8Array. All variables in generateClues verified as defined.
 
 Play alone must use the real multiplayer clue message (not just JSON clues), so a solo judge sees the core idea: one public sound carries a private sealed box for every phone.
 

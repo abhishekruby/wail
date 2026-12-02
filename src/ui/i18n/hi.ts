@@ -19,6 +19,7 @@ export const hi: Strings = {
   language: 'भाषा',
   languageToggle: 'भाषा',
   hearTheGhost: 'भूत की आवाज़ सुनें',
+  worksOffline: 'ऑफ़लाइन काम करता है',
   multiplayerComingSoon: 'मल्टीप्लेयर जल्द आ रहा है। आवाज़ से जुड़ें, भूत की आवाज़ से रोल मिलें।',
   loadingGhostLine: "भूत मोमबत्तियाँ जला रहा है…",
   loadingGhostSubline: "पहली बार थोड़ा समय लगता है। उसके बाद ऑफ़लाइन काम करता है।",
@@ -160,6 +161,11 @@ export const hi: Strings = {
   curseBtnLabel: "शाप",
   hushMessageComplete: "संदेश पूरा। CRC-32 ✓", // FR11.4
   hushOpeningBox: "तुम्हारा बंद डिब्बा खुल रहा है…", // FR11.4
+  
+  // FR12.5: Sealed boxes display
+  sealedBoxOpenedWithKey: "तुम्हारी चाबी से खुला",
+  sealedBoxOnlyName: (name: string) => `सिर्फ़ ${name} का फ़ोन इसे खोल सकता है`,
+  sealedBoxYourClue: "तुम्हारा सुराग: [देखने के लिए दबाएँ रखें]",
 
   revealHuman: "इंसान",
   revealPossessed: "प्रेतग्रस्त",
@@ -171,6 +177,12 @@ export const hi: Strings = {
   endXpGain: "XP मिला",
   endLevel: "लेवल",
   endPlayAgain: "फिर खेलें",
+  
+  // FR12.6: End screen "What the Ghost told each phone"
+  endWhatGhostTold: "भूत ने हर फ़ोन को क्या बताया",
+  endRoundN: (n: number) => `राउंड ${n}`,
+  endSeatBlackout: "अँधेरा",
+  endSeatCursed: "शाप",
 
   badgeFirstWin: "पहली जीत",
   badgeSharpEye: "तेज़ नज़र",

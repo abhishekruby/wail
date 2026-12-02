@@ -85,6 +85,76 @@ body.calm *::after {
   background: radial-gradient(ellipse at center, rgba(5, 6, 5, 0.6), rgba(5, 6, 5, 0.94));
 }
 
+/* Title screen animations (FR12) */
+@keyframes flicker {
+  0%, 100% { opacity: 1; transform: scaleY(1) translateY(0); }
+  25% { opacity: 0.92; transform: scaleY(1.08) translateY(-1px); }
+  50% { opacity: 0.88; transform: scaleY(0.95) translateY(1px); }
+  75% { opacity: 0.95; transform: scaleY(1.02) translateY(-0.5px); }
+}
+
+@keyframes drift {
+  0% { transform: translateX(0); opacity: 0.08; }
+  50% { transform: translateX(10px); opacity: 0.12; }
+  100% { transform: translateX(0); opacity: 0.08; }
+}
+
+@keyframes blink {
+  0%, 90%, 100% { opacity: 0; }
+  92%, 98% { opacity: 0.6; }
+}
+
+.candle-flame {
+  position: absolute;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 8px;
+  height: 12px;
+  background: radial-gradient(circle, var(--candle), transparent);
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  animation: flicker 2.4s ease-in-out infinite;
+}
+
+.fog {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 40%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.03), transparent 70%);
+  pointer-events: none;
+  animation: drift 12s ease-in-out infinite;
+}
+
+.ghost-eyes {
+  position: absolute;
+  display: flex;
+  gap: 12px;
+  animation: blink 8s ease-in-out infinite;
+}
+
+.ghost-eyes span {
+  width: 3px;
+  height: 3px;
+  background: var(--muted);
+  border-radius: 50%;
+}
+
+/* Offline badge (FR13) */
+.offline-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(124, 255, 158, 0.15);
+  border: 1px solid var(--green-dim);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font: 600 13px var(--font);
+  color: var(--green);
+  margin-top: 12px;
+}
+
 /* Buttons and interactive elements */
 .btn {
   font: 700 17px/1 var(--font);
@@ -126,6 +196,12 @@ body.calm *::after {
   background: rgba(255, 255, 255, 0.06);
   box-shadow: none;
   border: 1px solid var(--line);
+}
+
+.btn svg {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
 }
 
 /* Typography */
@@ -229,6 +305,7 @@ body.calm *::after {
   justify-content: center;
   font-size: 20px;
   cursor: pointer;
+  color: var(--text);
 }
 
 .settings-btn:active {
