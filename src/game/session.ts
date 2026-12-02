@@ -495,6 +495,66 @@ export class PlayerSession {
   }
 
   /**
+   * Open clue message and return BOTH clear and foggy arrays.
+   * The UI chooses which to show based on challenge result.
+   *
+   * @param cluePayload - Encoded clue message
+   * @param round - Round number (1-based)
+   * @returns Both clear and foggy clue arrays, or error
+   */
+  async openClue(
+    cluePayload: Uint8Array,
+    round: number
+  ): Promise<{ ok: true; clear: HushClue[]; foggy: HushClue[] } | { ok: false; error: string }> {
+    if (!this.keyPair || !this.sharedKey || this.candle === null) {
+      return { ok: false, error: 'no-roles' };
+    }
+
+    // Update last message round
+    this.lastMessageRound = Math.max(this.lastMessageRound, round);
+
+    const decoded = decodeClue(cluePayload);
+    if (!decoded.ok) {
+      return { ok: false, error: decoded.error };
+    }
+
+    const { players } = decoded.message;
+
+    // Find own box by fingerprint
+    const myPublicKey = await exportPublicKey(this.keyPair);
+    const myFingerprint = await fingerprint(myPublicKey);
+    const myFpHex = Array.from(myFingerprint)
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+
+    for (const player of players) {
+      const fpHex = Array.from(player.fingerprint)
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+
+      if (fpHex === myFpHex) {
+        // Found our box
+        const iv = await ivFor('clue', round, this.candle);
+        const openResult = await open(this.sharedKey, iv, player.sealedClues);
+        if (!openResult.ok) {
+          return { ok: false, error: openResult.error };
+        }
+
+        const plaintext = openResult.plaintext;
+        const box: { clear: HushClue[]; foggy: HushClue[] } = JSON.parse(new TextDecoder().decode(plaintext));
+
+        // Store first clear clue (or null if empty) for curse detection
+        const firstClue = box.clear.length > 0 ? box.clear[0]! : (box.foggy.length > 0 ? box.foggy[0]! : null);
+        this.cluesByRound.set(round, firstClue);
+
+        return { ok: true, clear: box.clear, foggy: box.foggy };
+      }
+    }
+
+    return { ok: false, error: 'not-found' };
+  }
+
+  /**
    * Check if a round was cursed.
    * If `lastMessageRound > round` and no clue was stored for `round`, mark round as cursed and return true.
    *

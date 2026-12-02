@@ -328,3 +328,48 @@ A player's screen shows "Joined. Wait for the Ghost." only after the join chirp 
 - The Ghost and players both use the same mic constraints (no AGC, no echo cancellation, no noise suppression).
 - The Curse is a gamble: it blocks nearby clues but reveals the curser's proximity. The table must work out who sat near the cursed phones.
 - Judges see Play alone first. Multiplayer is a "should" in the scope (50 free credits + 4,000 from hackathon).
+
+## Fix 1: LOST TAP (Dec 2, 2026)
+
+**Issue:** After talk wait, GhostController sets banishPromise and waits for tap, but emits nothing, so UI cannot know when to tap. Early taps are lost.
+
+**Solution:**
+- Emit `'awaiting-banish'` event with `{ round, alive: number[] }` right after banishPromise is set.
+- `banish(candle)` now ignores banished/unknown candles.
+- Early taps (before promise exists) are stored in `earlyBanishTap` and used when promise is created.
+
+## Fix 2: CLEAR = FOGGY (Dec 2, 2026)
+
+**Issue:** PlayerController's `'clue'` event carried the same clue as clearClue and foggyClue. `readClue` picked one using challengeWon that wasn't known yet (challenge played AFTER clue arrives).
+
+**Solution:**
+- Added `PlayerSession.openClue(payload, round)` that returns `{ ok: true; clear: HushClue[]; foggy: HushClue[] }`.
+- PlayerController's `'clue'` event now carries `{ round, clear: HushClue[], foggy: HushClue[] }`.
+- UI picks clear if challenge won, else foggy.
+- Kept `readClue` for backward compatibility with tests.
+
+## Fix 3: R36 test updates (Dec 2, 2026)
+
+**Issue:** R36 test needed to drive Ghost from `awaiting-banish` and assert clear/foggy come from each player's own box.
+
+**Solution:**
+- Test now listens for `awaiting-banish` event and taps a Living player.
+- Test asserts each player's `{clear, foggy}` signature is unique (no cross-talk).
+
+## Fix 4: Broadcast regression test frame capture (Dec 2, 2026)
+
+**Issue:** Broadcast test collected 0 message ids because harness couldn't read frames back from played samples.
+
+**Solution:**
+- Feed captured samples to `modem.feed()` to decode, then extract messageIds and reassemble.
+- Now correctly asserts >= 2 messageIds and both messages complete.
+
+## Fix 5: Dispose controller (Dec 2, 2026)
+
+**Issue:** `GhostController` and `PlayerController` had no `dispose()` method, which the R36 test calls and screens need on unmount.
+
+**Solution:**
+- Added `dispose()` to both controllers:
+  - **GhostController:** Stop listening (call stop function from listen), cancel broadcast in progress (keep its controller and call cancel()), mark disposed so the night loop exits at its next await (check the flag after every await in the loop), settle any pending banish promise (resolve with -1) so nothing hangs. Never throws. Calling twice is safe.
+  - **PlayerController:** Stop listening, stop curse (set cluePhaseActive to false to terminate the loop), clear roles timeout. Never throws. Calling twice is safe.
+- Added test: `dispose()` during a broadcast stops further `play()` calls.

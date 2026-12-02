@@ -109,7 +109,7 @@ export function broadcast(payload: Uint8Array, options: BroadcastOptions): Broad
         const hushSplit = splitPayload(options.hush, {
           kind: 2, // notice
           flags: { compressed: false, locked: false, broadcast: true },
-          rng: options.rng,
+          rng: () => Math.floor(options.rng() * 256),
         });
 
         if (!hushSplit.ok) {
@@ -169,7 +169,7 @@ export function broadcast(payload: Uint8Array, options: BroadcastOptions): Broad
       const mainSplit = splitPayload(payload, {
         kind: options.kind,
         flags: options.flags,
-        rng: options.rng,
+        rng: () => Math.floor(options.rng() * 256),
       });
 
       if (!mainSplit.ok) {

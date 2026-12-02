@@ -323,4 +323,89 @@ describe('broadcast carousel', () => {
     // done should reject
     await expect(controller.done).rejects.toThrow();
   });
+
+  it('Regression: consecutive broadcasts with seeded game RNG produce different messageIds', async () => {
+    // This tests the fix for the bug where game RNG (float [0,1)) was passed
+    // directly to splitPayload, which expects bytes (0-255). This caused
+    // messageId to always be 0, and replay guard dropped all messages after first.
+
+    const { decodeFrame, createReassembler } = await import('../../src/protocol/index.js');
+
+    // Use a seeded game RNG (returns floats)
+    const gameRng = seededRNG(999);
+    const payload1 = new TextEncoder().encode('Hush');
+    const payload2 = new TextEncoder().encode('Roles');
+
+    // Wrap modem to record frames passed to encode()
+    const recordedFrames: Uint8Array[] = [];
+    const passthrough = new PassthroughModem();
+    const modem = {
+      encode: (frame: Uint8Array) => {
+        recordedFrames.push(new Uint8Array(frame));
+        return passthrough.encode(frame);
+      },
+      feed: (samples: Float32Array) => passthrough.feed(samples),
+    };
+
+    const mockPlayAudio = async (samples: Float32Array) => {
+      // no-op
+    };
+
+    // Broadcast 1 (hush)
+    const controller1 = broadcast(payload1, {
+      kind: 0,
+      flags: { compressed: false, locked: false, broadcast: true },
+      cycles: 1, // Single cycle to keep test fast
+      gapMs: 0,
+      rng: gameRng,
+      wait: instantWait,
+      modem,
+      playAudio: mockPlayAudio,
+    });
+
+    await controller1.done;
+
+    // Broadcast 2 (roles)
+    const controller2 = broadcast(payload2, {
+      kind: 0,
+      flags: { compressed: false, locked: false, broadcast: true },
+      cycles: 1,
+      gapMs: 0,
+      rng: gameRng,
+      wait: instantWait,
+      modem,
+      playAudio: mockPlayAudio,
+    });
+
+    await controller2.done;
+
+    // Decode all recorded frames and extract messageIds
+    const messageIds = new Set<number>();
+    const reassembler = createReassembler();
+    const completed: Uint8Array[] = [];
+
+    for (const frameBytes of recordedFrames) {
+      const frame = decodeFrame(frameBytes);
+      if (frame) {
+        messageIds.add(frame.messageId);
+        
+        // Also feed to reassembler
+        const result = reassembler.feed(frame);
+        if (result?.status === 'complete') {
+          completed.push(result.payload);
+        }
+      }
+    }
+
+    // Assert: at least 2 different messageIds (one for hush, one for roles)
+    expect(messageIds.size).toBeGreaterThanOrEqual(2);
+
+    // Assert: both messages completed (not dropped by replay guard)
+    expect(completed.length).toBe(2);
+
+    // Verify payloads
+    const decoder = new TextDecoder();
+    expect(decoder.decode(completed[0])).toBe('Hush');
+    expect(decoder.decode(completed[1])).toBe('Roles');
+  });
 });
