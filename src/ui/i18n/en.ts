@@ -21,6 +21,18 @@ export interface Strings {
   loadingGhostLine: string;
   loadingGhostSubline: string;
 
+  // Multiplayer strings (FR3–FR5)
+  beTheGhost: string;
+  join: string;
+  oneAtATime: string;
+  begin: string;
+  stop: string;
+  waitingForGhost: string;
+  didntHearYou: string;
+  tryAgain: string;
+  tapCandleVotedOut: string;
+  cursedNotification: string;
+
   howToPlaySlides: readonly {
     emoji: string;
     title: string;
@@ -215,6 +227,18 @@ export const en: Strings = {
   multiplayerComingSoon: "Multiplayer coming soon. Join by sound, roles over the Ghost's broadcast.",
   loadingGhostLine: "The Ghost is lighting the candles…",
   loadingGhostSubline: "First visit takes a moment. After this, it works offline.",
+
+  // Multiplayer strings (FR3–FR5)
+  beTheGhost: "Be the Ghost",
+  join: "Join",
+  oneAtATime: "One at a time: tap Join and hold your phone near me.",
+  begin: "Begin",
+  stop: "Stop",
+  waitingForGhost: "Waiting for the Ghost…",
+  didntHearYou: "The Ghost didn\"t hear you.",
+  tryAgain: "Try again",
+  tapCandleVotedOut: "Tap the candle of the player who was voted out.",
+  cursedNotification: "The Ghost\"s words were cursed.",
 
   howToPlaySlides: [
     {

@@ -23,6 +23,18 @@ export const hi: Strings = {
   loadingGhostLine: "भूत मोमबत्तियाँ जला रहा है…",
   loadingGhostSubline: "पहली बार थोड़ा समय लगता है। उसके बाद ऑफ़लाइन काम करता है।",
 
+  // Multiplayer strings (FR3–FR5)
+  beTheGhost: "भूत बनो",
+  join: "जुड़ें",
+  oneAtATime: "एक-एक करके: जॉइन दबाएँ और अपना फ़ोन मेरे पास रखें।",
+  begin: "शुरू करें",
+  stop: "रोकें",
+  waitingForGhost: "भूत का इंतज़ार…",
+  didntHearYou: "भूत ने तुम्हें नहीं सुना।",
+  tryAgain: "फिर कोशिश करें",
+  tapCandleVotedOut: "जिसे वोट आउट किया गया उसकी मोमबत्ती पर टैप करें।",
+  cursedNotification: "भूत के शब्दों पर शाप था।",
+
   howToPlaySlides: [
     {
       emoji: '👻',

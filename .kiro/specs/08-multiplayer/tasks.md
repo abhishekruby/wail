@@ -144,7 +144,9 @@
 
 ## UI screens and integration
 
-### 4. Update PlayWithFriends screen (FR3)
+### 4. Update PlayWithFriends screen (FR3) ✅
+
+**Status:** ✅ Complete
 
 **Files:** `src/ui/PlayWithFriends.tsx`  
 **Requirements:** FR3
@@ -155,7 +157,9 @@
 - On "Join" tap: navigate to `/player`.
 - Strings: add `beTheGhost` and `join` to `en.ts` and `hi.ts`.
 
-### 5. Create GhostScreen (FR4, R20, R22–R25, R30, R33)
+### 5. Create GhostScreen (FR4, R20, R22–R25, R30, R33) ✅
+
+**Status:** ✅ Complete
 
 **Files:** `src/ui/GhostScreen.tsx`  
 **Requirements:** FR4, R20, R22–R25, R30, R33
@@ -178,7 +182,9 @@
   - On `'end'` event: set winner, roles, isDawn, show `<EndScreen winner={winner} roles={roles} onPlayAgain={...} />`.
 - Strings: add all labels to `en.ts` and `hi.ts` with double quotes for strings with apostrophes.
 
-### 6. Create PlayerScreen (FR5, R21, R22–R25, R27, R35, R36)
+### 6. Create PlayerScreen (FR5, R21, R22–R25, R27, R35, R36) ✅
+
+**Status:** ✅ Complete
 
 **Files:** `src/ui/PlayerScreen.tsx`  
 **Requirements:** FR5, R21, R22–R25, R27, R35, R36
@@ -201,7 +207,9 @@
   - On `'end'` event: show `<EndScreen winner={winner} roles={roles} onPlayAgain={...} />`.
 - Strings: add all labels to `en.ts` and `hi.ts`.
 
-### 7. Update HushOverlay for Curse button (FR5.3, R36)
+### 7. Update HushOverlay for Curse button (FR5.3, R36) ✅
+
+**Status:** ✅ Complete
 
 **Files:** `src/ui/HushOverlay.tsx`  
 **Requirements:** FR5.3, R36
@@ -217,7 +225,9 @@
   - Play glitch effect (CSS animation `@keyframes glitch`, skipped in calm mode).
 - Strings: add `curseSubtitle` to `en.ts` and `hi.ts` (use double quotes).
 
-### 8. Add cursed toast notification (FR5.2, R36)
+### 8. Add cursed toast notification (FR5.2, R36) ✅
+
+**Status:** ✅ Complete
 
 **Files:** `src/ui/PlayerScreen.tsx`  
 **Requirements:** FR5.2, R36
@@ -226,7 +236,9 @@
 - CSS: `.cursed-toast` in `src/ui/multiplayer.css`.
 - Strings: add `cursedNotification` to `en.ts` and `hi.ts`.
 
-### 9. Add CSS for multiplayer screens (FR3–FR5)
+### 9. Add CSS for multiplayer screens (FR3–FR5) ✅
+
+**Status:** ✅ Complete
 
 **Files:** `src/ui/multiplayer.css` (new)  
 **Requirements:** FR3–FR5
@@ -242,7 +254,9 @@
 - Calm mode: no animations on candles, glitch effect, pulse.
 - CSS custom properties: use `var(--ghost-100)`, `var(--clue-100)`, `var(--curse-100)`, etc. from `src/ui/theme.css`.
 
-### 10. Add i18n strings for multiplayer (FR3–FR5)
+### 10. Add i18n strings for multiplayer (FR3–FR5) ✅
+
+**Status:** ✅ Complete
 
 **Files:** `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`  
 **Requirements:** FR3–FR5, R37
@@ -256,7 +270,9 @@
 - Hindi strings SHALL be natural everyday Devanagari, not machine-translated. Use double quotes for strings with apostrophes (e.g., `"didn't"` → `"didn\"t"`).
 - Ensure both files have identical keys.
 
-### 11. Update App routing for PlayWithFriends, GhostScreen, PlayerScreen (FR3)
+### 11. Update App routing for PlayWithFriends, GhostScreen, PlayerScreen (FR3) ✅
+
+**Status:** ✅ Complete
 
 **Files:** `src/ui/App.tsx`  
 **Requirements:** FR3

@@ -140,10 +140,14 @@ export class GhostController {
         this.onSamples(samples);
       });
     } catch (error) {
-      // Mic error
-      const kind = error instanceof Error && error.message.includes('busy')
-        ? 'mic-busy'
-        : 'mic-blocked';
+      // Mic error: check if it's a MicError with code property
+      let kind: 'mic-blocked' | 'mic-busy' = 'mic-blocked';
+      if (error && typeof error === 'object' && 'code' in error) {
+        const code = (error as { code: string }).code;
+        if (code === 'busy') {
+          kind = 'mic-busy';
+        }
+      }
       this.emit('error', { kind });
     }
   }
@@ -574,10 +578,14 @@ export class PlayerController {
         this.onSamples(samples);
       });
     } catch (error) {
-      // Mic error
-      const kind = error instanceof Error && error.message.includes('busy')
-        ? 'mic-busy'
-        : 'mic-blocked';
+      // Mic error: check if it's a MicError with code property
+      let kind: 'mic-blocked' | 'mic-busy' = 'mic-blocked';
+      if (error && typeof error === 'object' && 'code' in error) {
+        const code = (error as { code: string }).code;
+        if (code === 'busy') {
+          kind = 'mic-busy';
+        }
+      }
       this.emit('error', { kind });
     }
   }

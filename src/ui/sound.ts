@@ -33,6 +33,13 @@ export async function initAudio(): Promise<void> {
 }
 
 /**
+ * Get the audio context (or null if initAudio hasn't been called yet).
+ */
+export function getAudioCtx(): AudioContext | null {
+  return ctx;
+}
+
+/**
  * Set calm mode on/off.
  * Calm mode reduces volume to 0.55.
  */

@@ -1,6 +1,6 @@
 import { useI18n } from './i18n/use-i18n';
 
-type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer';
+type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer' | 'ghost' | 'player';
 
 export function Title({ navigate }: { navigate: (s: Screen) => void }) {
   const { t, lang, setLang } = useI18n();

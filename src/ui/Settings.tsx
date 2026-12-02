@@ -2,7 +2,7 @@ import { useState, useEffect } from 'preact/hooks';
 import { useI18n } from './i18n/use-i18n';
 import { loadSettings } from './settings';
 
-type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer';
+type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer' | 'ghost' | 'player';
 
 export function Settings({ navigate }: { navigate: (s: Screen) => void }) {
   const { t, lang, setLang } = useI18n();

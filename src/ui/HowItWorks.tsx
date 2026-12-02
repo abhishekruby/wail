@@ -4,7 +4,7 @@ import { runDemo, type DemoResult } from '../app/explainer-demo.js';
 import { GgwaveModem } from '../modem/index.js';
 import { loadSettings } from './settings.js';
 
-type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer';
+type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer' | 'ghost' | 'player';
 
 export function HowItWorks({ navigate }: { navigate: (s: Screen) => void }) {
   const { t, lang } = useI18n();

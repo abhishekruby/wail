@@ -6,8 +6,10 @@ import { Settings } from './Settings';
 import { HowItWorks } from './HowItWorks';
 import { PlayWithFriends } from './PlayWithFriends';
 import { PlayAlone } from './PlayAlone';
+import { GhostScreen } from './GhostScreen';
+import { PlayerScreen } from './PlayerScreen';
 
-type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer';
+type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer' | 'ghost' | 'player';
 
 export function App() {
   const [screen, setScreen] = useState<Screen>('title');
@@ -43,6 +45,19 @@ export function App() {
       {screen === 'alone' && (
         <div class="layer on">
           <PlayAlone key={gameId} navigate={navigate} />
+        </div>
+      )}
+
+      {/* Multiplayer screens */}
+      {screen === 'ghost' && (
+        <div class="layer on">
+          <GhostScreen navigate={navigate} />
+        </div>
+      )}
+
+      {screen === 'player' && (
+        <div class="layer on">
+          <PlayerScreen navigate={navigate} />
         </div>
       )}
 
