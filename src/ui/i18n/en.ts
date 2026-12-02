@@ -106,6 +106,7 @@ export interface Strings {
 
   hushTitle: string;
   hushSubtitle: string;
+  curseSubtitle: string; // FR9.3: Curse feedback
   curseBtnLabel: string;
 
   revealHuman: string;
@@ -337,6 +338,7 @@ export const en: Strings = {
 
   hushTitle: "🤫 HUSH",
   hushSubtitle: "Stay silent while the Ghost speaks",
+  curseSubtitle: "You cursed the Ghost's voice. Nearby clues are lost.", // FR9.3
   curseBtnLabel: "Curse",
 
   revealHuman: "HUMAN",

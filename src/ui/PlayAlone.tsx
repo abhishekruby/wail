@@ -303,6 +303,8 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
       });
 
       controller.on('end', (e) => {
+        // FR9.4: Clear vote arrows when end screen arrives
+        tableRef.current?.clearArrows();
         setWinner(e.winner);
         setGameResult(e.stats);
         setPhase('end');

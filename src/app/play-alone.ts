@@ -99,22 +99,28 @@ export class PlayAloneController {
     }
     this.state = result.state;
 
-    // Apply forceRole if specified.
+    // Apply forceRole if specified (FR9.1).
+    // Swap seat 0's role with a seat that has the forced role, ensuring exactly one Possessed.
     if (this.options.forceRole) {
       const roles = [...this.state.roles];
       if (this.options.forceRole === 'possessed') {
-        // Swap human with a Living bot.
-        const livingBotIdx = roles.findIndex((r, i) => i > 0 && r === 'Living');
-        if (livingBotIdx !== -1) {
-          roles[0] = 'Possessed';
-          roles[livingBotIdx] = 'Living';
+        // Find a seat that is Possessed (may be seat 0 already).
+        const possessedIdx = roles.findIndex((r) => r === 'Possessed');
+        if (possessedIdx !== -1 && possessedIdx !== 0) {
+          // Swap seat 0 with the Possessed seat.
+          const temp = roles[0]!;
+          roles[0] = roles[possessedIdx]!;
+          roles[possessedIdx] = temp;
         }
       } else {
-        // Swap human with a Possessed bot.
-        const possessedBotIdx = roles.findIndex((r, i) => i > 0 && r === 'Possessed');
-        if (possessedBotIdx !== -1) {
-          roles[0] = 'Living';
-          roles[possessedBotIdx] = 'Possessed';
+        // forceRole === 'human', so seat 0 must be Living.
+        // Find a seat that is Living (may be seat 0 already).
+        const livingIdx = roles.findIndex((r) => r === 'Living');
+        if (livingIdx !== -1 && livingIdx !== 0) {
+          // Swap seat 0 with the Living seat.
+          const temp = roles[0]!;
+          roles[0] = roles[livingIdx]!;
+          roles[livingIdx] = temp;
         }
       }
       this.state = { ...this.state, roles };
@@ -398,27 +404,6 @@ export class PlayAloneController {
       this.curseUsed = true;
     }
 
-    // Decide cursed status for this round.
-    const cursed = botCurses || (this.curseUsed && !this.wasCursed && this.state.roles[0] === 'Possessed');
-    if (cursed && !this.wasCursed) {
-      this.wasCursed = true;
-    }
-
-    // Cursed seats: curser-1, curser, curser+1 (wrapping, alive only).
-    const cursedSeats: number[] = [];
-    if (cursed) {
-      const candidates = [
-        (this.curser + 4) % 5,
-        this.curser,
-        (this.curser + 1) % 5,
-      ];
-      for (const s of candidates) {
-        if (!this.state.banished.has(s)) {
-          cursedSeats.push(s);
-        }
-      }
-    }
-
     // Human's clues.
     let humanClues: HushClue[] = [];
 
@@ -443,24 +428,6 @@ export class PlayAloneController {
       } else {
         humanClues = [won ? humanClueData.clear : humanClueData.foggy];
       }
-    }
-
-    // Bots get their clues.
-    for (let i = 1; i < 5; i++) {
-      if (!this.state.banished.has(i)) {
-        const botClues = clues.get(i)!;
-        const botClue = won ? botClues.clear : botClues.foggy;
-
-        // Bots in cursed seats do NOT read their clue.
-        if (!cursedSeats.includes(i)) {
-          this.bots.readClue(i, botClue);
-        }
-      }
-    }
-
-    // Bots raise suspicion of cursed seats.
-    if (cursed && cursedSeats.length > 0) {
-      this.bots.cursed(cursedSeats, 0.5);
     }
 
     // Store human's clues for later reference.
@@ -491,20 +458,64 @@ export class PlayAloneController {
       }
     }
 
-    // Mix curse noise if seat 0 is cursed.
     let finalAudio = this.concatenateAudio(audioChunks);
-    const seat0Cursed = cursedSeats.includes(0);
-    if (seat0Cursed) {
+
+    // Apply bot curse noise if bot cursed.
+    if (botCurses) {
       finalAudio = this.addCurseNoise(finalAudio);
     }
 
-    // Emit hush-start with samples.
+    // Emit hush-start with samples (UI might call curse() during this).
     this.emit('hush-start', { samples: finalAudio, sampleRate: SAMPLE_RATE });
 
     // Fix bug 6: Wait for the broadcast's real duration, never divided by 8.
     // The ?fast flag only shortens game timers, not the Ghost's voice.
+    // During this wait, the UI might call curse() if the human is Possessed.
     const broadcastDuration = (finalAudio.length / SAMPLE_RATE) * 1000;
     await this.options.wait(broadcastDuration);
+
+    // FR9.2: Check if human cursed during the broadcast.
+    const humanCursed = this.curseUsed && this.state.roles[0] === 'Possessed' && !this.wasCursed;
+    if (humanCursed) {
+      this.wasCursed = true;
+      // Apply curse noise to the signal before decoding.
+      finalAudio = this.addCurseNoise(finalAudio);
+    }
+
+    // Decide cursed status for this round.
+    const cursed = botCurses || humanCursed;
+
+    // Cursed seats: curser-1, curser, curser+1 (wrapping, alive only).
+    const cursedSeats: number[] = [];
+    if (cursed) {
+      const candidates = [
+        (this.curser + 4) % 5,
+        this.curser,
+        (this.curser + 1) % 5,
+      ];
+      for (const s of candidates) {
+        if (!this.state.banished.has(s)) {
+          cursedSeats.push(s);
+        }
+      }
+    }
+
+    // Bots in cursed seats do NOT read their clue.
+    for (let i = 1; i < 5; i++) {
+      if (!this.state.banished.has(i)) {
+        const botClues = clues.get(i)!;
+        const botClue = won ? botClues.clear : botClues.foggy;
+
+        if (!cursedSeats.includes(i)) {
+          this.bots.readClue(i, botClue);
+        }
+      }
+    }
+
+    // Bots raise suspicion of cursed seats.
+    if (cursed && cursedSeats.length > 0) {
+      this.bots.cursed(cursedSeats, 0.5);
+    }
 
     // Decode the audio.
     const reassembler = createReassembler();
@@ -544,7 +555,7 @@ export class PlayAloneController {
     this.emit('clue-ready', {
       clues: receivedClues,
       won,
-      cursed: seat0Cursed,
+      cursed: cursedSeats.includes(0),
     });
 
     // Wait for UI to acknowledge (HoldToSee onDone).

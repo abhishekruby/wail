@@ -500,6 +500,62 @@ Third browser play-test (Chrome 1568×765, ?fast&role=possessed) found 7 issues;
      - `.chat`: font-size 16px, max-height for 4 lines, scrollbar hidden
      - `.msg b`: font-weight 700 for bold speaker names
 
+### 29. ✅ Play-test round 4 fixes (FR9, Dec 2, 2026)
+
+**Files:** `src/app/play-alone.ts`, `tests/app/R26.play-alone.test.ts`, `src/ui/PlayAlone.tsx`, `src/ui/HushOverlay.tsx`, `src/ui/play-alone.css`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`  
+**Requirements:** FR9.1–FR9.4
+
+Browser play-test with `?fast&role=possessed` found 4 issues:
+
+1. **TWO POSSESSED:** `forceRole 'possessed'` sets `roles[0]='Possessed'` and then sets a Living bot to 'Living' (a no-op), so the bot that was Possessed stays Possessed (the end screen listed You and Lena as POSSESSED, and the night ended after one vote). Fix: when forcing, swap seat 0's role with a seat that has the forced role, so there is always exactly one Possessed. Same for `forceRole 'human'`. Add a property test over many seeds: for `forceRole` undefined, 'human' and 'possessed', exactly one seat is Possessed and seat 0 has the forced role.
+
+2. **THE HUMAN CURSER KEPT THEIR CLUE:** after I tapped Curse during the hush, I still received a clue. Doc 12: the curser and both ring neighbors lose their clue. When seat 0 curses, seats 4, 0 and 1 are cursed; seat 0's clue must be lost by the real modem failure (noise over the whole broadcast) as for a bot curse. Make sure `curse()` during the broadcast is applied before the receiver decodes (the controller decodes after the broadcast wait). Add a test: `forceRole 'possessed'`, call `curse()` on 'hush-start', and assert that round's `clue-ready` has no clues and `cursed: true`.
+
+3. **NO CURSE FEEDBACK:** after tapping Curse nothing visible happens. On tap: the HUSH overlay glitches (a short CSS glitch/shake, skipped in calm mode), the subtitle changes to a line like 'You cursed the Ghost's voice. Nearby clues are lost.' (en + hi), and the phone vibrates.
+
+4. **END SCREEN:** vote arrows and counts stay drawn over the end screen; clear them (`table.clearArrows()`) when 'end' arrives.
+
+
+
+**Files:** `src/ui/play-alone.css`, `src/ui/clue-text.ts` (new), `src/ui/PlayAlone.tsx`, `src/ui/CluePanel.tsx`, `src/ui/HoldToSee.tsx`, `src/ui/RevealScreen.tsx`, `src/app/play-alone.ts`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`, `tests/app/R26.play-alone.test.ts`  
+**Requirements:** FR8.1–FR8.7
+
+Third browser play-test (Chrome 1568×765, ?fast&role=possessed) found 7 issues; all fixed:
+
+1. ✅ **Voting impossible with mouse** (FR8.1): `.pick-overlay { pointer-events: none; }` allows clicks through to tags; tags have z-index 26 above overlay's 25.
+   - Changed `src/ui/play-alone.css`: `.pick-overlay` now has `pointer-events: none` and hint text has `pointer-events: auto`
+
+2. ✅ **One clue formatter** (FR8.2): Created `src/ui/clue-text.ts` with one `export function clueText(clue, names, t)` (seat 0 = t.you).
+   - Created `src/ui/clue-text.ts`: unified formatter using name templates from en/hi
+   - Updated `src/ui/CluePanel.tsx`: imports and uses `clueText`, accepts `names` prop
+   - Updated `src/ui/HoldToSee.tsx`: imports and uses `clueText`, accepts `names` prop
+   - Updated `src/ui/PlayAlone.tsx`: removed duplicate formatters, passes `names` to both components
+
+3. ✅ **Bot line variety wired** (FR8.3): `formatLine` now uses `*Variants` arrays, picks with seeded RNG, never repeats same phrasing twice in a row.
+   - Updated `src/ui/PlayAlone.tsx`: added `botRng` and `lastVariantIndex` refs, `formatLine` uses `pickVariant` helper with RNG
+   - Bot lines now show variety: 4+ phrasings per line kind, picked randomly but never repeating
+
+4. ✅ **Reveal acknowledge gate** (FR8.4): RevealScreen plays cinematic for minimum 3 s, then calls `onDone()` → `controller.acknowledge()`.
+   - Updated `src/app/play-alone.ts`: added `'round-start'` event and acknowledge gate after `'reveal'` emission
+   - Updated `src/ui/RevealScreen.tsx`: tracks start time, ensures minimum 3000ms duration before calling `onDone()`
+   - Updated `src/ui/PlayAlone.tsx`: reveal handler calls `controller.acknowledge()` in `onDone`
+   - Updated `tests/app/R26.play-alone.test.ts`: all test cases auto-acknowledge 'reveal' event
+
+5. ✅ **Round clean-up** (FR8.5): At start of each round, `'round-start'` event emitted; UI clears arrows; bots call `newRound()`.
+   - Updated `src/app/play-alone.ts`: emits `'round-start'` and calls `this.bots.newRound()` at start of each round
+   - Updated `src/ui/PlayAlone.tsx`: handles `'round-start'` event and calls `tableRef.current?.clearArrows()`
+
+6. ✅ **?fast doesn't shorten Ghost's voice** (FR8.6): Broadcast wait uses `this.options.wait(broadcastDuration)` directly, never divided by 8.
+   - Updated `src/app/play-alone.ts`: line 503 changed from `await this.wait(broadcastDuration)` to `await this.options.wait(broadcastDuration)` with comment explaining ?fast only affects game timers
+
+7. ✅ **Readability** (FR8.7): Step bar 15px with green underline; chat 16px on var(--panel) with blur, last 4 lines; clue panel 16px; status 16px green.
+   - Updated `src/ui/play-alone.css`: 
+     - `.step`: font-size 15px, `.step.on::after` adds 3px green underline
+     - `.status`: font-size 16px, color var(--green), max-width 420px
+     - `.clue-panel`: font-size 16px, padding 10px 14px
+     - `.chat`: font-size 16px, max-height for 4 lines, scrollbar hidden
+     - `.msg b`: font-weight 700 for bold speaker names
+
 **Files:** `src/ui/play-alone.css`, `src/app/play-alone.ts`, `tests/app/R26.play-alone.test.ts`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`  
 **Requirements:** FR7.1–FR7.4
 

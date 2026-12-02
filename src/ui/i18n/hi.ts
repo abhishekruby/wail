@@ -147,6 +147,7 @@ export const hi: Strings = {
 
   hushTitle: "🤫 चुप",
   hushSubtitle: "जब भूत बोले तो चुप रहो",
+  curseSubtitle: "तुमने भूत की आवाज़ पर शाप डाला। पास वाले सुराग खो गए।", // FR9.3
   curseBtnLabel: "शाप",
 
   revealHuman: "इंसान",

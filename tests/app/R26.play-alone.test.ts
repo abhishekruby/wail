@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import fc from 'fast-check';
 import { PlayAloneController } from '../../src/app/play-alone.js';
 import { seededRNG } from '../../src/game/rng.js';
 
@@ -338,5 +339,111 @@ describe('R26: Play alone integration', () => {
         break;
       }
     }
+  }, 60_000);
+
+  it('forceRole ensures exactly one Possessed and seat 0 has forced role (FR9.1)', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 0, max: 1_000_000 }), async (seed) => {
+        for (const forceRole of [undefined, 'human', 'possessed'] as const) {
+          const rng = seededRNG(seed);
+          const controller = new PlayAloneController({
+            rng,
+            wait: () => Promise.resolve(),
+            fast: false,
+            forceRole,
+          });
+
+          autoAck(controller);
+
+          let roles: string[] = [];
+          let myRole: string = '';
+
+          // Create promise that resolves when roles-assigned fires
+          const rolesPromise = new Promise<void>((resolve) => {
+            controller.on('roles-assigned', (e) => {
+              roles = e.roles;
+              myRole = e.myRole;
+              resolve();
+            });
+          });
+
+          controller.on('challenge-start', () => {
+            setTimeout(() => controller.submitChallenge(true), 5);
+          });
+
+          controller.on('vote-start', () => {
+            setTimeout(() => controller.submitVote(1), 5);
+          });
+
+          // Start and wait for roles-assigned event
+          const promise = controller.start();
+          await rolesPromise;
+          controller.dispose();
+
+          // Check invariants
+          const possessedCount = roles.filter((r) => r === 'Possessed').length;
+          expect(possessedCount).toBe(1); // Exactly one Possessed
+
+          if (forceRole === 'possessed') {
+            expect(myRole).toBe('Possessed'); // Seat 0 is Possessed
+          } else if (forceRole === 'human') {
+            expect(myRole).toBe('Living'); // Seat 0 is Living
+          }
+          // If forceRole is undefined, myRole can be anything but still exactly 1 Possessed
+        }
+      }),
+      { numRuns: 20 }
+    );
+  }, 120_000);
+
+  it('human curser loses their clue (FR9.2)', async () => {
+    const rng = seededRNG(999);
+    const controller = new PlayAloneController({
+      rng,
+      wait: () => Promise.resolve(),
+      fast: false,
+      forceRole: 'possessed',
+    });
+
+    autoAck(controller);
+
+    let curseWasCalled = false;
+    let clueReadyReceived = false;
+    let cluesCount = 0;
+    let cursedFlag = false;
+
+    // Create promise that resolves when clue-ready fires
+    const clueReadyPromise = new Promise<void>((resolve) => {
+      controller.on('clue-ready', (e) => {
+        clueReadyReceived = true;
+        cluesCount = e.clues.length;
+        cursedFlag = e.cursed;
+        resolve();
+      });
+    });
+
+    controller.on('hush-start', () => {
+      // Call curse() during the broadcast
+      controller.curse();
+      curseWasCalled = true;
+    });
+
+    controller.on('challenge-start', () => {
+      setTimeout(() => controller.submitChallenge(true), 10);
+    });
+
+    controller.on('vote-start', () => {
+      setTimeout(() => controller.submitVote(1), 10);
+    });
+
+    // Start and wait for clue-ready event
+    const promise = controller.start();
+    await clueReadyPromise;
+    controller.dispose();
+
+    expect(curseWasCalled).toBe(true);
+    expect(clueReadyReceived).toBe(true);
+    expect(cluesCount).toBe(0); // No clues (curser loses their clue)
+    expect(cursedFlag).toBe(true); // Cursed flag is true
   }, 60_000);
 });

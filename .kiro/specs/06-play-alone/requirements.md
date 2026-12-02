@@ -524,6 +524,19 @@ interface Progress {
 - Judges see this first. The first 30 seconds decide if they keep playing.
 
 
+### FR9: Play-test round 4 fixes (Dec 2, 2026, Task 29)
+
+**FR9.1 (Two Possessed bug):** When `forceRole` is specified, `src/app/play-alone.ts` SHALL swap seat 0's role with a seat that actually has the forced role, ensuring exactly one Possessed remains. Add a property test over many seeds: for `forceRole` undefined, 'human', and 'possessed', exactly one seat is Possessed and seat 0 has the forced role (or any role if undefined).
+
+**FR9.2 (Curser loses their clue):** When seat 0 curses, seats 4, 0, and 1 are cursed (ring neighbors, wrapping). The curser's clue must be lost by the real modem failure (noise over the whole broadcast) as for a bot curse. `curse()` during the broadcast SHALL be applied before the receiver decodes (the controller decodes after the broadcast wait). Add a test: `forceRole 'possessed'`, call `curse()` on 'hush-start', assert that round's `clue-ready` has no clues and `cursed: true`.
+
+**FR9.3 (No Curse feedback):** On tapping Curse:
+- The HUSH overlay glitches (short CSS glitch/shake, skipped in calm mode)
+- The subtitle changes to a line like "You cursed the Ghost's voice. Nearby clues are lost." (en + hi)
+- The phone vibrates
+
+**FR9.4 (Vote arrows over end screen):** When 'end' event arrives, `src/ui/PlayAlone.tsx` SHALL call `table.clearArrows()` to clear all vote arrows.
+
 ### FR8: Play-test round 3 fixes (Dec 2, 2026, Task 28)
 
 **FR8.1:** `.pick-overlay` SHALL have `pointer-events: none` and no backdrop blur on name tags. `.tags` (the SVG overlay with name labels) SHALL have `z-index` above `.pick-overlay` (e.g., 26 vs 25). While picking (vote, accuse, defend, fake), tappable name tags SHALL be highlighted (glow, cursor pointer); banished seats and the human's own seat are not tappable.

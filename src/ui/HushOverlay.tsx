@@ -21,9 +21,11 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export function HushOverlay({ onVoice, possessed, curseUsed, calm, onCurse }: HushOverlayProps) {
   const { t } = useI18n();
   const [cursing, setCursing] = useState(false);
+  const [subtitle, setSubtitle] = useState('');
 
   useEffect(() => {
     vibrate(200);
+    setSubtitle(t.hushSubtitle);
     sleep(700).then(() => onVoice());
   }, []);
 
@@ -32,7 +34,15 @@ export function HushOverlay({ onVoice, possessed, curseUsed, calm, onCurse }: Hu
     setCursing(true);
     onCurse();
 
-    // Play ghost-like tones and glitch effect
+    // FR9.3: Curse feedback
+    // 1. Vibrate
+    vibrate(300);
+
+    // 2. Change subtitle
+    setSubtitle(t.curseSubtitle);
+
+    // 3. Glitch effect (skipped in calm mode)
+    // Play ghost-like tones
     if (!calm) {
       for (let i = 0; i < 3; i++) {
         await ghostVoice(16);
@@ -42,10 +52,10 @@ export function HushOverlay({ onVoice, possessed, curseUsed, calm, onCurse }: Hu
   };
 
   return (
-    <div class="layer on dim hush-overlay">
+    <div class={`layer on dim hush-overlay ${cursing && !calm ? 'glitch' : ''}`}>
       <div class="hush-content">
         <h1>{t.hushTitle}</h1>
-        <p>{t.hushSubtitle}</p>
+        <p>{subtitle}</p>
 
         {possessed && !curseUsed && onCurse && (
           <button class="btn curse-btn" onClick={handleCurse} disabled={cursing}>
