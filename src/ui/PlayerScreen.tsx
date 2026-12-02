@@ -23,6 +23,7 @@ import { EndScreen } from './EndScreen.js';
 import { StepBar } from './StepBar.js';
 import { GhostError } from './GhostError.js';
 import { loadSettings } from './settings.js';
+import { setGameActive } from './game-active.js';
 import './multiplayer.css';
 
 type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer' | 'ghost' | 'player';
@@ -65,6 +66,14 @@ export function PlayerScreen({ navigate }: PlayerScreenProps) {
     (k) => localStorage.getItem(k),
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
+
+  // Set game active flag on mount (FR7.6)
+  useEffect(() => {
+    setGameActive(true);
+    return () => {
+      setGameActive(false);
+    };
+  }, []);
 
   // Initialize
   useEffect(() => {

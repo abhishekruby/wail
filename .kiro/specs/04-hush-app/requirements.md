@@ -156,8 +156,8 @@ Build the HUSH app shell and foundation: screen routing, internationalization (E
 ### FR7: Offline PWA
 
 **FR7.1:** The app SHALL generate the web manifest via `vite-plugin-pwa` (already installed) with:
-- `registerType: 'autoUpdate'`
-- `injectRegister: 'auto'`
+- `registerType: 'prompt'`
+- `injectRegister: false`
 - `manifest` object with:
   - `name`: "HUSH"
   - `short_name`: "HUSH"
@@ -179,6 +179,8 @@ Build the HUSH app shell and foundation: screen routing, internationalization (E
 **FR7.4:** The service worker SHALL use `globPatterns: ['**/*.{svg,woff2,woff,png,wasm,js,css,html}']` to include all asset types.
 
 **FR7.5:** `index.html` SHALL NOT include a manual `<link rel="manifest">` tag; the plugin injects it automatically.
+
+**FR7.6:** The app SHALL use vite-plugin-pwa with `registerType: 'prompt'` to control when updates take effect. When the service worker detects a new version, the `onNeedRefresh` callback SHALL check if a game is active using `isGameActive()`. If no game is running, the app SHALL call `updateSW(true)` immediately to activate the new service worker and reload. If a game is running, the app SHALL poll `isGameActive()` every 1 second and call `updateSW(true)` once the game ends. The app SHALL check for updates every 60 minutes using the `onRegisteredSW` callback, calling `registration.update()` (not `updateSW(true)`). `skipWaiting` and `clientsClaim` SHALL NOT be used in the workbox config to prevent mid-game reloads.
 
 ### FR8: Accessibility
 

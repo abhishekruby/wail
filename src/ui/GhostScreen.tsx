@@ -19,6 +19,7 @@ import { StepBar } from './StepBar.js';
 import { EndScreen } from './EndScreen.js';
 import { GhostError } from './GhostError.js';
 import { loadSettings } from './settings.js';
+import { setGameActive } from './game-active.js';
 import './multiplayer.css';
 
 type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer' | 'ghost' | 'player';
@@ -57,6 +58,14 @@ export function GhostScreen({ navigate }: GhostScreenProps) {
   useEffect(() => {
     liveRef.current = { aliveCandles, banished };
   }, [aliveCandles, banished]);
+
+  // Set game active flag on mount (FR7.6)
+  useEffect(() => {
+    setGameActive(true);
+    return () => {
+      setGameActive(false);
+    };
+  }, []);
 
   // Initialize
   useEffect(() => {

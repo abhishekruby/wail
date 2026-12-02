@@ -9,8 +9,8 @@ export default defineConfig(({ mode }) => ({
     preact(),
     ...(mode === 'phone' ? [basicSsl()] : []),
     VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      registerType: 'prompt',
+      injectRegister: false,
       manifest: {
         name: 'HUSH',
         short_name: 'HUSH',
@@ -42,7 +42,8 @@ export default defineConfig(({ mode }) => ({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{svg,woff2,png,wasm,js,css,html}']
+        globPatterns: ['**/*.{svg,woff2,png,wasm,js,css,html}'],
+        cleanupOutdatedCaches: true
       }
     })
   ],

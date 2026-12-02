@@ -29,6 +29,7 @@ import { GhostError } from './GhostError.js';
 import { initAudio, playSamples, vibrate } from './sound.js';
 import { loadSettings } from './settings.js';
 import { clueText } from './clue-text.js';
+import { setGameActive } from './game-active.js';
 import './play-alone.css';
 
 type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer';
@@ -107,6 +108,14 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
   const removeToast = (id: number) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
+
+  // Set game active flag on mount (FR7.6)
+  useEffect(() => {
+    setGameActive(true);
+    return () => {
+      setGameActive(false);
+    };
+  }, []);
 
   // Initialize
   useEffect(() => {

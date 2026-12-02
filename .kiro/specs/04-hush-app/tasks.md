@@ -499,3 +499,17 @@ Rules:
 - No scratch files, do not run commands
 
 ---
+
+## 36. Fix: PWA update flow to prevent stale cache after deploy ✅
+
+**Files:** `vite.config.ts`, `tsconfig.json`, `src/main.tsx`, `src/ui/game-active.ts`, `src/ui/PlayAlone.tsx`, `src/ui/GhostScreen.tsx`, `src/ui/PlayerScreen.tsx`, `.kiro/specs/04-hush-app/requirements.md`, `.kiro/specs/04-hush-app/tasks.md`  
+**Requirement:** FR7.6 (offline PWA update flow)
+
+After a deploy, browsers that visited before see the OLD app from the service worker cache on the first load and only see the new version after a second reload. Fix with vite-plugin-pwa's own update flow:
+
+1. `vite.config.ts`: keep `registerType: 'autoUpdate'`, set `injectRegister: false`, and add `workbox: { ...existing, clientsClaim: true, skipWaiting: true, cleanupOutdatedCaches: true }`.
+2. `src/main.tsx`: import `{ registerSW }` from `'virtual:pwa-register'` and call `registerSW({ immediate: true })` so a new service worker takes over and the page reloads itself once when an update is found; also call the returned update function every 60 minutes while the page is open. Do not reload while a game is running: export a small flag from `src/ui/game-active.ts` (`setGameActive(boolean)`, `isGameActive()`) set by PlayAlone, GhostScreen and PlayerScreen on mount/unmount; when an update is ready during a game, wait until the game screen unmounts, then reload.
+3. `tsconfig.json`: add `'vite-plugin-pwa/client'` to `compilerOptions.types` so the virtual module type-checks.
+4. Add this as FR7.6 in `.kiro/specs/04-hush-app/requirements.md` and as a new numbered task (done) in its `tasks.md`.
+
+---
