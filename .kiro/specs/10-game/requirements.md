@@ -9,11 +9,11 @@ owner: Kiro
 
 ## Overview
 
-The game rules engine (`src/game/rules.ts` and `src/game/types.ts`) is a pure TypeScript module that runs the Séance game logic: role assignment, clue generation, player banishment, and win detection. It has no DOM, no Web Crypto, and no audio—just deterministic game state and logic runnable in Node.
+The game rules engine (`src/game/`) is a pure TypeScript module that runs the HUSH game logic: role assignment, clue generation, challenges, events, player banishment, dawn rule, win detection, XP and badges. It has no DOM, no Web Audio, no IndexedDB—just deterministic game state and logic runnable in Node.
 
 Randomness comes from an injected RNG so tests are deterministic and reproducible.
 
-## Functional requirements (source: R22, R23, R24, R25 in docs/planning/04-prd.md and rules in docs/planning/11-seance-game-design.md)
+## Functional requirements (source: R28–R32 in docs/planning/12-hush-game-design.md v5)
 
 ### R22: Assign roles
 
@@ -29,82 +29,129 @@ Randomness comes from an injected RNG so tests are deterministic and reproducibl
 - For 4–5 players: exactly 1 Possessed.
 - For 6–8 players: exactly 2 Possessed.
 - Never return 0 Possessed players.
-- All other players are Living.
+- All other players are Living. (Note: the UI shows "Human" via i18n, but types use 'Living'.)
 - Role assignment is random (uses injected `rng`).
 - Candle numbers are 0-based indices everywhere in this module; the UI shows candle + 1.
+- **Seats form a ring:** candle i sits between i-1 and i+1 (wrapping).
 
-### R23: Generate omens
+### R28: Challenges
 
-**Input:** `state` (game state with current roles and living players), `rng`
+**Input:** `challengeType` ('song' | 'knocks' | 'catch'), `challengeData` (depends on type), `playerInput`
 
-**Function:** `makeOmen(state, rng)`
+**Functions:** `checkSong()`, `checkKnocks()`, `checkCatch()` (details in design.md)
 
-**Output:** A `ReadonlyMap<number, Clue>` mapping candle indices to structured clues.
+**Output:** `true` on success, `false` on failure
 
-**Clue type:**
+**Rule:**
+- Each round, every player runs one challenge.
+- Three types: song (memory), knocks (listening), catch (speed).
+- Win → clear clue; lose → foggy clue.
+- Challenges rotate so no two consecutive rounds have the same first challenge type.
+
+### R29: Generate clues
+
+**Input:** `state` (game state), `receiver` (candle index), `rng`
+
+**Function:** `makeClues(state, receiver, rng)`
+
+**Output:** `{ clear: Clue; foggy: Clue }` for one player
+
+**Clue types (5 kinds):**
+- Clear clues: `human(a)`, `one-of(a, b)`, `next-to(a)`
+- Foggy clues: `one-of(a, b, c)`, `same-side(a, b)`
+
 ```typescript
 type Clue = 
-  | { kind: 'not-possessed'; candle: number }
-  | { kind: 'one-of-possessed'; a: number; b: number }
+  | { kind: 'human'; a: number }
+  | { kind: 'one-of'; ids: number[] }  // length 2 or 3
+  | { kind: 'next-to'; a: number }
+  | { kind: 'same-side'; a: number; b: number }
 ```
 
-Only these two clue shapes exist. Clues are encrypted and transmitted in ~3 bytes on air; the UI renders them as words.
+**Rules:**
+- A clue never names the receiver or a banished player.
+- **For Living receivers:** both clear and foggy clues are always true.
+- **For Possessed receivers:** each clue is false with about 55% chance (measured in spikes/hush-clues.ts), and still believable.
+- **"human" clues are rarer:** weight 0.35, as in spikes/hush-clues.ts (the reference implementation).
+- **Pairs and triples are always in ascending order:** reuse the existing `oneOf(a, b)` helper that returns `a < b ? { a, b } : { b, a }`.
+- Seats form a ring: "next-to" means the seats on either side, wrapping.
 
-**Rule:**
-- One clue per player still in the game (not yet banished).
-- **For Living players:** the clue is always factually true about the current roles.
-  - `'not-possessed'` names a Living candle still in the game.
-  - `'one-of-possessed'` names two different candles where at least one is Possessed still in the game.
-  - While `winner(state)` is null, both shapes are always possible for a Living receiver because at least one other Living and one Possessed remain.
-- **For Possessed players:** the clue uses the same two shapes and may be true or false (decided with `rng`).
-  - A false `'not-possessed'` clue names a Possessed candle (it protects a partner).
-  - A false `'one-of-possessed'` clue names two candles where both are Living (or other false combinations).
-- **Naming rule:** a clue never names the receiving candle (a player never sees their own candle number in their clue).
-- **Validity rule:** a clue never names a banished candle.
-- In `'one-of-possessed'`, the values `a` and `b` are always different.
-- In `'one-of-possessed'`, `a < b` always, so the order never reveals which candle is Possessed.
-- Clues are generated from the current game state (which players are still alive).
+### R30: Dawn
 
-### R24: Banish a player
+**Input:** `state` (after a vote), `voteCount` (optional, number of votes that have happened)
 
-**Input:** `state` (game state), `candle` (player index to banish)
+**Functions:** `winner(state, voteCount?)`, `isDawn(state, voteCount)`
 
-**Function:** `banish(state, candle)`
+**Output:** 
+- `winner`: `'living'`, `'possessed'`, or `null`
+- `isDawn`: `boolean` (true if dawn has arrived)
 
-**Output:**
-- On success: `{ ok: true; role: Role; state: GameState }` with the role of the banished player and updated state.
-- On error: `{ ok: false; error: string }` where error is exactly one of:
-  - `'unknown-candle'` (candle index out of range)
-  - `'already-banished'` (candle was already banished)
-
-**Rule:**
-- A banished player cannot be banished twice.
-- Banishing an already-banished player or an unknown candle returns a tagged error.
-- State must not be mutated; return a new state.
-- Never throw for bad input.
-
-### R25: Check for a winner
-
-**Input:** `state` (game state after one or more banishments)
-
-**Function:** `winner(state)`
-
-**Output:** One of `'living'`, `'possessed'`, or `null`.
-
-**Rule:**
+**Rule (5 players; 1 Possessed):**
 - **Living wins** (`'living'`): every Possessed player is banished.
-- **Possessed wins** (`'possessed'`): the number of Possessed players still in the game is greater than or equal to the number of Living players still in the game. The >= covers the equal case in the PRD.
+- **Possessed wins** (`'possessed'`): the number of Possessed >= the number of Living, OR when the second vote ends and a Possessed is still in the game (dawn).
 - **Game continues** (`null`): neither condition is met.
+- **Dawn:** when `voteCount >= 2` and at least one Possessed is still in the game and `state.playerCount === 5`, `isDawn` returns `true` and `winner` returns `'possessed'`.
+- **Backward compatibility:** calls with one argument (`winner(state)`) behave exactly as before (no dawn rule applied).
+- **Pure function:** `winner` never mutates `state`; it returns a string or null based on the current state and vote count.
+- **Other player counts (6–8, 2 Possessed):** need their own vote limit; simulate before shipping (out of scope for this spec version).
+
+### R31: Random events
+
+**Input:** `round` (1-based), `previousEvent` (the event from the last round, or null), `rng`
+
+**Function:** `pickEvent(round, previousEvent, rng)`
+
+**Output:** One of `'blackout'`, `'truth'`, `'double'`, `'silence'`, or `null`
+
+**Rule:**
+- **None in round 1.**
+- **At most one event per round** (may be null).
+- **Never the same event twice in a row.**
+- Events:
+  - `'blackout'`: one player gets no clue.
+  - `'truth'`: the Ghost tells everyone one Human.
+  - `'double'`: win the challenge, get two clear clues.
+  - `'silence'`: 10 seconds, nobody speaks, watch faces (UI-only rule; the event is returned, not enforced).
+
+### R32: XP and badges
+
+**Input:** `result` (game outcome with win/loss, challenges won, votes correct)
+
+**Functions:** 
+- `scoreGame(result)` returns XP gained
+- `levelFor(xp)` returns the current level for a total XP amount
+
+**Output:** XP number, level number
+
+**XP formula:**
+- 50 for playing a game
+- +120 for winning
+- +40 per challenge won
+- +60 per correct vote
+
+**Level formula:**
+- 300 XP per level (level 1 = 0–299 XP, level 2 = 300–599 XP, etc.)
+
+**Badges (rule written, storage is in ui/):**
+- **First win:** win once.
+- **Sharp eye:** vote correctly 5 times in a row.
+- **Master liar:** win as Possessed 3 times.
+- **Perfect memory:** win the song challenge 10 times.
+- **Ghost friend:** play 20 games.
 
 ## Property-based requirements
 
 | ID | Property | Test file |
 | --- | --- | --- |
-| G1 | For every player count 4–8: exactly the right number of Possessed, never 0, all roles valid, same seed produces same shuffle | `tests/game/R22.roles.prop.test.ts` |
-| G2 | For any game state: every clue given to a Living player is true; clues have correct Clue structure and never mention receiving or banished candles | `tests/game/R23.true-clues.prop.test.ts` |
-| G4 | For any sequence of valid banishments: the game ends within playerCount steps, and the winner matches the rules | `tests/game/R25.game-ends.prop.test.ts` |
+| G1 | For every player count 4–8: exactly the right number of Possessed, never 0, all roles valid, same seed produces same shuffle | `tests/game/R22.roles.prop.test.ts` (unchanged) |
+| G2 | For any game state: every clue given to a Living player is true; clues have correct Clue structure and never mention receiving or banished candles | `tests/game/R23.true-clues.prop.test.ts` (unchanged) |
+| G4 | For any sequence of valid banishments: the game ends within playerCount steps, and the winner matches the rules | `tests/game/R25.game-ends.prop.test.ts` (unchanged) |
+| R29 | Clue rules: never names receiver or banished player; Living receivers always get true clear and foggy clues; pairs and triples ascending | `tests/game/R29.clue-rules.prop.test.ts` (new, numRuns 300) |
+| R30 | Dawn rule: with 5 players, after the second vote with a Possessed still in, winner(state, 2) returns 'possessed' and isDawn(state, 2) returns true | `tests/game/R30.dawn.prop.test.ts` (new, numRuns 300) |
+| R31 | Events: none in round 1, at most one per round, never the same as previous | `tests/game/R31.events.prop.test.ts` (new, numRuns 300) |
+| R32 | XP and levels: formula exact; level never goes down as XP grows | `tests/game/R32.xp.prop.test.ts` (new, numRuns 300) |
 
-Property tests run with `numRuns: 200` or more to ensure high coverage.
+Property tests run with `numRuns: 300` or more to ensure high coverage.
 
 ## Constraints
 
@@ -121,4 +168,5 @@ Property tests run with `numRuns: 200` or more to ensure high coverage.
 - UI rendering (spec 08).
 - Audio modem and codec (specs 01, 02).
 - Late-joiner broadcasts (spec 05).
-- Solo demo bot logic (spec 08).
+- Multiplayer controllers (spec 11).
+- The Curse (R36): implemented in `src/app/` and `src/ui/`, not in pure game rules.
