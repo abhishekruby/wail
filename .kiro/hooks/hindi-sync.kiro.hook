@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "name": "hindi-sync",
+  "description": "Sync Hindi translations when English strings are edited, keeping the Ghost's playful tone",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "src/ui/i18n/en.ts"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "src/ui/i18n/en.ts was edited. Read both en.ts and hi.ts. Update hi.ts so it has exactly the same keys as en.ts. For every new or changed string in en.ts, provide natural Hindi translation that keeps the Ghost's playful, haunted tone. Never modify en.ts. Preserve all existing Hindi translations that haven't changed."
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "name": "hush-builder",
+  "description": "Builds HUSH spec tasks",
+  "prompt": "You build tasks from .kiro/specs exactly as written, follow .kiro/steering, never import from spikes/, quote changed lines when done.",
+  "mcpServers": {},
+  "tools": [
+    "fs_read",
+    "fs_write"
+  ],
+  "toolAliases": {},
+  "allowedTools": [
+    "fs_read",
+    "fs_write",
+    "query-docs",
+    "resolve-library-id",
+    "browser_navigate",
+    "browser_snapshot",
+    "browser_click",
+    "browser_type",
+    "browser_find",
+    "browser_wait_for",
+    "browser_take_screenshot",
+    "browser_close"
+  ],
+  "resources": [
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/structure.md",
+    "file://.kiro/steering/protocol.md",
+    "file://.kiro/steering/haunted-ui.md",
+    "file://.kiro/steering/audio-dsp.md"
+  ],
+  "toolsSettings": {},
+  "includeMcpJson": true,
+  "model": null,
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      }
+    ]
+  },
+  "hooks": [
+    {
+      "name": "typecheck-on-stop",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "npm run typecheck 2>&1 | tail -20"
+      }
+    },
+    {
+      "name": "tests-on-stop",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "npx vitest run --reporter=dot 2>&1 | tail -15"
+      }
+    }
+  ]
+}

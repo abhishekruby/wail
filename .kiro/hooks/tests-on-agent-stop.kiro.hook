@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "tests-on-agent-stop",
+  "description": "Run all tests when the agent stops",
+  "version": "1",
+  "when": {
+    "type": "agentStop"
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "npm test"
+  }
+}

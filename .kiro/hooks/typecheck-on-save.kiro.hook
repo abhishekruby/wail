@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "name": "typecheck-on-save",
+  "description": "Run TypeScript type checking when any source file is edited",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "src/**/*.ts",
+      "src/**/*.tsx"
+    ]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "npm run typecheck"
+  }
+}

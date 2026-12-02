@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "name": "protocol-tests-on-save",
+  "description": "Run protocol, pipeline and game tests when their source files are edited",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "src/protocol/**/*.ts",
+      "src/pipeline/**/*.ts",
+      "src/game/**/*.ts"
+    ]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "npx vitest run tests/protocol tests/pipeline tests/game"
+  }
+}

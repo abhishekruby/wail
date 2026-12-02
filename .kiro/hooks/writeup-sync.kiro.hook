@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "writeup-sync",
+  "description": "Add a line to docs/kiro-writeup.md documenting which spec changed and what changed (manual trigger only)",
+  "version": "1",
+  "when": {
+    "type": "userTriggered"
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A spec file in .kiro/specs/ has changed. Read the file, identify what changed compared to the previous version (use git diff if available), and add one concise line to docs/kiro-writeup.md documenting: which spec file changed and what the change was. Format: '- [spec-name]: brief description of change'. Append to the appropriate section in the writeup."
+  }
+}

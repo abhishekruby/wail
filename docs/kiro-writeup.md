@@ -59,6 +59,10 @@ Six steering files, split by when Kiro needs them:
 
 ## Agent hooks and what they automated *(after Dec 1)*
 
+**How the hooks were made (Dec 2):** Kiro CLI wrote all 5 IDE hooks and the `hush-builder` CLI agent from one prompt. Its first IDE hook files used a schema the IDE rejects (`version` as a number, `when.fileEdited` instead of `when.type`, `then` as a list). We read the real schema from the installed Kiro IDE's own validator, gave it to Kiro, and Kiro rewrote all 5 files; a script then checked each against the validator's rules. The CLI agent's stop hooks also used an old format; Claude Code changed them to the current `{name, trigger, action}` list from the Kiro docs, and `kiro-cli agent validate` passed. Lesson: check generated config against the tool that reads it.
+
+The CLI builder agent (`.kiro/agents/hush-builder.json`) runs typecheck and the test suite every time Kiro stops, so each build task ends with its own results.
+
 | Hook | Trigger | What it caught or saved |
 | --- | --- | --- |
 | Protocol tests on save | save in `src/protocol`, `src/pipeline`, `src/game` | |
