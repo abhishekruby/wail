@@ -4,7 +4,7 @@ Each task is numbered and specifies the files it touches and the requirement it 
 
 ---
 
-## 1. Set up theme and global styles
+## 1. Set up theme and global styles ✅
 
 **Files:** `src/ui/theme.css`  
 **Requirement:** FR6 (HUSH branding and look), FR8 (accessibility)
@@ -18,7 +18,7 @@ Create `src/ui/theme.css` with:
 
 ---
 
-## 2. Update index.html with HUSH branding and icon links
+## 2. Update index.html with HUSH branding and icon links ✅
 
 **Files:** `index.html`  
 **Requirement:** FR6 (branding, relative paths)
@@ -35,7 +35,7 @@ Update `index.html`:
 
 ---
 
-## 3. Configure vite-plugin-pwa with generated manifest
+## 3. Configure vite-plugin-pwa with generated manifest ✅
 
 **Files:** `vite.config.ts`  
 **Requirement:** FR7 (offline PWA), FR6 (relative paths)
@@ -55,7 +55,7 @@ Update `vite.config.ts`:
 
 ---
 
-## 4. Create i18n Strings type and English strings
+## 4. Create i18n Strings type and English strings ✅
 
 **Files:** `src/ui/i18n/en.ts`  
 **Requirement:** FR2 (internationalization)
@@ -71,7 +71,7 @@ Create `src/ui/i18n/en.ts` with:
 
 ---
 
-## 5. Create Hindi strings with natural translations
+## 5. Create Hindi strings with natural translations ✅
 
 **Files:** `src/ui/i18n/hi.ts`  
 **Requirement:** FR2 (internationalization)
@@ -86,7 +86,7 @@ Create `src/ui/i18n/hi.ts` with:
 
 ---
 
-## 6. Create i18n context and hook
+## 6. Create i18n context and hook ✅
 
 **Files:** `src/ui/i18n/use-i18n.ts`  
 **Requirement:** FR2 (internationalization)
@@ -101,7 +101,7 @@ Create `src/ui/i18n/use-i18n.ts` with:
 
 ---
 
-## 7. Create ghost-errors pure logic module
+## 7. Create ghost-errors pure logic module ✅
 
 **Files:** `src/ui/ghost-errors.ts`  
 **Requirement:** FR3 (Ghost-voiced errors, R33), TR2
@@ -113,7 +113,7 @@ Create `src/ui/ghost-errors.ts` with:
 
 ---
 
-## 8. Create settings pure logic module
+## 8. Create settings pure logic module ✅
 
 **Files:** `src/ui/settings.ts`  
 **Requirement:** FR5 (settings), TR3
@@ -128,7 +128,7 @@ Create `src/ui/settings.ts` with:
 
 ---
 
-## 9. Create App component with routing
+## 9. Create App component with routing ✅
 
 **Files:** `src/ui/App.tsx`  
 **Requirement:** FR1 (app shell and routing)
@@ -141,7 +141,7 @@ Create `src/ui/App.tsx` with:
 
 ---
 
-## 10. Update main.tsx to render App and import fonts
+## 10. Update main.tsx to render App and import fonts ✅
 
 **Files:** `src/main.tsx`  
 **Requirement:** FR6 (fonts)
@@ -154,7 +154,7 @@ Update `src/main.tsx`:
 
 ---
 
-## 11. Create Title screen
+## 11. Create Title screen ✅
 
 **Files:** `src/ui/Title.tsx`  
 **Requirement:** FR1 (app shell)
@@ -171,7 +171,7 @@ CSS classes to match design reference in `spikes/feel.html`.
 
 ---
 
-## 12. Create How to play screen
+## 12. Create How to play screen ✅
 
 **Files:** `src/ui/HowToPlay.tsx`  
 **Requirement:** FR1 (app shell)
@@ -185,7 +185,7 @@ Create `src/ui/HowToPlay.tsx` with:
 
 ---
 
-## 13. Create Settings screen
+## 13. Create Settings screen ✅
 
 **Files:** `src/ui/Settings.tsx`  
 **Requirement:** FR5 (settings)
@@ -201,7 +201,7 @@ Create `src/ui/Settings.tsx` with:
 
 ---
 
-## 14. Create How does the Ghost talk? explainer
+## 14. Create How does the Ghost talk? explainer ✅
 
 **Files:** `src/ui/HowItWorks.tsx`  
 **Requirement:** FR4 (explainer, R34)
@@ -216,7 +216,7 @@ Create `src/ui/HowItWorks.tsx` with:
 
 ---
 
-## 15. Create PlayWithFriends placeholder
+## 15. Create PlayWithFriends placeholder ✅
 
 **Files:** `src/ui/PlayWithFriends.tsx`  
 **Requirement:** FR1 (app shell)
@@ -228,7 +228,7 @@ Create `src/ui/PlayWithFriends.tsx` with:
 
 ---
 
-## 16. Create PlayAlone placeholder
+## 16. Create PlayAlone placeholder ✅
 
 **Files:** `src/ui/PlayAlone.tsx`  
 **Requirement:** FR1 (app shell)
@@ -240,7 +240,7 @@ Create `src/ui/PlayAlone.tsx` with:
 
 ---
 
-## 17. Create GhostError component
+## 17. Create GhostError component ✅
 
 **Files:** `src/ui/GhostError.tsx`  
 **Requirement:** FR3 (Ghost-voiced errors, R33)
@@ -255,7 +255,7 @@ Create `src/ui/GhostError.tsx` with:
 
 ---
 
-## 18. Add screen routing CSS
+## 18. Add screen routing CSS ✅
 
 **Files:** `src/ui/theme.css`  
 **Requirement:** FR1 (screen routing)
@@ -268,7 +268,7 @@ Add CSS for `.layer` class:
 
 ---
 
-## 19. Add button and interactive element styles
+## 19. Add button and interactive element styles ✅
 
 **Files:** `src/ui/theme.css`  
 **Requirement:** FR8 (accessibility)
@@ -282,7 +282,7 @@ Add CSS for buttons and interactive elements:
 
 ---
 
-## 20. Add typography and layout styles
+## 20. Add typography and layout styles ✅
 
 **Files:** `src/ui/theme.css`  
 **Requirement:** FR6 (branding), FR8 (accessibility)
@@ -296,7 +296,7 @@ Add CSS for:
 
 ---
 
-## 21. Add slide and card styles
+## 21. Add slide and card styles ✅
 
 **Files:** `src/ui/theme.css`  
 **Requirement:** FR1 (How to play), FR4 (explainer)
@@ -310,7 +310,7 @@ Add CSS for:
 
 ---
 
-## 22. Add placeholder screen styles
+## 22. Add placeholder screen styles ✅
 
 **Files:** `src/ui/theme.css`  
 **Requirement:** FR1 (placeholders)
@@ -320,7 +320,7 @@ Add CSS for:
 
 ---
 
-## 23. Add settings screen styles
+## 23. Add settings screen styles ✅
 
 **Files:** `src/ui/theme.css`  
 **Requirement:** FR5 (settings)
@@ -332,7 +332,7 @@ Add CSS for:
 
 ---
 
-## 24. Write i18n key parity test
+## 24. Write i18n key parity test ✅
 
 **Files:** `tests/ui/R37.i18n-keys.prop.test.ts`  
 **Requirement:** TR1 (i18n key parity, R37)
@@ -347,7 +347,7 @@ Use recursive key checking as shown in design.md test strategy.
 
 ---
 
-## 25. Write ghost-errors logic test
+## 25. Write ghost-errors logic test ✅
 
 **Files:** `tests/ui/R33.ghost-errors.test.ts`  
 **Requirement:** TR2 (Ghost error logic, R33)
@@ -359,7 +359,7 @@ Create unit tests:
 
 ---
 
-## 26. Write settings logic test
+## 26. Write settings logic test ✅
 
 **Files:** `tests/ui/R37.settings.test.ts`  
 **Requirement:** TR3 (settings logic, R37)

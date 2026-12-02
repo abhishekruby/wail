@@ -2,11 +2,11 @@
  * Three.js haunted séance table scene (R38.1, R38.2, R38.3, R38.4, R38.5, R38.6, R38.8)
  */
 import * as THREE from 'three';
-import type { TableController, TableOptions, FigureState, OrbColor } from './types.ts';
-import { createFallbackTable } from './fallback.ts';
-import { createComposer } from './effects.ts';
-import { createFlameTexture, createTableTexture, createSmokeTexture, radial } from './textures.ts';
-import { shouldGoLowPower } from './frame-rate.ts';
+import type { TableController, TableOptions, FigureState, OrbColor } from './types';
+import { createFallbackTable } from './fallback';
+import { createComposer } from './effects';
+import { createFlameTexture, createTableTexture, createSmokeTexture, radial } from './textures';
+import { shouldGoLowPower } from './frame-rate';
 import './table.css';
 
 const DUST = 320;
@@ -579,13 +579,13 @@ export function createTable(options: TableOptions): TableController {
     if (!isCalm) {
       const positions = dustGeo.attributes.position!.array as Float32Array;
       for (let i = 0; i < dustCount; i++) {
-        positions[i * 3 + 1] += dt * 0.08;
+        positions[i * 3 + 1]! += dt * 0.08;
         if (positions[i * 3 + 1]! > 4) {
           positions[i * 3 + 1] = 0;
         }
 
         const seed = dustSeeds[i]!;
-        positions[i * 3] += Math.sin(time + seed) * dt * 0.015;
+        positions[i * 3]! += Math.sin(time + seed) * dt * 0.015;
       }
       dustGeo.attributes.position!.needsUpdate = true;
     }

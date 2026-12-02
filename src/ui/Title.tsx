@@ -1,0 +1,39 @@
+import { useI18n } from './i18n/use-i18n';
+
+type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer';
+
+export function Title({ navigate }: { navigate: (s: Screen) => void }) {
+  const { t } = useI18n();
+
+  return (
+    <>
+      <button class="settings-btn" onClick={() => navigate('settings')} aria-label={t.settings}>
+        ⚙️
+      </button>
+
+      <div class="title-content">
+        <h1 class="logo">{t.title}</h1>
+        <p class="tagline">{t.tagline}</p>
+        <p class="lead">{t.leadText}</p>
+
+        <div class="stack">
+          <button class="btn" onClick={() => navigate('alone')}>
+            {t.playAlone}
+          </button>
+          <button class="btn" onClick={() => navigate('friends')}>
+            {t.playWithFriends}
+          </button>
+        </div>
+
+        <div class="links">
+          <button class="link-btn" onClick={() => navigate('howto')}>
+            {t.howToPlay}
+          </button>
+          <button class="link-btn" onClick={() => navigate('explainer')}>
+            {t.howDoesItWork}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}

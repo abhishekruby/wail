@@ -3,7 +3,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
-import { shouldGoLowPower } from '../../src/ui/table/frame-rate.ts';
+import { shouldGoLowPower } from '../../src/ui/table/frame-rate';
 
 describe('R38.6: shouldGoLowPower', () => {
   it('never returns true on steady 60 FPS stream', () => {
