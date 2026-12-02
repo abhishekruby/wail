@@ -36,6 +36,16 @@ The rules that made it work:
 | `01-modem-core` (CLI, Nov 25) | 8 requirements with 27 criteria, 6 tasks; modem round-trip, multi-block feed and noise tests | Review found that ggwave decodes only when fed exactly 1,024 samples per call (`docs/field-tests.md`); the design now buffers into exact chunks. Later the round-trip property was changed to match the resalt design (see the PBT table) | None |
 | `10-game` (CLI, Nov 26) | 4 requirements (roles, clues, banish, winner), 8 tasks; 3 property-test files | The clue-order tell found in review (see G2 below) | None |
 
+**Dec 2, with the hackathon credits (Kiro CLI, Sonnet 4.5):** specs `04-hush-app` (app shell, 30 tasks), `07-haunted-table` (3D table, 17 tasks) and `06-play-alone` were planned and built in parallel, each in its own folder so the agents never touched the same files. Every spec went back to Kiro once before building; every build was type-checked, tested and play-tested in a browser before commit.
+
+| Where | What review caught | How |
+| --- | --- | --- |
+| Spec 04 plan | Absolute `/` URLs that break on GitHub Pages (`/wail/`); icons that did not exist; plain error lines where a judge asked for funny ones; `as const` + `typeof en` would have forced the Hindi strings to equal the English ones | Reading the spec against the repo and the deploy target |
+| Spec 06 plan | The human player could not speak or curse; real 35 s timers in tests; untyped `any` events; the Curse mixed at half volume (our simulation showed only 3 of 10 decodes blocked at −10 dB, 10 of 10 at equal loudness) | Reading the spec against doc 12 and `spikes/curse-sim.ts` |
+| Table build | The low-power check counted 120 frames instead of 3 seconds (a 30 FPS phone switched late); then a float sum of 90 × 1/30 = 2.9999 s; and two of Kiro's own property tests contradicted each other | fast-check found all three in the first run |
+| App shell build | Kiro reported done, but a `.ts` file held JSX; the parse error hid 6 more type errors in the table | `npm run typecheck`; lesson: run the type check after every agent, not only the tests |
+| Browser play-test | The logo became "हश" in Hindi; letter-spacing broke Devanagari apart; settings switches were invisible to screen readers | Clicking through the built app |
+
 **Spec-driven vs vibe coding, in our experience:** vibe coding was faster for finding what is fun (the prototype went through 5 versions in 3 days). But the bugs that would have broken the game for real players were caught only because the specs forced property tests: the signed CRC-32, the salt ggwave never decodes, and the clue order that gave away the answer. None of them shows up when you click through a demo.
 
 ## Steering docs and what worked

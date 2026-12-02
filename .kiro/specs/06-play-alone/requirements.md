@@ -227,11 +227,15 @@ interface PlayAloneEvents {
   'challenge-start': { kind: ChallengeType; data: ChallengeData };
   'hush-start': { samples: Float32Array; sampleRate: number }; // play this through Web Audio
   'hush-end': {};
-  'clue-ready': { clue: HushClue | null; won: boolean; cursed: boolean };
+  'clue-ready': { clues: HushClue[]; won: boolean; cursed: boolean }; // array of 0, 1, or 2 clues
+  'truth': { clue: HushClue }; // Ghost tells everyone one human
+  'silence': { ms: number }; // silence event: first 10s nobody speaks
+  'you-are-out': {}; // emitted once when human is banished
   'talk-start': { duration: number };
   'bot-line': { bot: number; line: Line };
   'vote-start': {};
   'vote-cast': { from: number; to: number };
+  'tie': { seats: number[] }; // tie-breaking event
   'reveal': { seat: number; role: Role };
   'end': { winner: 'living' | 'possessed'; stats: GameResult };
 }
@@ -253,6 +257,52 @@ interface PlayAloneEvents {
 - Call `bots.cursed(seats, 0.5)` so bots raise suspicion of those 3 seats
 
 **FR3.9:** The human player's clue decode SHALL be real: if the reassembler returns anything other than `{ status: 'complete', payload }`, or if the CRC-32 fails, the clue is lost and `clue-ready` emits `{ clue: null, cursed: true }`.
+
+**FR3.10:** When the human (seat 0) is banished:
+- Emit `'you-are-out'` event once (first round after banishment, tracked via a flag)
+- Skip challenge, clue generation, and vote for the human
+- Never compute clues, call `readClue`, or wait for votes from the banished human
+- Bots continue playing normally
+- The game continues to the end with the winner determined by bots only
+
+**FR3.11:** Bot curse logic:
+- If the Possessed player is a bot (not seat 0), alive, and has not cursed yet:
+  - From round 1 onwards, the bot curses with 45% chance on each clue round
+  - A bot can curse at most once per game (tracked via `curseUsed` flag)
+- If the human is Possessed, `curse()` is accepted only while a broadcast is playing (between `'hush-start'` and `'hush-end'`) and once per game
+
+**FR3.12:** Curse effect details:
+- Cursed seats are `[curser - 1, curser, curser + 1]` modulo 5, wrapping over 5 seats, alive only
+- Bots in cursed seats do NOT read their clue that round (no `readClue` call)
+- Call `bots.cursed(cursedSeats, 0.5)` to raise suspicion of all 3 seats
+- The human's clue (seat 0) is lost only if seat 0 is one of the cursed seats
+- When seat 0 is cursed, always encode the human's REAL clue (never JSON `"null"`)
+- Mix ghost tones over the WHOLE signal by tiling ggwave bursts end-to-end (tile bursts to cover every sample, mixed 1:1)
+- The received clue is whatever decodes (null if CRC fails due to interference)
+
+**FR3.13:** Ghost events (R31):
+- **Blackout:** One random alive player gets no clue (not always the human; 20% chance it's the human)
+- **Double clue:** A challenge winner gets two clues; change `'clue-ready'` to `{ clues: HushClue[]; won: boolean; cursed: boolean }` and send both clues (clear and foggy) through the modem
+- **Gift of truth:** Emit `'truth'` event with `{ clue: HushClue }` so the human sees it too (not only the bots); call `bots.everyoneLearns(clue)`
+- **Silence:** The first 10 seconds of talk (through `this.wait(10_000)`), nobody speaks; emit `'silence'` event with `{ ms: 10000 }`
+
+**FR3.14:** Timing:
+- Use one source of speed control: the controller's private `wait()` method already divides by 8 when `fast` is true
+- Never divide by 8 elsewhere in the code
+- Do not mix `Date.now()` with the injected wait
+- Schedule talk phase as a list of relative delays through `this.wait()`
+- Use `this.wait()` for all delays, including bot reply delays in `say()`, so tests stay deterministic
+
+**FR3.15:** Vote handling:
+- Ties are decided by the Ghost at random among the tied seats only (use `rng`)
+- Emit `'tie'` event with `{ seats: number[] }` listing all tied seats
+- The human cannot vote for themselves or a banished seat (ignore such `submitVote` calls)
+- Use `banish()` from `src/game/rules.ts` to update state after each vote
+
+**FR3.16:** Sample rate:
+- Use the modem's sample rate from the config constant `SAMPLE_RATE = 48000`
+- Never use a literal sample rate in multiple places
+- Always pass `SAMPLE_RATE` to modem creation and to `'hush-start'` events
 
 ### FR4: UI screens for Play alone
 
@@ -434,3 +484,43 @@ interface Progress {
 - Keep the prototype's feel: silence before every Ghost message, quick-say buttons, bots that pressure quiet players, the cinematic reveal.
 - The modem test (in-memory encode → decode) proves the protocol works without a mic or network.
 - Judges see this first. The first 30 seconds decide if they keep playing.
+
+
+## Findings
+
+### Finding 1: Double clue event test failure (Dec 2, 2026)
+
+**Issue:** Test "double clue event delivers two clues" in `tests/app/R26.play-alone.test.ts` was failing because the Ghost's broadcast in `generateClues()` was sent only once. According to the protocol documentation (`.kiro/steering/protocol.md` and `tech.md`), ggwave can fail to decode certain (frame, salt) pairs, which is why every broadcast must be sent 3 times with a new salt per repeat.
+
+**Fix:** Modified `src/app/play-alone.ts` line ~455 to build the broadcast as 3 passes over all frames, each frame resalted with a fresh RNG salt per pass, concatenated into one waveform. The curse noise (when seat 0 is cursed) now covers the whole 3-pass waveform so a cursed clue stays lost.
+
+**Changed lines:**
+```ts
+// Before (single pass):
+const audioChunks: Float32Array[] = [];
+for (const frame of split.frames) {
+  const resalted = resaltFrame(frame, Math.floor(this.options.rng() * 256));
+  const encoded = this.txModem.encode(resalted);
+  if (!encoded.ok) {
+    throw new Error(encoded.error);
+  }
+  audioChunks.push(encoded.samples);
+}
+
+// After (3 passes with resalted frames):
+// Build the broadcast as 3 passes over all frames, each frame resalted with a fresh rng salt per pass.
+// ggwave never decodes some (frame, salt) pairs, so we broadcast 3 times with different salts.
+const audioChunks: Float32Array[] = [];
+for (let pass = 0; pass < 3; pass++) {
+  for (const frame of split.frames) {
+    const resalted = resaltFrame(frame, Math.floor(this.options.rng() * 256));
+    const encoded = this.txModem.encode(resalted);
+    if (!encoded.ok) {
+      throw new Error(encoded.error);
+    }
+    audioChunks.push(encoded.samples);
+  }
+}
+```
+
+**Verification:** The receiver feeds in 1024-sample chunks and stops at the first complete message, as designed. The comment explains why there are 3 passes.

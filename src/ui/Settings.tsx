@@ -40,6 +40,8 @@ export function Settings({ navigate }: { navigate: (s: Screen) => void }) {
           <div class="toggle">
             <input
               type="checkbox"
+              role="switch"
+              aria-checked={sound}
               id="sound-toggle"
               checked={sound}
               onChange={(e) => setSound((e.target as HTMLInputElement).checked)}
@@ -53,6 +55,8 @@ export function Settings({ navigate }: { navigate: (s: Screen) => void }) {
           <div class="toggle">
             <input
               type="checkbox"
+              role="switch"
+              aria-checked={calm}
               id="calm-toggle"
               checked={calm}
               onChange={(e) => setCalm((e.target as HTMLInputElement).checked)}

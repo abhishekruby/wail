@@ -2,57 +2,57 @@
 
 ## Pure game logic first (no DOM, testable in Node)
 
-### 1. Create seeded RNG helper `src/game/rng.ts` (FR0)
+### 1. ✅ Create seeded RNG helper `src/game/rng.ts` (FR0)
 
 **Files:** `src/game/rng.ts`, `tests/game/rng.test.ts`  
 **Requirements:** FR0.1–FR0.4
 
-- Create `src/game/rng.ts` with `seededRNG(seed: number): RNG` using mulberry32 algorithm
-- Export function that returns deterministic pseudo-random values in [0, 1)
-- Write test: same seed produces same sequence, different seeds produce different first values, all outputs in [0, 1)
-- Run with `npx vitest run tests/game/rng.test.ts`
+- ✅ Create `src/game/rng.ts` with `seededRNG(seed: number): RNG` using mulberry32 algorithm
+- ✅ Export function that returns deterministic pseudo-random values in [0, 1)
+- ✅ Write test: same seed produces same sequence, different seeds produce different first values, all outputs in [0, 1)
+- ✅ Run with `npx vitest run tests/game/rng.test.ts`
 
-### 2. Extend `src/game/challenges.ts` with full implementations (FR2, R28)
+### 2. ✅ Extend `src/game/challenges.ts` with full implementations (FR2, R28)
 
 **Files:** `src/game/challenges.ts`, `src/game/types.ts`  
 **Requirements:** FR2.1–FR2.5, R28
 
-- Remove stub implementations of `checkSong`, `checkKnocks`, `checkCatch`
-- Add song challenge:
+- ✅ Remove stub implementations of `checkSong`, `checkKnocks`, `checkCatch`
+- ✅ Add song challenge:
   - Export `type SongData = { sequence: number[] }` (4 indices 0–3)
   - `generateSong(rng: RNG): SongData` returns random 4-rune sequence
   - `checkSong(data: SongData, input: number[]): boolean` returns true only if input matches sequence exactly
-- Add knocks challenge:
+- ✅ Add knocks challenge:
   - Export `type KnocksData = { count: number }` (4–8)
   - `generateKnocks(rng: RNG): KnocksData` returns random count
   - `checkKnocks(data: KnocksData, input: number): boolean` returns true only if input === count
-- Add catch challenge:
+- ✅ Add catch challenge:
   - Export `type CatchData = { targets: number }` (always 4)
   - `generateCatch(rng: RNG): CatchData` returns `{ targets: 4 }`
   - `checkCatch(data: CatchData, caught: number): boolean` returns true if caught >= 3
-- Add `export const CHALLENGES: ChallengeType[] = ['song', 'knocks', 'catch']`
-- Keep functions pure and synchronous (no async, no DOM)
+- ✅ Add `export const CHALLENGES: ChallengeType[] = ['song', 'knocks', 'catch']`
+- ✅ Keep functions pure and synchronous (no async, no DOM)
 
-### 3. Write property tests for challenges (FR5.3, R28)
+### 3. ✅ Write property tests for challenges (FR5.3, R28)
 
 **Files:** `tests/game/R28.challenges.prop.test.ts`  
 **Requirements:** FR5.3, R28
 
-- Import `fast-check` and challenge functions
-- Song test: generate random sequence, assert win only if input matches exactly
-- Knocks test: generate random count, assert win only if input === count
-- Catch test: generate random attempts, assert win if caught >= 3
-- Each test: `numRuns: 300`
-- Run with `npx vitest run tests/game/R28.challenges.prop.test.ts`
+- ✅ Import `fast-check` and challenge functions
+- ✅ Song test: generate random sequence, assert win only if input matches exactly
+- ✅ Knocks test: generate random count, assert win only if input === count
+- ✅ Catch test: generate random attempts, assert win if caught >= 3
+- ✅ Each test: `numRuns: 300`
+- ✅ Run with `npx vitest run tests/game/R28.challenges.prop.test.ts`
 
-### 4. Implement bot suspicion logic in `src/game/bots.ts` (FR1, R28, R32)
+### 4. ✅ Implement bot suspicion logic in `src/game/bots.ts` (FR1, R28, R32)
 
 **Files:** `src/game/bots.ts`, `src/game/types.ts`  
 **Requirements:** FR1.1–FR1.10
 
-- Export `type Line = { kind: 'claim'; s: HushClue } | { kind: 'accuse'; target: number } | { kind: 'trust'; target: number } | { kind: 'defend'; blame: number }`
-- Export constants: `CLAIM_WEIGHT = 0.4`, `VOTE_NOISE = 1.6`, `BOT_NAMES = ['Mia', 'Ravi', 'Sam', 'Lena', 'Arjun', 'Zoe', 'Kabir', 'Nora', 'Leo', 'Isha', 'Dev', 'Ana']`
-- Export `class Bots`:
+- ✅ Export `type Line = { kind: 'claim'; s: HushClue } | { kind: 'accuse'; target: number } | { kind: 'trust'; target: number } | { kind: 'defend'; blame: number }`
+- ✅ Export constants: `CLAIM_WEIGHT = 0.4`, `VOTE_NOISE = 1.6`, `BOT_NAMES = ['Mia', 'Ravi', 'Sam', 'Lena', 'Arjun', 'Zoe', 'Kabir', 'Nora', 'Leo', 'Isha', 'Dev', 'Ana']`
+- ✅ Export `class Bots`:
   - Constructor: `(roles: readonly Role[], bots: readonly number[], rng: RNG)`
   - Private fields: `sus: number[][]` (suspicion map), `said: Set<string>` (accusation deduplication), `clue: Map<number, HushClue>`, `shared: Set<number>`
   - `private trust(bot: number, speaker: number): number` returns `max(0.15, 1 - sus[bot][speaker] / 5)`
@@ -69,28 +69,29 @@
   - `private scapegoat(alive: ReadonlySet<number>, not: number): number` returns the human everyone suspects most (excluding `not`)
   - `private top(bot: number, alive: ReadonlySet<number>): number` returns seat with highest suspicion for that bot
   - `heat(seat: number): number` returns total suspicion of a seat across all human bots
-- Keep all methods pure (no side effects except updating internal state)
-- No DOM, no async
+- ✅ Keep all methods pure (no side effects except updating internal state)
+- ✅ No DOM, no async
 
-### 5. Write property tests for bots (FR5.4, FR1)
+### 5. ✅ Write property tests for bots (FR5.4, FR1)
 
 **Files:** `tests/game/bots.prop.test.ts`  
 **Requirements:** FR5.4, FR1.9
 
-- Import `fast-check` and `Bots`
-- Test: accusations from same speaker about same target counted once per round
-- Test: a bot never votes for itself
-- Test: after `newRound()`, a previously counted accusation can be counted again
-- Test: `cursed(seats, weight)` raises suspicion of those seats by weight
-- Each test: `numRuns: 300`
+- ✅ Import `fast-check` and `Bots`
+- ✅ Test: accusations from same speaker about same target counted once per round
+- ✅ Test: a bot never votes for itself
+- ✅ Test: after `newRound()`, a previously counted accusation can be counted again
+- ✅ Test: `cursed(seats, weight)` raises suspicion of those seats by weight
+- ✅ Each test: `numRuns: 300`
 
-### 6. Build the Play alone controller in `src/app/play-alone.ts` (FR3, R26, R30)
+### 6. ✅ Build the Play alone controller in `src/app/play-alone.ts` (FR3, R26, R30)
 
 **Files:** `src/app/play-alone.ts`  
-**Requirements:** FR3.1–FR3.9, R26, R30
+**Requirements:** FR3.1–FR3.9, R26, R30  
+**Finding 1 (Dec 2):** Fixed broadcast to send 3 passes with resalted frames per protocol.md
 
-- Export `interface PlayAloneOptions { rng: RNG; wait: (ms: number) => Promise<void>; fast: boolean; forceRole?: 'human' | 'possessed'; }`
-- Export typed event map:
+- ✅ Export `interface PlayAloneOptions { rng: RNG; wait: (ms: number) => Promise<void>; fast: boolean; forceRole?: 'human' | 'possessed'; }`
+- ✅ Export typed event map:
 ```ts
 interface PlayAloneEvents {
   'roles-assigned': { myRole: Role; names: string[] };
@@ -107,7 +108,7 @@ interface PlayAloneEvents {
   'end': { winner: 'living' | 'possessed'; stats: GameResult };
 }
 ```
-- Export `class PlayAloneController`:
+- ✅ Export `class PlayAloneController`:
   - Constructor: `(options: PlayAloneOptions)`
   - Private fields: `state: GameState`, `bots: Bots`, `voteCount: number`, `curseUsed: boolean`, `curser: number`, `wasCursed: boolean`, `txModem: GgwaveModem`, `rxModem: GgwaveModem`, `options: PlayAloneOptions`, `emitter: EventTarget`, `resolveChallenge?: (won: boolean) => void`, `resolveVote?: (target: number) => void`, `skipRequested: boolean`
   - `async start(): Promise<void>` runs the full game loop (see design.md)
@@ -125,21 +126,21 @@ interface PlayAloneEvents {
   - `private async talkPhase(): Promise<void>` runs 35 s talk (or until `skipToVote()`), bots speak at intervals
   - `private async votingPhase(): Promise<number>` waits for human vote, bots vote, tallies, returns banished seat
   - `private aliveSet(): Set<number>` returns set of non-banished seats
-- Use `winner(state, voteCount)` from `src/game/rules.ts` to check for dawn (R30)
-- Use `makeClues` from `src/game/clues.ts` for clue generation (R29)
-- Use `pickEvent` from `src/game/events.ts` for random events (R31)
-- Signal path matches `examples/hello-sound.test.ts`: `splitPayload` → `resaltFrame` → `txModem.encode` → `rxModem.feed` (1024-sample chunks) → `decodeFrame` → `createReassembler` → CRC-16 and CRC-32 checks
-- Serialize clue as small JSON: `new TextEncoder().encode(JSON.stringify(clue))`
-- If `forceRole` is set, swap human's role after `assignRoles`
-- No DOM imports
+- ✅ Use `winner(state, voteCount)` from `src/game/rules.ts` to check for dawn (R30)
+- ✅ Use `makeClues` from `src/game/clues.ts` for clue generation (R29)
+- ✅ Use `pickEvent` from `src/game/events.ts` for random events (R31)
+- ✅ Signal path matches `examples/hello-sound.test.ts`: `splitPayload` → `resaltFrame` → `txModem.encode` → `rxModem.feed` (1024-sample chunks) → `decodeFrame` → `createReassembler` → CRC-16 and CRC-32 checks
+- ✅ Serialize clue as small JSON: `new TextEncoder().encode(JSON.stringify(clue))`
+- ✅ If `forceRole` is set, swap human's role after `assignRoles`
+- ✅ No DOM imports
 
-### 7. Write integration test for Play alone controller (FR5.1–FR5.2, R26)
+### 7. ✅ Write integration test for Play alone controller (FR5.1–FR5.2, R26)
 
 **Files:** `tests/app/R26.play-alone.test.ts`  
 **Requirements:** FR5.1–FR5.2, R26, R30
 
-- Import `PlayAloneController`, `seededRNG`
-- Test 1: Full game with instant wait
+- ✅ Import `PlayAloneController`, `seededRNG`
+- ✅ Test 1: Full game with instant wait
   - Create controller with `{ rng: seededRNG(42), wait: () => Promise.resolve(), fast: false }`
   - Subscribe to all events
   - Call `controller.start()`, await completion
@@ -149,16 +150,36 @@ interface PlayAloneEvents {
   - Assert: 3 seats at curse center are marked cursed
   - Assert: after 2 votes (or all Possessed caught), game ends with winner
   - Assert: XP calculated correctly
-- Test 2: `?fast` option
+- ✅ Test 2: `?fast` option
   - Create controller with `{ rng: seededRNG(123), wait: (ms) => Promise.resolve(), fast: true }`
   - Verify all waits would be divided by 8 (not testable with instant wait, but document the expectation)
-- Test 3: `?role=possessed`
+- ✅ Test 3: `?role=possessed`
   - Create controller with `{ rng: seededRNG(456), wait: () => Promise.resolve(), fast: false, forceRole: 'possessed' }`
   - Assert human is Possessed
-- Test 4: `?role=human`
+- ✅ Test 4: `?role=human`
   - Create controller with `{ rng: seededRNG(789), wait: () => Promise.resolve(), fast: false, forceRole: 'human' }`
   - Assert human is Human
-- Run with `npx vitest run tests/app/R26.play-alone.test.ts`
+- ✅ Run with `npx vitest run tests/app/R26.play-alone.test.ts`
+
+### 7b. ✅ Additional controller requirements (FR3.10–FR3.16)
+
+**Files:** `src/app/play-alone.ts`, `tests/app/R26.play-alone.test.ts`, `.kiro/specs/06-play-alone/requirements.md`  
+**Requirements:** FR3.10–FR3.16
+
+Documented and implemented:
+- ✅ **FR3.10:** Banished human handling (emit 'you-are-out' once, skip challenge/clue/vote, game continues)
+- ✅ **FR3.11:** Bot curse logic (45% chance from round 1, at most once per game, only while alive)
+- ✅ **FR3.12:** Curse effect (3 seats cursed, bots don't read clue, human clue lost via real modem failure, ghost tones tile end-to-end at 1:1 mix)
+- ✅ **FR3.13:** Ghost events (Blackout random target, Double clue array, Gift of truth, Silence 10s)
+- ✅ **FR3.14:** Timing (one wait division, deterministic scheduling, use this.wait everywhere)
+- ✅ **FR3.15:** Vote handling (ties broken randomly among tied seats only, human can't vote for self or banished)
+- ✅ **FR3.16:** Sample rate constant (SAMPLE_RATE = 48000, used consistently)
+
+Tests added:
+- ✅ Human banished in round 1, game still ends with winner
+- ✅ Bot curse happens at most once per game over many seeds
+- ✅ Tie is broken among tied seats only
+- ✅ Double clue event delivers two clues
 
 ## UI screens and integration
 

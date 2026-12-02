@@ -417,3 +417,85 @@ Dependencies:
 - Tasks 24–26 are tests that depend on their corresponding implementation tasks
 
 Do not implement any task. This document is the plan.
+
+## 30. Fix: Keep "HUSH" brand name in all languages ✅
+
+**Files:** `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`  
+**Requirement:** FR2 (internationalization), FR9 (polish after play-test)
+
+The title "HUSH" SHALL stay as "HUSH" in every language. Remove `title` from the `Strings` interface and both string files, or set `hi.title = "HUSH"`. The brand name is not translated.
+
+---
+
+## 31. Fix: Hindi typography in theme.css ✅
+
+**Files:** `src/ui/theme.css`, `src/main.tsx` or `src/ui/App.tsx`  
+**Requirement:** FR2 (internationalization), FR9 (polish after play-test)
+
+Set `document.documentElement.lang` to the chosen language whenever it changes. In `theme.css`, under `:lang(hi)`, apply `letter-spacing: 0` and `text-transform: none` to `.tagline`, headings, and buttons. Letter-spacing breaks Devanagari letters apart.
+
+---
+
+## 32. Fix: Make settings toggles accessible ✅
+
+**Files:** `src/ui/Settings.tsx`  
+**Requirement:** FR8 (accessibility), FR9 (polish after play-test)
+
+Each toggle SHALL be a `<button role="switch" aria-checked>` or a native checkbox with its visible label. Ensure 48 px minimum tap targets. Currently toggles are invisible to screen readers.
+
+---
+
+## 33. Add language toggle on Title screen ✅
+
+**Files:** `src/ui/Title.tsx`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`  
+**Requirement:** FR2.6 (language on title screen), FR9 (polish after play-test)
+
+Add a small EN | हिं toggle on the Title screen (top-left, opposite the settings gear). It SHALL call `setLang` from `useI18n()`. Add `aria-label="Language"` (or the Hindi equivalent).
+
+---
+
+## 34. Reduce precache size: drop woff fonts ✅
+
+**Files:** `vite.config.ts`  
+**Requirement:** FR7 (offline PWA), FR9 (polish after play-test)
+
+In `vite.config.ts` workbox `globPatterns`, drop `"woff"` and keep only `woff2`. Old-format font copies should not be cached.
+
+---
+
+## 35. Add "Hear the Ghost" live demo on explainer ✅
+
+**Files:** `src/ui/HowItWorks.tsx`, `src/app/explainer-demo.ts`, `tests/app/R34.explainer-demo.test.ts`, `src/ui/theme.css`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`  
+**Requirement:** FR10 (live explainer, R34)
+
+On the explainer Frames card (index 0), add a "Hear the Ghost" button. When tapped:
+1. Turn a short word ("boo" in English, "भूत" in Hindi) into a real frame using `src/protocol` and `src/pipeline` (same path as `examples/hello-sound.test.ts`: `splitPayload`, `resaltFrame`)
+2. Encode with `GgwaveModem`
+3. Play the waveform through Web Audio (respect the Sound setting: if sound is off, skip playback but still draw and decode)
+4. Draw the whole waveform on canvas with min/max per pixel column (canvas CSS width × devicePixelRatio), with candle-coloured playhead moving via requestAnimationFrame + AudioContext.currentTime while audio plays (only when sound is on and calm mode is off); calm mode draws once without playhead
+5. Show structured frames with label (Frame 1 · manifest, Frame 2 · data), salt/body/CRC-16 in three theme colours (candle/green-dim/red), one-line legend, readable at 375 px with no horizontal scroll
+6. Feed the samples into a second `GgwaveModem`, decode and reassemble
+7. Show "Decoded: boo ✓" if successful
+
+The non-DOM logic SHALL live in `src/app/explainer-demo.ts` (pure: word → {samples, sampleRate, frames: DemoFrame[], decoded}). Write a test `tests/app/R34.explainer-demo.test.ts` that round-trips "boo" and "भूत" through the real modem and checks structured frames (at least 2 frames, labels manifest then data, salt 2 hex chars, crc16 two bytes as hex).
+
+Completed: waveform drawing with playhead animation, structured frame display with colour-coded bytes, test assertions updated to check frames field instead of frameHex, i18n strings added for frame labels.
+
+**Additional fix (Dec 2):** Canvas width feedback loop fixed (was 33,554,432 px). Root cause: `.slide` with `align-items:center` and only `max-width` caused `.demo-section` to shrink to canvas size. Fixed:
+1. `.slide { width: min(360px, 100%); }` and `.demo-section { align-self: stretch; width: 100%; min-width: 0; }`
+2. `drawWaveform` uses `Math.round(Math.min(canvas.parentElement.clientWidth, 360))` independent of canvas size; sets canvas dimensions only if changed; uses `ctx.setTransform(dpr, 0, 0, dpr, 0, 0)` instead of `ctx.scale` to prevent accumulation
+3. Playhead calculation uses same width logic
+4. `.frame-bytes { font: 13px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; word-break: break-all; text-align: left; }` and `.frame-list { width: 100%; min-width: 0 }`
+5. Frame legend colorized: `.frame-salt { color: var(--candle) }`, `.frame-body { color: var(--text) }`, `.frame-crc { color: var(--green) }`, matching words in legend with colored spans
+
+Rules:
+- Only touch the files this task names
+- TypeScript strict, no `any` without a comment
+- `a[i]!` for in-range reads
+- fast-check options go as the second argument of `fc.assert`; use `fc.asyncProperty` with `await` for async
+- Import from the file that defines a symbol; `export type` for types
+- Never import from `spikes/`
+- No new dependency
+- No scratch files, do not run commands
+
+---

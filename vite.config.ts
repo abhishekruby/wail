@@ -42,7 +42,7 @@ export default defineConfig(({ mode }) => ({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{svg,woff2,woff,png,wasm,js,css,html}']
+        globPatterns: ['**/*.{svg,woff2,png,wasm,js,css,html}']
       }
     })
   ],

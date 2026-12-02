@@ -1,7 +1,7 @@
 import type { Strings } from './en';
 
 export const hi: Strings = {
-  title: 'हश',
+  title: 'HUSH',
   tagline: 'भूत सुन रहा है',
   leadText: 'दोस्तों के लिए एक भूत का खेल। एक फ़ोन भूत बन जाता है और आवाज़ से हर फ़ोन से बात करता है: इंटरनेट नहीं, ऐप नहीं, खाता नहीं।',
   playAlone: 'अकेले खेलें',
@@ -17,6 +17,8 @@ export const hi: Strings = {
   sound: 'आवाज़',
   calmMode: 'शांत मोड',
   language: 'भाषा',
+  languageToggle: 'भाषा',
+  hearTheGhost: 'भूत की आवाज़ सुनें',
   multiplayerComingSoon: 'मल्टीप्लेयर जल्द आ रहा है। आवाज़ से जुड़ें, भूत की आवाज़ से रोल मिलें।',
 
   howToPlaySlides: [
@@ -69,6 +71,12 @@ export const hi: Strings = {
       text: 'इंटरनेट नहीं, सर्वर नहीं, खाता नहीं। बस आवाज़। हवाई जहाज़ मोड में काम करता है।'
     }
   ],
+
+  explainerFrameManifest: 'मैनिफ़ेस्ट',
+  explainerFrameData: 'डेटा',
+  explainerFramePrefix: 'फ़्रेम',
+  explainerFrameLegend: 'साल्ट · बॉडी · सीआरसी-16',
+  explainerDecoded: 'डिकोड किया:',
 
   errorMicBlocked: {
     line: 'भूत को नज़रअंदाज़ करना अच्छा नहीं।',

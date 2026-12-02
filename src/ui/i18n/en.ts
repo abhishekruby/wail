@@ -15,6 +15,8 @@ export interface Strings {
   sound: string;
   calmMode: string;
   language: string;
+  languageToggle: string;
+  hearTheGhost: string;
   multiplayerComingSoon: string;
 
   howToPlaySlides: readonly {
@@ -28,6 +30,12 @@ export interface Strings {
     title: string;
     text: string;
   }[];
+
+  explainerFrameManifest: string;
+  explainerFrameData: string;
+  explainerFramePrefix: string;
+  explainerFrameLegend: string;
+  explainerDecoded: string;
 
   errorMicBlocked: {
     line: string;
@@ -83,6 +91,8 @@ export const en: Strings = {
   sound: 'Sound',
   calmMode: 'Calm mode',
   language: 'Language',
+  languageToggle: 'Language',
+  hearTheGhost: 'Hear the Ghost',
   multiplayerComingSoon: 'Multiplayer coming soon. Join by sound, roles over the Ghost\'s broadcast.',
 
   howToPlaySlides: [
@@ -135,6 +145,12 @@ export const en: Strings = {
       text: 'No internet, no server, no account. Just sound. Works in airplane mode.'
     }
   ],
+
+  explainerFrameManifest: 'manifest',
+  explainerFrameData: 'data',
+  explainerFramePrefix: 'Frame',
+  explainerFrameLegend: 'salt · body · CRC-16',
+  explainerDecoded: 'Decoded:',
 
   errorMicBlocked: {
     line: "It's rude to ignore a ghost.",

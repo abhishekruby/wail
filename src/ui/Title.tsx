@@ -3,10 +3,18 @@ import { useI18n } from './i18n/use-i18n';
 type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer';
 
 export function Title({ navigate }: { navigate: (s: Screen) => void }) {
-  const { t } = useI18n();
+  const { t, lang, setLang } = useI18n();
 
   return (
     <>
+      <button 
+        class="lang-toggle" 
+        onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
+        aria-label={t.languageToggle}
+      >
+        {lang === 'en' ? 'EN' : 'हिं'}
+      </button>
+
       <button class="settings-btn" onClick={() => navigate('settings')} aria-label={t.settings}>
         ⚙️
       </button>

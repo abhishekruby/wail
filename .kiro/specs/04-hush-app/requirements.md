@@ -194,6 +194,37 @@ Build the HUSH app shell and foundation: screen routing, internationalization (E
 
 **FR8.6:** Screen reader labels (`aria-label`, `role`, `aria-live`) SHALL be provided on key UI elements (screen announcements, status messages).
 
+### FR9: Polish after play-test
+
+**FR9.1:** The brand name "HUSH" SHALL stay as "HUSH" in all languages, never translated.
+
+**FR9.2:** `document.documentElement.lang` SHALL be set to the chosen language and updated whenever the language changes.
+
+**FR9.3:** Hindi text SHALL have `letter-spacing: 0` and `text-transform: none` applied via `:lang(hi)` selectors in CSS. Letter-spacing breaks Devanagari letters apart.
+
+**FR9.4:** Settings toggles SHALL be implemented as `<button role="switch" aria-checked>` or native checkboxes with visible labels, ensuring 48 px minimum tap targets and screen reader accessibility.
+
+**FR9.5:** A language toggle (EN | हिं) SHALL appear on the Title screen, top-left, opposite the settings gear, with `aria-label="Language"` or the Hindi equivalent.
+
+**FR9.6:** The PWA precache SHALL include only `woff2` fonts, not `woff`, in workbox `globPatterns`.
+
+### FR10: Live explainer (R34)
+
+**FR10.1:** The explainer Frames card (index 0) SHALL include a "Hear the Ghost" button that demonstrates the sound protocol with a live modem round-trip.
+
+**FR10.2:** When tapped, the button SHALL:
+1. Turn a short word ("boo" in English, "भूत" in Hindi) into a real frame using `splitPayload` and `resaltFrame` from `src/protocol` and `src/pipeline`
+2. Encode the frame with `GgwaveModem`
+3. Play the waveform through Web Audio if the Sound setting is on
+4. Draw the waveform on a small `<canvas>` (animated unless calm mode is on)
+5. Show the frame bytes as hex with salt, header, and CRC-16 labelled
+6. Feed the samples into a second `GgwaveModem` in 1024-sample chunks
+7. Decode, reassemble, and show "Decoded: boo ✓ CRC-16 ok, CRC-32 ok"
+
+**FR10.3:** The non-DOM logic SHALL live in `src/app/explainer-demo.ts` as a pure function: `word → { samples, sampleRate, frameHex, decoded }`.
+
+**FR10.4:** A test `tests/app/R34.explainer-demo.test.ts` SHALL round-trip "boo" and "भूत" through the real modem and assert exact recovery.
+
 ## Non-functional requirements
 
 ### NFR1: Layer rules

@@ -23,14 +23,18 @@ export function I18nProvider({ children }: { children: preact.ComponentChildren 
   const [lang, setLangState] = useState<Lang>(() => {
     try {
       const saved = localStorage.getItem('hush.language');
-      return saved === 'hi' ? 'hi' : 'en';
+      const initialLang = saved === 'hi' ? 'hi' : 'en';
+      document.documentElement.lang = initialLang;
+      return initialLang;
     } catch {
+      document.documentElement.lang = 'en';
       return 'en';
     }
   });
 
   const setLang = (l: Lang) => {
     setLangState(l);
+    document.documentElement.lang = l;
     try {
       localStorage.setItem('hush.language', l);
     } catch {

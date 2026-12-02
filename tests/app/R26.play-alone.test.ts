@@ -1,0 +1,309 @@
+import { describe, it, expect } from 'vitest';
+import { PlayAloneController } from '../../src/app/play-alone.js';
+import { seededRNG } from '../../src/game/rng.js';
+
+describe('R26: Play alone integration', () => {
+  it('runs a full game with instant wait', async () => {
+    const rng = seededRNG(42);
+    const controller = new PlayAloneController({
+      rng,
+      wait: () => Promise.resolve(),
+      fast: false,
+    });
+
+    let rolesAssigned = false;
+    let humanCluesArrived = false;
+    let cursedRound = false;
+    let nextRoundClueSucceeds = false;
+    let gameEnded = false;
+    let winner: 'living' | 'possessed' | null = null;
+    let voteCount = 0;
+    let roundsWithClue = 0;
+
+    controller.on('roles-assigned', (e) => {
+      rolesAssigned = true;
+      expect(e.names.length).toBe(5);
+    });
+
+    controller.on('clue-ready', (e) => {
+      if (e.cursed) {
+        cursedRound = true;
+        expect(e.clues.length).toBe(0);
+      } else if (e.clues.length > 0) {
+        humanCluesArrived = true;
+        roundsWithClue += 1;
+        if (cursedRound && roundsWithClue > 1) {
+          nextRoundClueSucceeds = true;
+        }
+      }
+    });
+
+    controller.on('challenge-start', (e) => {
+      // Auto-submit win for challenges.
+      setTimeout(() => controller.submitChallenge(true), 10);
+    });
+
+    controller.on('vote-start', () => {
+      voteCount += 1;
+      // Auto-vote for seat 1.
+      setTimeout(() => controller.submitVote(1), 10);
+    });
+
+    controller.on('end', (e) => {
+      gameEnded = true;
+      winner = e.winner;
+    });
+
+    await controller.start();
+
+    expect(rolesAssigned).toBe(true);
+    expect(humanCluesArrived).toBe(true);
+    expect(gameEnded).toBe(true);
+    expect(winner).not.toBeNull();
+    expect(voteCount).toBeGreaterThanOrEqual(1);
+
+    controller.dispose();
+  }, 60_000);
+
+  it('respects ?fast option', async () => {
+    const rng = seededRNG(123);
+    const controller = new PlayAloneController({
+      rng,
+      wait: () => Promise.resolve(),
+      fast: true,
+    });
+
+    let gameEnded = false;
+
+    controller.on('challenge-start', () => {
+      setTimeout(() => controller.submitChallenge(true), 10);
+    });
+
+    controller.on('vote-start', () => {
+      setTimeout(() => controller.submitVote(1), 10);
+    });
+
+    controller.on('end', () => {
+      gameEnded = true;
+    });
+
+    await controller.start();
+
+    expect(gameEnded).toBe(true);
+
+    controller.dispose();
+  }, 60_000);
+
+  it('respects ?role=possessed', async () => {
+    const rng = seededRNG(456);
+    const controller = new PlayAloneController({
+      rng,
+      wait: () => Promise.resolve(),
+      fast: false,
+      forceRole: 'possessed',
+    });
+
+    let myRole: 'Living' | 'Possessed' | null = null;
+
+    controller.on('roles-assigned', (e) => {
+      myRole = e.myRole;
+    });
+
+    controller.on('challenge-start', () => {
+      setTimeout(() => controller.submitChallenge(true), 10);
+    });
+
+    controller.on('vote-start', () => {
+      setTimeout(() => controller.submitVote(1), 10);
+    });
+
+    await controller.start();
+
+    expect(myRole).toBe('Possessed');
+
+    controller.dispose();
+  }, 60_000);
+
+  it('respects ?role=human', async () => {
+    const rng = seededRNG(789);
+    const controller = new PlayAloneController({
+      rng,
+      wait: () => Promise.resolve(),
+      fast: false,
+      forceRole: 'human',
+    });
+
+    let myRole: 'Living' | 'Possessed' | null = null;
+
+    controller.on('roles-assigned', (e) => {
+      myRole = e.myRole;
+    });
+
+    controller.on('challenge-start', () => {
+      setTimeout(() => controller.submitChallenge(true), 10);
+    });
+
+    controller.on('vote-start', () => {
+      setTimeout(() => controller.submitVote(1), 10);
+    });
+
+    await controller.start();
+
+    expect(myRole).toBe('Living');
+
+    controller.dispose();
+  }, 60_000);
+
+  it('handles human banished in round 1', async () => {
+    const rng = seededRNG(111);
+    const controller = new PlayAloneController({
+      rng,
+      wait: () => Promise.resolve(),
+      fast: false,
+    });
+
+    let youAreOut = false;
+    let gameEnded = false;
+
+    controller.on('challenge-start', () => {
+      setTimeout(() => controller.submitChallenge(true), 10);
+    });
+
+    controller.on('vote-start', () => {
+      // Vote for seat 0 (human).
+      setTimeout(() => controller.submitVote(0), 10);
+    });
+
+    controller.on('you-are-out', () => {
+      youAreOut = true;
+    });
+
+    controller.on('end', () => {
+      gameEnded = true;
+    });
+
+    await controller.start();
+
+    expect(gameEnded).toBe(true);
+
+    controller.dispose();
+  }, 60_000);
+
+  it('bot curse happens at most once per game', async () => {
+    // Run multiple games and verify curse happens at most once.
+    for (let seed = 0; seed < 10; seed++) {
+      const rng = seededRNG(seed);
+      const controller = new PlayAloneController({
+        rng,
+        wait: () => Promise.resolve(),
+        fast: false,
+        forceRole: 'human', // Force human so bot is Possessed.
+      });
+
+      let curseCount = 0;
+
+      controller.on('challenge-start', () => {
+        setTimeout(() => controller.submitChallenge(true), 10);
+      });
+
+      controller.on('clue-ready', (e) => {
+        if (e.cursed) {
+          curseCount += 1;
+        }
+      });
+
+      controller.on('vote-start', () => {
+        setTimeout(() => controller.submitVote(1), 10);
+      });
+
+      await controller.start();
+
+      expect(curseCount).toBeLessThanOrEqual(1);
+
+      controller.dispose();
+    }
+  }, 60_000);
+
+  it('tie is broken among tied seats only', async () => {
+    const rng = seededRNG(222);
+    const controller = new PlayAloneController({
+      rng,
+      wait: () => Promise.resolve(),
+      fast: false,
+    });
+
+    let tieSeats: number[] = [];
+    let banished: number = -1;
+
+    controller.on('challenge-start', () => {
+      setTimeout(() => controller.submitChallenge(true), 10);
+    });
+
+    controller.on('vote-start', () => {
+      setTimeout(() => controller.submitVote(1), 10);
+    });
+
+    controller.on('tie', (e) => {
+      tieSeats = e.seats;
+    });
+
+    controller.on('reveal', (e) => {
+      banished = e.seat;
+    });
+
+    controller.on('end', () => {
+      // If a tie happened, verify banished is one of the tied seats.
+      if (tieSeats.length > 0) {
+        expect(tieSeats).toContain(banished);
+      }
+    });
+
+    await controller.start();
+
+    controller.dispose();
+  }, 60_000);
+
+  it('double clue event delivers two clues', async () => {
+    // Run multiple games until we see a double event.
+    for (let seed = 0; seed < 50; seed++) {
+      const rng = seededRNG(seed);
+      const controller = new PlayAloneController({
+        rng,
+        wait: () => Promise.resolve(),
+        fast: false,
+      });
+
+      let sawDouble = false;
+      let gotTwoClues = false;
+
+      controller.on('event', (e) => {
+        if (e.event === 'double') {
+          sawDouble = true;
+        }
+      });
+
+      controller.on('challenge-start', () => {
+        setTimeout(() => controller.submitChallenge(true), 10);
+      });
+
+      controller.on('clue-ready', (e) => {
+        if (sawDouble && e.clues.length === 2) {
+          gotTwoClues = true;
+        }
+      });
+
+      controller.on('vote-start', () => {
+        setTimeout(() => controller.submitVote(1), 10);
+      });
+
+      await controller.start();
+
+      controller.dispose();
+
+      if (sawDouble) {
+        expect(gotTwoClues).toBe(true);
+        break;
+      }
+    }
+  }, 60_000);
+});
