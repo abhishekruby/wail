@@ -1068,7 +1068,10 @@ body.calm *::before {
 }
 
 /* Calm mode: no animation */
-body.calm .challenge-result-overlay,
+body.calm .challenge-result-overlay {
+  animation: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .challenge-result-overlay {
     animation: none !important;
