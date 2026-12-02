@@ -106,14 +106,50 @@ body.calm *::after {
 
 .candle-flame {
   position: absolute;
-  bottom: 80px;
+  bottom: 70px;
   left: 50%;
   transform: translateX(-50%);
-  width: 8px;
-  height: 12px;
-  background: radial-gradient(circle, var(--candle), transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+/* Candle body (wax) */
+.candle-flame::before {
+  content: '';
+  width: 14px;
+  height: 40px;
+  background: linear-gradient(to bottom, #f5e6d3 0%, #e8d4ba 50%, #dcc3a8 100%);
+  border-radius: 2px 2px 4px 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  position: relative;
+  z-index: 1;
+}
+
+/* Candle flame with warm glow */
+.candle-flame::after {
+  content: '';
+  position: absolute;
+  top: -16px;
+  width: 12px;
+  height: 20px;
+  background: radial-gradient(ellipse at 50% 60%, var(--candle) 0%, #ff9933 30%, transparent 70%);
   border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
   animation: flicker 2.4s ease-in-out infinite;
+  filter: drop-shadow(0 0 12px rgba(255, 179, 71, 0.6)) drop-shadow(0 0 24px rgba(255, 179, 71, 0.4));
+  z-index: 2;
+}
+
+/* Add a wick */
+.candle-flame > span {
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: 6px;
+  background: #2a2420;
+  border-radius: 1px;
+  z-index: 1;
 }
 
 .fog {
@@ -121,10 +157,20 @@ body.calm *::after {
   bottom: 0;
   left: 0;
   width: 100%;
-  height: 40%;
-  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.03), transparent 70%);
+  height: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.18), transparent 60%);
   pointer-events: none;
+  opacity: 0.7;
   animation: drift 12s ease-in-out infinite;
+}
+
+/* Second fog layer for depth */
+.fog::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 30% 70%, rgba(124, 255, 158, 0.08), transparent 50%);
+  animation: drift 18s ease-in-out infinite reverse;
 }
 
 .ghost-eyes {
@@ -135,10 +181,11 @@ body.calm *::after {
 }
 
 .ghost-eyes span {
-  width: 3px;
-  height: 3px;
-  background: var(--muted);
+  width: 6px;
+  height: 6px;
+  background: var(--green);
   border-radius: 50%;
+  box-shadow: 0 0 8px rgba(124, 255, 158, 0.6), 0 0 4px rgba(124, 255, 158, 0.9);
 }
 
 /* Offline badge (FR13) */

@@ -69,11 +69,13 @@ npm run dev:phone  # HTTPS on your LAN, so phones can use the microphone
 npm test           # unit + property tests
 ```
 
-## Status (Nov 28, 2026)
+## Status (Dec 3, 2026)
 
-- **Built by Kiro and tested:** the sound engine (packet protocol, modem, audio, encryption) and the game rules, covered by 110 tests, many of them property tests.
-- **Being built by Kiro, Dec 1–4:** the game screens, Play alone and multiplayer, from the prompts in [`docs/kiro-prompts-hush.md`](docs/kiro-prompts-hush.md).
-- **Prototype:** the look and feel of the game is prototyped in [`spikes/feel.html`](spikes/feel.html), as a design reference only.
+- **Play it:** [abhishekruby.github.io/wail](https://abhishekruby.github.io/wail/). Play alone works on any laptop; Play with friends needs one phone per player in the same room.
+- **Built by Kiro and tested:** everything in `src/`: the sound engine (packet protocol, modem, audio, encryption), the game rules, Play alone, multiplayer (Ghost and player phones), the 3D table with a 2D fallback, English and Hindi. 228 tests in 51 files, many of them property tests, run on every deploy.
+- **What you see while the Ghost speaks:** a live waterfall of the tones, one light per frame as it decodes, the CRC-32 check, and a row of sealed boxes, one per phone, where only yours opens.
+- **Measured:** a clue broadcast for 5 phones takes about 40 s (3 salted passes); 8 phones about 56 s.
+- **Not yet tested:** multiplayer over real air on real phones (range, echo). It is tested end to end in an in-memory room with up to 8 phones.
 - **Design:** [`docs/planning/12-hush-game-design.md`](docs/planning/12-hush-game-design.md).
 
 ## Built with Kiro

@@ -58,7 +58,12 @@ export async function runDemo(
       saltedFrames.push(saltedFrame);
 
       const encoded = tx.encode(saltedFrame);
-      if (!encoded.ok) throw new Error(encoded.error);
+      if (!encoded.ok) {
+        // Dispose modems before throwing
+        tx.dispose();
+        rx.dispose();
+        throw new Error(encoded.error);
+      }
       sampleBuffers.push(encoded.samples);
     }
 
@@ -100,6 +105,10 @@ export async function runDemo(
     // Reset rx for next attempt
     rx.reset();
   }
+
+  // Dispose modems after demo is complete
+  tx.dispose();
+  rx.dispose();
 
   return {
     samples: allSamples!,

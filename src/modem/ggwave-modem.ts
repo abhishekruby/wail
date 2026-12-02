@@ -15,6 +15,48 @@ import { Modem, EncodeAudioResult } from './modem.js';
 import { MAX_FRAME } from '../protocol/constants.js';
 
 /**
+ * Module pool entry: one ggwave WASM module with a live instance count.
+ * Each module supports at most 4 live instances; gg.init() on the 5th call aborts WASM.
+ */
+interface ModulePoolEntry {
+  gg: Ggwave;
+  live: number;
+}
+
+/**
+ * Pool of ggwave WASM modules.
+ * When all modules are at capacity (4 instances each), create() loads a new module.
+ */
+const ggModulePool: ModulePoolEntry[] = [];
+
+/**
+ * In-flight module load promise to prevent concurrent create() calls from loading twice.
+ */
+let ggLoadPromise: Promise<Ggwave> | null = null;
+
+/**
+ * Test-only counter for the number of times the ggwave WASM module has been loaded.
+ * Used to verify that multiple modems reuse modules efficiently.
+ */
+let ggLoadCount = 0;
+
+/**
+ * Test-only function to read the number of times the ggwave WASM module has been loaded.
+ * @returns The number of times modules have been loaded since process start.
+ */
+export function ggwaveLoadCount(): number {
+  return ggLoadCount;
+}
+
+/**
+ * Test-only function to read the number of modules currently in the pool.
+ * @returns The number of modules in the pool at this moment.
+ */
+export function ggwavePoolSize(): number {
+  return ggModulePool.length;
+}
+
+/**
  * Configuration for GgwaveModem.
  *
  * @property sampleRate - PCM sample rate (e.g., 48,000 or 44,100 Hz). Positive integer.
@@ -34,19 +76,21 @@ export interface GgwaveModemConfig {
  * Reused for the entire session; do not create a new instance per message or repeat.
  */
 export class GgwaveModem implements Modem {
-  private gg: Ggwave;
+  private poolEntry: ModulePoolEntry;
   private inst: GgwaveInstance;
   private config: GgwaveModemConfig;
   private protocolId: GgwaveProtocol;
   private chunkBytes: number;
   private pending: Int8Array;
+  private disposed: boolean;
 
   /**
    * Static async factory for creating a GgwaveModem instance.
    *
-   * Loads ggwave WASM, validates configuration, initializes the codec, and returns
-   * a ready-to-use modem instance. This factory is async because the ggwave WASM
-   * module is loaded asynchronously.
+   * Picks the first module in the pool with live < 4, or loads a new module if all are
+   * at capacity. Each ggwave WASM module supports at most 4 live instances; gg.init() on
+   * the 5th call aborts with "RuntimeError: Aborted()". Concurrent create() calls share
+   * the in-flight load promise to avoid loading the same module twice.
    *
    * @param config - GgwaveModemConfig with sampleRate, speed, and volume.
    * @returns A new GgwaveModem instance, or throws if configuration is invalid.
@@ -64,54 +108,84 @@ export class GgwaveModem implements Modem {
       throw new Error('Invalid volume: must be an integer in [1, 100]');
     }
 
-    // Load ggwave WASM module
-    const gg = await factory();
-    gg.disableLog();
+    // Find a module with live < 4, or load a new one
+    let poolEntry = ggModulePool.find((entry) => entry.live < 4);
+
+    if (!poolEntry) {
+      // All modules at capacity; load a new one
+      if (!ggLoadPromise) {
+        ggLoadPromise = factory()
+          .then((gg) => {
+            ggLoadCount++;
+            gg.disableLog();
+            return gg;
+          })
+          .catch((err) => {
+            // Clear the in-flight promise so a later create() can retry
+            ggLoadPromise = null;
+            throw err;
+          })
+          .finally(() => {
+            // Clear the in-flight promise once the load completes
+            ggLoadPromise = null;
+          });
+      }
+
+      const gg = await ggLoadPromise;
+
+      // Add the new module to the pool
+      poolEntry = { gg, live: 0 };
+      ggModulePool.push(poolEntry);
+    }
 
     // Get default parameters and set sample rates
-    const p = gg.getDefaultParameters();
+    const p = poolEntry.gg.getDefaultParameters();
     p.sampleRateInp = config.sampleRate;
     p.sampleRateOut = config.sampleRate;
 
     // Map speed to protocol ID
     const protocolId =
       config.speed === 'normal'
-        ? gg.ProtocolId.GGWAVE_PROTOCOL_AUDIBLE_NORMAL
-        : gg.ProtocolId.GGWAVE_PROTOCOL_AUDIBLE_FAST;
+        ? poolEntry.gg.ProtocolId.GGWAVE_PROTOCOL_AUDIBLE_NORMAL
+        : poolEntry.gg.ProtocolId.GGWAVE_PROTOCOL_AUDIBLE_FAST;
 
-    // Create ggwave instance
-    const inst = gg.init(p);
+    // Create a new ggwave instance for this modem (each modem gets its own instance)
+    const inst = poolEntry.gg.init(p);
+
+    // Increment the live instance count for this module
+    poolEntry.live += 1;
 
     // Calculate chunk size: samplesPerFrame samples at 4 bytes per sample (Float32)
     const samplesPerFrame = p.samplesPerFrame;
     const chunkBytes = samplesPerFrame * 4;
 
-    // Return a new GgwaveModem instance with the loaded ggwave module and configuration
-    return new GgwaveModem(gg, inst, config, protocolId, chunkBytes);
+    // Return a new GgwaveModem instance with the pool entry and configuration
+    return new GgwaveModem(poolEntry, inst, config, protocolId, chunkBytes);
   }
 
   /**
    * Private constructor: use the async factory instead.
    *
-   * @param gg - The loaded ggwave WASM module.
+   * @param poolEntry - The module pool entry containing the ggwave WASM module.
    * @param inst - The initialized ggwave codec instance.
    * @param config - The modem configuration.
    * @param protocolId - The protocol ID (computed from speed).
    * @param chunkBytes - The chunk size in bytes (samplesPerFrame * 4).
    */
   private constructor(
-    gg: Ggwave,
+    poolEntry: ModulePoolEntry,
     inst: GgwaveInstance,
     config: GgwaveModemConfig,
     protocolId: GgwaveProtocol,
     chunkBytes: number,
   ) {
-    this.gg = gg;
+    this.poolEntry = poolEntry;
     this.inst = inst;
     this.config = config;
     this.protocolId = protocolId;
     this.chunkBytes = chunkBytes;
     this.pending = new Int8Array(0);
+    this.disposed = false;
   }
 
   /**
@@ -125,6 +199,11 @@ export class GgwaveModem implements Modem {
    * @returns { ok: false; error: 'empty-frame' | 'frame-too-large' } on error.
    */
   encode(frame: Uint8Array): EncodeAudioResult {
+    // Check if disposed
+    if (this.disposed) {
+      return { ok: false, error: 'empty-frame' };
+    }
+
     // Validate frame size
     if (frame.length < 1) {
       return { ok: false, error: 'empty-frame' };
@@ -136,7 +215,7 @@ export class GgwaveModem implements Modem {
     // Encode the frame via ggwave
     // ggwave returns an Int8Array view into WASM linear memory, containing 32-bit float
     // samples encoded as bytes (the IEEE 754 bit representation, not numeric division).
-    const result = this.gg.encode(this.inst, frame, this.protocolId, this.config.volume);
+    const result = this.poolEntry.gg.encode(this.inst, frame, this.protocolId, this.config.volume);
 
     // WASM memory discipline: copy the result immediately before the next ggwave call.
     // If we do not copy and ggwave is called again, the original view will contain corrupted data.
@@ -164,6 +243,11 @@ export class GgwaveModem implements Modem {
    * @returns An array of decoded Uint8Array frames (zero or more).
    */
   feed(samples: Float32Array): Uint8Array[] {
+    // Check if disposed
+    if (this.disposed) {
+      return [];
+    }
+
     // Reinterpret Float32 samples as an Int8 byte view.
     // This is a bit-reinterpretation, not a numeric conversion: the bytes of the Float32
     // representation are read as Int8 (possibly as negative values in the range [−128, +127]).
@@ -185,7 +269,7 @@ export class GgwaveModem implements Modem {
 
       // Decode the chunk exactly once. If a frame is complete, ggwave returns it;
       // otherwise, it returns empty.
-      const result = this.gg.decode(this.inst, chunk);
+      const result = this.poolEntry.gg.decode(this.inst, chunk);
 
       // If a frame was decoded, copy it and add to frames.
       // WASM memory discipline: copy the result immediately before the next ggwave call.
@@ -209,5 +293,28 @@ export class GgwaveModem implements Modem {
    */
   reset(): void {
     this.pending = new Int8Array(0);
+  }
+
+  /**
+   * Dispose the modem and release WASM resources.
+   *
+   * Frees this modem's ggwave instance and decrements the live count on its pool entry.
+   * The freed slot can be reused by later create() calls. Never unloads the shared WASM
+   * module itself; modules remain in the pool for the lifetime of the process.
+   *
+   * Idempotent: safe to call multiple times. After dispose, encode returns an error
+   * result and feed returns an empty list. Never throws.
+   */
+  dispose(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
+    try {
+      this.poolEntry.gg.free(this.inst);
+      this.poolEntry.live -= 1;
+    } catch {
+      // Ignore errors during cleanup
+    }
   }
 }

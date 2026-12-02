@@ -185,7 +185,13 @@ export class GhostController {
       hush: hushRoles,
     });
 
-    await this.broadcastController.done;
+    try {
+      await this.broadcastController.done;
+    } catch (error) {
+      // If disposed during broadcast, return quietly
+      if (this.disposed) return;
+      throw error;
+    }
     if (this.disposed) return;
 
     this.emit('roles-sent', {});
@@ -214,7 +220,13 @@ export class GhostController {
           playAudio: (samples) => this.play(samples),
           hush: hushEnd,
         });
-        await this.broadcastController.done;
+        try {
+          await this.broadcastController.done;
+        } catch (error) {
+          // If disposed during broadcast, return quietly
+          if (this.disposed) return;
+          throw error;
+        }
         if (this.disposed) return;
 
         this.emit('end', {
@@ -246,7 +258,13 @@ export class GhostController {
         playAudio: (samples) => this.play(samples),
         hush: hushClue,
       });
-      await this.broadcastController.done;
+      try {
+        await this.broadcastController.done;
+      } catch (error) {
+        // If disposed during broadcast, return quietly
+        if (this.disposed) return;
+        throw error;
+      }
       if (this.disposed) return;
 
       this.emit('clue-sent', { round: this.round });
@@ -293,7 +311,13 @@ export class GhostController {
         playAudio: (samples) => this.play(samples),
         hush: hushReveal,
       });
-      await this.broadcastController.done;
+      try {
+        await this.broadcastController.done;
+      } catch (error) {
+        // If disposed during broadcast, return quietly
+        if (this.disposed) return;
+        throw error;
+      }
       if (this.disposed) return;
 
       const revealedRole = state.roles[candle]!;
@@ -321,7 +345,13 @@ export class GhostController {
           playAudio: (samples) => this.play(samples),
           hush: hushEnd,
         });
-        await this.broadcastController.done;
+        try {
+          await this.broadcastController.done;
+        } catch (error) {
+          // If disposed during broadcast, return quietly
+          if (this.disposed) return;
+          throw error;
+        }
         if (this.disposed) return;
 
         this.emit('end', {
@@ -363,7 +393,7 @@ export class GhostController {
   }
 
   /**
-   * Dispose the controller: stop listening, cancel broadcast, settle pending promises.
+   * Dispose the controller: stop listening, cancel broadcast, settle pending promises, dispose modems.
    * Safe to call multiple times. Never throws.
    */
   dispose(): void {
@@ -402,6 +432,16 @@ export class GhostController {
         // Ignore errors
       }
       this.banishPromise = null;
+    }
+
+    // Dispose modem to free WASM memory
+    if (this.modem) {
+      try {
+        this.modem.dispose();
+      } catch {
+        // Ignore errors
+      }
+      this.modem = null;
     }
   }
 
@@ -536,23 +576,46 @@ export class PlayerController {
     }
 
     // Play join frames (3 salted passes)
+    const tempModems: GgwaveModem[] = [];
     for (const frame of split.frames) {
       for (let pass = 0; pass < 3; pass++) {
-        if (this.disposed) return;
+        if (this.disposed) {
+          // Dispose any temp modems created so far
+          for (const m of tempModems) {
+            m.dispose();
+          }
+          return;
+        }
         const resalted = resaltFrame(frame, Math.floor(this.options.rng() * 256));
         const modem = await GgwaveModem.create({
           sampleRate: this.options.sampleRate,
           speed: 'fast',
           volume: 10,
         });
+        tempModems.push(modem);
         const encoded = modem.encode(resalted);
         if (!encoded.ok) {
+          // Dispose temp modems before throwing
+          for (const m of tempModems) {
+            m.dispose();
+          }
           throw new Error(encoded.error);
         }
         await this.play(encoded.samples);
-        if (this.disposed) return;
+        if (this.disposed) {
+          // Dispose any temp modems created so far
+          for (const m of tempModems) {
+            m.dispose();
+          }
+          return;
+        }
         await this.options.wait(300);
       }
+    }
+
+    // Dispose all temporary modems after join is complete
+    for (const m of tempModems) {
+      m.dispose();
     }
 
     this.emit('joined', {});
@@ -621,6 +684,9 @@ export class PlayerController {
           const encoded = this.modem!.encode(randomBytes);
           if (encoded.ok) {
             await this.play(encoded.samples);
+          } else if (this.disposed) {
+            // If disposed, return quietly
+            return;
           }
           if (this.disposed) return;
         }
@@ -639,7 +705,7 @@ export class PlayerController {
   }
 
   /**
-   * Dispose the controller: stop listening, stop curse, clear timeout.
+   * Dispose the controller: stop listening, stop curse, clear timeout, dispose modems.
    * Safe to call multiple times. Never throws.
    */
   dispose(): void {
@@ -673,6 +739,16 @@ export class PlayerController {
         // Ignore errors
       }
       this.rolesTimeout = null;
+    }
+
+    // Dispose modem to free WASM memory
+    if (this.modem) {
+      try {
+        this.modem.dispose();
+      } catch {
+        // Ignore errors
+      }
+      this.modem = null;
     }
   }
 

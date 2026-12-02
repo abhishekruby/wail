@@ -4,6 +4,12 @@
 
 Implements the modem-core layer: a type-safe interface to encode frames as audio and decode samples back to frames. Supports ggwave (production) and a test double (PassthroughModem) for protocol testing. Configuration and validation are pure TypeScript. The layer is thin by design — logic belongs in the protocol and app layers.
 
+**Memory management:** Every GgwaveModem instance holds WASM memory via ggwave. Controllers that create modems MUST call `modem.dispose()` when done to free WASM resources. Without dispose, WASM memory grows unbounded (memory leak that crashed the developer laptop at 3.3 GB during tests). See fix: dispose() added to Modem interface, implemented in GgwaveModem (calls gg.free(inst)) and PassthroughModem (no-op). All controllers (PlayAloneController, GhostController, PlayerController) now dispose modems on cleanup.
+
+**WASM module loading:** GgwaveModem.create() loads the ggwave WASM module once per process and caches it at module level. Every modem gets its own instance via gg.init(params) and frees only that instance on dispose(). Never free or reload the module itself. This prevents OOM: before the fix, tests/app/R26.play-alone.test.ts and tests/app/R36.multiplayer.test.ts each used 1.8 GB alone; the full suite filled a 7.4 GB laptop. After: 20 modems reuse one module.
+
+**ggwave WASM instance limit (Dec 3, 2026):** Each ggwave module supports at most 4 live instances. Measured with a probe: gg.init() succeeds for instances 0–3; the 5th call aborts WASM with "RuntimeError: Aborted()". GgwaveModem.create() now uses a module pool: an array of { gg, live } entries. create() picks the first entry with live < 4; if none, it loads a new module with factory() (caches the in-flight promise so concurrent create() calls do not load twice) and adds it to the pool. gg.init() increments live; dispose() calls gg.free() and decrements live. Freed slots are reused by later create() calls. Never unload modules.
+
 ## Tasks
 
 - [x] 1. Create `src/modem/modem.ts` and type stubs
@@ -168,6 +174,22 @@ Implements the modem-core layer: a type-safe interface to encode frames as audio
 
 - [x] 5. Final checkpoint — Ensure all tests pass
   - Run `npx vitest run tests/modem/` with 60s timeout and confirm no failures. All tests (unit + property) should pass before marking this spec complete.
+
+- [x] 7. WASM module caching (memory fix)
+  - [x] 7.1 Implement module-level caching in `src/modem/ggwave-modem.ts`
+    - Add module-level cached promise: `let ggPromise: Promise<Ggwave> | null = null;`
+    - Add load counter: `let ggLoadCount = 0;` and export test-only `ggwaveLoadCount(): number`
+    - In `create()`: check if `ggPromise` is null; if so, set it to `factory().then(gg => { ggLoadCount++; gg.disableLog(); return gg; }).catch(err => { ggPromise = null; throw err; })`
+    - If `ggPromise` exists, await it
+    - Each modem gets its own instance via `gg.init(p)` and frees only that instance in `dispose()`
+    - Never free or reload the module itself
+    - Update `dispose()` comment to clarify it only frees the instance, not the shared module
+
+  - [x] 7.2 Write test `tests/modem/ggwave-module-cache.test.ts`
+    - Test: creating 20 modems increments `ggwaveLoadCount()` by exactly 1
+    - Property test: creating 3 modems, disposing 2, then encoding/decoding with the 3rd still works
+    - Property test: creating and disposing 5 modems, then creating a fresh modem and verifying round-trip
+    - 60,000 ms timeout, 10 runs for property tests
 
 - [x] 6. Implement Audio I/O (`src/audio/`)
   - [x] 6.1 Create `src/audio/audio-context.ts`

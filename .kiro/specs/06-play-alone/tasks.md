@@ -1,5 +1,7 @@
 # Tasks: 06-play-alone
 
+**Memory management:** PlayAloneController creates txModem and rxModem (GgwaveModem instances) that hold WASM memory. The controller MUST call dispose() on both modems when the game ends or when dispose() is called on the controller itself. Without dispose, WASM memory grows unbounded (memory leak that crashed the developer laptop at 3.3 GB during tests). Fix: dispose() now disposes txModem and rxModem, and is called automatically when the game ends (both winner-before-round and winner-after-vote paths).
+
 ## Pure game logic first (no DOM, testable in Node)
 
 ### 1. ✅ Create seeded RNG helper `src/game/rng.ts` (FR0)
@@ -819,3 +821,48 @@ Play alone must use the real multiplayer clue message (not just JSON clues), so 
 - End screen shows "What the Ghost told each phone" with all clues revealed
 - Tests green (broadcast has 5 boxes, human can't open bot's box, each bot's box matches what Ghost sealed)
 - Manual smoke test: play one round, see 5 locked boxes in HUSH overlay, hold to see your clue, finish game, see end screen with all 5 seats' clues revealed
+
+
+---
+
+## Play-test fixes for tasks 32-33 (Dec 3, 2026)
+
+Browser play-test of spec 06 tasks 32-33 and spec 04 task 38 (headless Chrome with WebGL) found 4 issues:
+
+1. **Frame chips never appear:** `src/ui/PlayAlone.tsx` did not listen to `'frame-heard'` and never passed `totalFrames`, `frameStatus` or `messageComplete` to `HushOverlay`. Fixed: on `'hush-start'` set `totalFrames` = event.totalFrames and reset `frameStatus` to an array of `undefined`; on each `'frame-heard'` set `frameStatus[(pass)*framesPerPass + index] = ok` (`framesPerPass` from event). Added a controller event `'message-complete'` emitted inside the slice loop at the moment the first complete reassembly happens (CRC-32 passed), and set `messageComplete` from it.
+
+2. **Sealed boxes come too late:** `'sealed-boxes'` was emitted after the broadcast, so the overlay was already gone. The ciphertext is known before the broadcast: emit `'sealed-boxes'` with `opened: false` right before `'hush-start'`, and emit it again with `opened: true` right after the human opens its own box. Before `'hush-end'`, wait about 1200 ms (this.wait, so tests stay instant) so the player sees the box open. Order preserved for tests.
+
+3. **The spectrogram is one green block:** `src/ui/sound.ts` used `fftSize: 256` (128 bins over 0-24 kHz) and `HushOverlay` drew bin 0 at the top. Fixed: use `fftSize: 2048` on the playback analyser, draw only the ggwave tone band 1000-7000 Hz (compute bins from `sampleRate` = 48000, bin size = 23.4375 Hz, so bins 43..299), low frequencies at the bottom, intensity = value squared mapped to the green phosphor color with a faint glow, and clear each new column to the background color. It now looks like a scrolling waterfall of tones.
+
+4. **Title (spec 04 task 38) barely shows:** the candle was a 6 px dot under the links and the fog and eyes were invisible. Fixed: made a real candle (wax body about 14x40 px with gradient, wick 2px, flickering flame with a warm radial glow about 120 px wide with drop-shadow filters) centered under the links; raised the fog opacity (about 0.18-0.25 with two layers drifting at different speeds); the ghost eyes pair now blinks about every 6-10 s at a visible size (6 px each, soft green glow with box-shadow). Calm mode and reduced motion: static candle (no flicker animation), fog stops drifting, eyes stop blinking.
+
+**Files touched:**
+- `src/app/play-alone.ts`: emit `totalFrames` and `framesPerPass` in `hush-start`, emit `message-complete` on first CRC-32 pass, emit `sealed-boxes` before broadcast and after human opens box, wait 1200ms before `hush-end`
+- `src/ui/PlayAlone.tsx`: listen to `frame-heard` and `message-complete`, track `totalFrames`, `frameStatus`, `messageComplete` state, pass to HushOverlay
+- `src/ui/HushOverlay.tsx`: draw spectrogram with ggwave band 1000-7000 Hz, low freq at bottom, intensity squared, green phosphor with glow
+- `src/ui/sound.ts`: use `fftSize: 2048` for playback analyser
+- `src/ui/theme.css`: real candle with wax body, wick, flame with glow; fog opacity 0.18-0.25 with two layers; ghost eyes 6px with green glow
+- `src/ui/Title.tsx`: add `<span></span>` wick element inside `.candle-flame`
+
+
+### 34. ✅ Play-test TypeScript error fixes (Dec 3, 2026)
+
+**Files:** `src/app/play-alone.ts`, `tests/app/R26.play-alone.test.ts`  
+**Requirements:** TypeScript strict
+
+After play-test fixes from task 33, three TypeScript errors appeared:
+
+1. ✅ **Redeclaration of `sealedBoxesDisplay`:** In `generateClues`, the variable was declared twice: once before `hush-start` emission, and again after human's curse check and before human opens its box. 
+   - **Fix:** Compute `sealedBoxesDisplay` once before the broadcast (using the same code), emit with `opened: false`, then reuse that same variable for the `opened: true` emission after human opens box.
+   - **Changed:** Moved declaration before `hush-start` and before the first emit, then removed the duplicate declaration at line 630.
+   - **Result:** Single declaration at lines 540–551: `const sealedBoxesDisplay = players.map((p) => ({ ... }));` followed by first emit with `opened: false`, then reused at line 627 with second emit with `opened: true`.
+
+2. ✅ **Missing `total` field in test frame-heard event type:** The test type at line 493 was `{ pass: number; index: number; ok: boolean }` but the event emitted in the controller had no `total` field, while the frame-heard event type requires it.
+   - **Fix:** Add `total: totalFrames` to every `frame-heard` emit. The `totalFrames` variable (computed at line 541 as `split.frames.length * 3`) is in scope for all frame-heard emissions.
+   - **Changed:** Line 606 (in the frame loop) changed from `this.emit('frame-heard', { pass, index: frameIdx, ok: frameOk })` to `this.emit('frame-heard', { pass, index: frameIdx, total: totalFrames, ok: frameOk })`.
+   - **Result:** Test type now matches the event: `{ pass: number; index: number; total: number; ok: boolean }`.
+
+**Done when:**
+- TypeScript strict mode passes: `npx tsc --noEmit`
+- Tests green: `npm test`

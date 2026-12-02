@@ -1,5 +1,7 @@
 # Tasks: 08-multiplayer
 
+**Memory management:** GhostController creates one main modem plus temporary modems during broadcasts. PlayerController creates temporary modems in a loop during join (one per frame × 3 passes), then creates one main modem for receiving. All controllers MUST call dispose() on all modems when done. Without dispose, WASM memory grows unbounded (memory leak that crashed the developer laptop at 3.3 GB during tests). Fix: dispose() now disposes the main modem in both controllers, and PlayerController tracks and disposes temporary join modems immediately after the join is complete.
+
 ## Pure logic first (no DOM, testable in Node)
 
 ### 1. Build GhostController in `src/app/multiplayer.ts` (FR1, R20, R22–R25, R30) ✅

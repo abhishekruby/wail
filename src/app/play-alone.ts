@@ -50,8 +50,9 @@ export interface PlayAloneEvents {
   'event': { event: Event | null };
   'challenge-start': { kind: ChallengeType; data: ChallengeData };
   'challenge-result': { won: boolean }; // Bug 3 fix
-  'hush-start': { samples: Float32Array; sampleRate: number; sliceLengths: number[] }; // FR11.3: add sliceLengths
+  'hush-start': { samples: Float32Array; sampleRate: number; sliceLengths: number[]; totalFrames: number; framesPerPass: number }; // FR11.3: add frame metadata
   'frame-heard': { pass: number; index: number; total: number; ok: boolean }; // FR11.2
+  'message-complete': Record<string, never>; // FR11.4: emitted when first CRC-32 passes
   'sealed-boxes': { boxes: Array<{ seat: number; name: string; hex: string }>; opened: boolean }; // FR12.5
   'hush-end': Record<string, never>;
   'clue-ready': { clues: HushClue[]; won: boolean; cursed: boolean; reason: 'blackout' | 'lost' | null }; // Bug 2: add reason
@@ -110,6 +111,7 @@ export class PlayAloneController {
   private names!: string[];
   // FR12.6: Per-round clue records for end screen
   private roundClues: RoundClueRecord[] = [];
+  private disposed: boolean = false;
 
   constructor(options: PlayAloneOptions) {
     this.options = options;
@@ -151,6 +153,8 @@ export class PlayAloneController {
       );
       this.seatKeys.push({ keyPair, sharedKey });
     }
+
+    if (this.disposed) return;
 
     // Assign roles: human is seat 0, bots are seats 1-4.
     const result = assignRoles(5, this.options.rng);
@@ -203,9 +207,13 @@ export class PlayAloneController {
     await new Promise<void>((resolve) => {
       this.resolveAcknowledge = resolve;
     });
+    
+    if (this.disposed) return;
 
     // Game loop: rounds until winner.
     while (true) {
+      if (this.disposed) return;
+      
       this.round += 1;
       this.bots.newRound();
 
@@ -221,6 +229,8 @@ export class PlayAloneController {
           },
           roundClues: this.roundClues,
         });
+        // Dispose modems after game ends
+        this.dispose();
         break;
       }
 
@@ -231,6 +241,8 @@ export class PlayAloneController {
       // Fix bug 5: Emit round-start for UI to clear arrows and reset tags.
       this.emit('round-start', { round: this.round });
       this.emit('event', { event });
+      
+      if (this.disposed) return;
 
       // Fix bug 5: Clear bot round state at start of each round.
       this.bots.newRound();
@@ -267,16 +279,24 @@ export class PlayAloneController {
         // Bug 3 fix: Emit challenge-result and wait 2s (respecting ?fast)
         this.emit('challenge-result', { won });
         await this.wait(2000);
+        
+        if (this.disposed) return;
 
         // Hush phase: generate and transmit clues.
         await this.generateClues(won, event);
       }
+      
+      if (this.disposed) return;
 
       // Talk phase.
       await this.talkPhase();
+      
+      if (this.disposed) return;
 
       // Vote phase.
       const banished = await this.votingPhase();
+      
+      if (this.disposed) return;
 
       // Reveal.
       const revealResult = this.state.roles[banished]!;
@@ -287,6 +307,8 @@ export class PlayAloneController {
       await new Promise<void>((resolve) => {
         this.resolveAcknowledge = resolve;
       });
+      
+      if (this.disposed) return;
 
       // Check if vote was correct.
       if (revealResult === 'Possessed') {
@@ -313,6 +335,8 @@ export class PlayAloneController {
           },
           roundClues: this.roundClues,
         });
+        // Dispose modems after game ends
+        this.dispose();
         break;
       }
     }
@@ -408,9 +432,36 @@ export class PlayAloneController {
 
   /**
    * Clean up modems and listeners.
+   * Safe to call multiple times. Resolves any pending promises so nothing hangs.
    */
   dispose(): void {
-    // ggwave cleanup would go here if needed.
+    if (this.disposed) {
+      return; // Already disposed
+    }
+    
+    this.disposed = true;
+    
+    // Resolve any pending promises so they don't hang
+    if (this.resolveAcknowledge) {
+      this.resolveAcknowledge();
+      this.resolveAcknowledge = undefined;
+    }
+    if (this.resolveChallenge) {
+      this.resolveChallenge(false);
+      this.resolveChallenge = undefined;
+    }
+    if (this.resolveVote) {
+      this.resolveVote(0);
+      this.resolveVote = undefined;
+    }
+    
+    // Dispose modems to free WASM memory
+    if (this.txModem) {
+      this.txModem.dispose();
+    }
+    if (this.rxModem) {
+      this.rxModem.dispose();
+    }
   }
 
   /**
@@ -449,6 +500,8 @@ export class PlayAloneController {
    * Generate clues with real multiplayer sealed boxes (FR12.1-FR12.6).
    */
   private async generateClues(won: boolean, event: Event | null): Promise<void> {
+    if (this.disposed) return;
+    
     // FR12.2: Pick one blackoutTarget per round for all seats
     const alive = Array.from({ length: 5 }, (_, i) => i).filter((i) => !this.state.banished.has(i));
     const blackoutTarget = event === 'blackout' ? alive[Math.floor(this.options.rng() * alive.length)]! : null;
@@ -517,14 +570,19 @@ export class PlayAloneController {
     const audioChunks: Float32Array[] = [];
     for (let pass = 0; pass < 3; pass++) {
       for (const frame of split.frames) {
+        if (this.disposed) return; // Check before encode
         const resalted = resaltFrame(frame, Math.floor(this.options.rng() * 256));
         const encoded = this.txModem.encode(resalted);
         if (!encoded.ok) {
+          // If disposed, return quietly; otherwise throw
+          if (this.disposed) return;
           throw new Error(encoded.error);
         }
         audioChunks.push(encoded.samples);
       }
     }
+    
+    if (this.disposed) return;
 
     // Keep clean audio for human decoding
     const cleanAudio = this.concatenateAudio(audioChunks);
@@ -537,9 +595,29 @@ export class PlayAloneController {
 
     // Store slice lengths for the UI
     const sliceLengths = audioChunks.map((c) => c.length);
+    const totalFrames = split.frames.length * 3; // frames × 3 passes
+    const framesPerPass = split.frames.length;
+
+    // FR12.5: Compute sealed-boxes display once before broadcast (opened=false)
+    const sealedBoxesDisplay = players.map((p) => ({
+      seat: p.seat,
+      name: this.names[p.seat]!,
+      hex: Array.from(p.sealedClues.slice(0, 4))
+        .map((b) => b.toString(16).padStart(2, '0').toUpperCase())
+        .join(' '),
+    }));
+    this.emit('sealed-boxes', { boxes: sealedBoxesDisplay, opened: false });
 
     // Emit hush-start with the noisy waveform (what the room hears)
-    this.emit('hush-start', { samples: finalAudio, sampleRate: SAMPLE_RATE, sliceLengths });
+    this.emit('hush-start', { 
+      samples: finalAudio, 
+      sampleRate: SAMPLE_RATE, 
+      sliceLengths, 
+      totalFrames,
+      framesPerPass,
+    });
+    
+    if (this.disposed) return;
 
     // Human decodes from clean audio UNLESS seat 0 is cursed
     const humanIsCursed = cursedSeats.includes(0);
@@ -552,12 +630,16 @@ export class PlayAloneController {
 
     for (let pass = 0; pass < 3; pass++) {
       for (let frameIdx = 0; frameIdx < split.frames.length; frameIdx++) {
+        if (this.disposed) return; // Check before processing each frame
+        
         const sliceLength = audioChunks[pass * split.frames.length + frameIdx]!.length;
         const sliceStart = audioChunks.slice(0, pass * split.frames.length + frameIdx).reduce((sum, c) => sum + c.length, 0);
         
         // Wait for slice duration
         const sliceDuration = (sliceLength / SAMPLE_RATE) * 1000;
         await this.wait(sliceDuration);
+        
+        if (this.disposed) return; // Check after wait
 
         // Check if human cursed during this wait
         const humanJustCursed = this.curseUsed && this.state.roles[0] === 'Possessed' && !this.wasCursed;
@@ -579,15 +661,17 @@ export class PlayAloneController {
             const result = reassembler.feed(frame);
             if (result?.status === 'complete' && !decoded) {
               decoded = result.payload;
+              // FR11.4: Emit message-complete the moment CRC-32 passes
+              this.emit('message-complete', {});
             }
           }
         }
 
-        // Emit frame-heard
+        // Emit frame-heard (pass 1-indexed, index 0-indexed within pass)
         this.emit('frame-heard', {
-          pass: pass + 1,
+          pass,
           index: frameIdx,
-          total: split.frames.length * 3,
+          total: totalFrames,
           ok: frameOk,
         });
 
@@ -605,16 +689,6 @@ export class PlayAloneController {
         }
       }
     }
-
-    // FR12.5: Emit sealed-boxes event with ciphertext hex
-    const sealedBoxesDisplay = players.map((p) => ({
-      seat: p.seat,
-      name: this.names[p.seat]!,
-      hex: Array.from(p.sealedClues.slice(0, 4))
-        .map((b) => b.toString(16).padStart(2, '0').toUpperCase())
-        .join(' '),
-    }));
-    this.emit('sealed-boxes', { boxes: sealedBoxesDisplay, opened: false });
 
     // FR12.3: Human opens their box
     let receivedClues: HushClue[] = [];
@@ -643,6 +717,9 @@ export class PlayAloneController {
               // Pick clear or foggy based on challenge result
               const chosenClues = won ? boxResult.box.clear : boxResult.box.foggy;
               receivedClues = chosenClues;
+              
+              // FR12.5: Emit sealed-boxes again with opened=true right after human opens their box
+              this.emit('sealed-boxes', { boxes: sealedBoxesDisplay, opened: true });
               
               if (chosenClues.length === 0 && blackoutTarget === 0) {
                 clueReason = 'blackout';
@@ -742,6 +819,11 @@ export class PlayAloneController {
       }
     }
 
+    // FR12.5: Wait about 1200 ms so player sees the box open (uses this.wait so tests stay instant)
+    await this.wait(1200);
+    
+    if (this.disposed) return;
+
     this.emit('hush-end', {});
 
     // Emit clue-ready
@@ -756,6 +838,8 @@ export class PlayAloneController {
     await new Promise<void>((resolve) => {
       this.resolveAcknowledge = resolve;
     });
+    
+    if (this.disposed) return;
 
     // Human reads their clues (for bot suspicion logic)
     for (const clue of receivedClues) {
@@ -767,10 +851,14 @@ export class PlayAloneController {
    * Add curse noise: tile ghost-like ggwave bursts end-to-end to cover the whole signal at 1:1 mix.
    */
   private addCurseNoise(samples: Float32Array): Float32Array {
+    if (this.disposed) return samples; // Return unchanged if disposed
+    
     // Generate ghost-like bursts repeatedly to cover the whole signal.
     const dummyFrame = new Uint8Array(16).fill(0xaa); // Ghost-like pattern.
     const encoded = this.txModem.encode(dummyFrame);
     if (!encoded.ok) {
+      // If disposed, return unchanged; otherwise throw
+      if (this.disposed) return samples;
       throw new Error('Failed to encode curse burst');
     }
     const burst = encoded.samples;
@@ -817,7 +905,7 @@ export class PlayAloneController {
     if (this.previousEvent === 'silence') {
       this.emit('silence', { ms: 10_000 });
       await this.wait(10_000);
-      if (this.skipRequested) {
+      if (this.skipRequested || this.disposed) {
         this.skipRequested = false;
         return;
       }
@@ -831,7 +919,7 @@ export class PlayAloneController {
         await this.wait(delay);
         elapsed = time;
       }
-      if (this.skipRequested) break;
+      if (this.skipRequested || this.disposed) break;
 
       const line = this.bots.speak(bot, alive);
       this.emit('bot-line', { bot, line });
@@ -839,7 +927,7 @@ export class PlayAloneController {
     }
 
     // Wait for remaining time.
-    if (!this.skipRequested) {
+    if (!this.skipRequested && !this.disposed) {
       const remaining = duration - elapsed;
       if (remaining > 0) {
         await this.wait(remaining);
@@ -863,22 +951,27 @@ export class PlayAloneController {
       const humanVote = await new Promise<number>((resolve) => {
         this.resolveVote = resolve;
       });
+      
+      if (this.disposed) return 0;
 
       // Validate human vote: must be alive, not self, not banished.
       if (alive.has(humanVote) && humanVote !== 0 && !this.state.banished.has(humanVote)) {
         this.emit('vote-cast', { from: 0, to: humanVote });
         votes.set(humanVote, (votes.get(humanVote) ?? 0) + 1);
         await this.wait(500);
+        if (this.disposed) return 0;
       }
     }
 
     // Bots vote.
     for (const bot of [1, 2, 3, 4]) {
+      if (this.disposed) return 0;
       if (alive.has(bot)) {
         const vote = this.bots.vote(bot, alive);
         this.emit('vote-cast', { from: bot, to: vote });
         votes.set(vote, (votes.get(vote) ?? 0) + 1);
         await this.wait(400);
+        if (this.disposed) return 0;
       }
     }
 

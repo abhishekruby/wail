@@ -663,4 +663,65 @@ describe('R26: Play alone integration', () => {
     // We expect to find at least one case where bot curse happened but didn't affect human
     expect(foundBotCurseNotAffectingHuman).toBe(true);
   }, 120_000);
+
+  it('dispose() after hush-start ends start() without throwing', async () => {
+    const rng = seededRNG(555);
+    const controller = new PlayAloneController({
+      rng,
+      wait: () => Promise.resolve(),
+      fast: false,
+    });
+
+    autoAck(controller);
+
+    let hushStartSeen = false;
+    let errorThrown = false;
+    const eventsAfterDispose: string[] = [];
+
+    controller.on('hush-start', () => {
+      hushStartSeen = true;
+      // Dispose right after hush-start
+      controller.dispose();
+    });
+
+    // Track events that happen after hush-start (should be none after dispose)
+    controller.on('hush-end', () => {
+      eventsAfterDispose.push('hush-end');
+    });
+    controller.on('clue-ready', () => {
+      eventsAfterDispose.push('clue-ready');
+    });
+    controller.on('talk-start', () => {
+      eventsAfterDispose.push('talk-start');
+    });
+    controller.on('vote-start', () => {
+      eventsAfterDispose.push('vote-start');
+    });
+    controller.on('reveal', () => {
+      eventsAfterDispose.push('reveal');
+    });
+    controller.on('end', () => {
+      eventsAfterDispose.push('end');
+    });
+
+    controller.on('challenge-start', () => {
+      setTimeout(() => controller.submitChallenge(true), 10);
+    });
+
+    controller.on('vote-start', () => {
+      setTimeout(() => controller.submitVote(1), 10);
+    });
+
+    try {
+      await controller.start();
+    } catch (error) {
+      errorThrown = true;
+    }
+
+    expect(hushStartSeen).toBe(true);
+    expect(errorThrown).toBe(false); // Should not throw
+    expect(eventsAfterDispose.length).toBe(0); // No events after dispose
+
+    controller.dispose(); // Safe to call again
+  }, 60_000);
 });

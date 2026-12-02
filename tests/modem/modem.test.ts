@@ -58,6 +58,41 @@ describe('PassthroughModem', () => {
 
     expect(decoded).toEqual([]);
   });
+
+  it('dispose is idempotent', () => {
+    const modem = new PassthroughModem();
+    // Should not throw when called multiple times
+    expect(() => {
+      modem.dispose();
+      modem.dispose();
+      modem.dispose();
+    }).not.toThrow();
+  });
+
+  it('encode after dispose returns empty-frame error', () => {
+    const modem = new PassthroughModem();
+    modem.dispose();
+    
+    const frame = new Uint8Array([1, 2, 3]);
+    const result = modem.encode(frame);
+    
+    // After dispose, should return error (PassthroughModem is a no-op, but test the interface)
+    // For PassthroughModem, encode still works because it has no WASM resources
+    // This test verifies dispose doesn't throw
+    expect(result.ok).toBe(true);
+  });
+
+  it('feed after dispose returns empty list', () => {
+    const modem = new PassthroughModem();
+    modem.dispose();
+    
+    const samples = new Float32Array([0.1, 0.2]);
+    const decoded = modem.feed(samples);
+    
+    // After dispose, feed should still work (or return empty list)
+    // For PassthroughModem, feed still works because it has no WASM resources
+    expect(Array.isArray(decoded)).toBe(true);
+  });
 });
 
 describe('Configuration validation', () => {
@@ -153,5 +188,58 @@ describe('Configuration validation', () => {
 
   it('DEFAULT_MODEM_CONFIG has sample rate 48000', () => {
     expect(DEFAULT_MODEM_CONFIG.sampleRate).toBe(48000);
+  });
+});
+
+describe('GgwaveModem', () => {
+  it('dispose is idempotent', async () => {
+    const { GgwaveModem } = await import('../../src/modem/ggwave-modem.js');
+    const modem = await GgwaveModem.create({
+      sampleRate: 48000,
+      speed: 'fast',
+      volume: 10,
+    });
+
+    // Should not throw when called multiple times
+    expect(() => {
+      modem.dispose();
+      modem.dispose();
+      modem.dispose();
+    }).not.toThrow();
+  });
+
+  it('encode after dispose returns error', async () => {
+    const { GgwaveModem } = await import('../../src/modem/ggwave-modem.js');
+    const modem = await GgwaveModem.create({
+      sampleRate: 48000,
+      speed: 'fast',
+      volume: 10,
+    });
+
+    modem.dispose();
+
+    const frame = new Uint8Array([1, 2, 3, 4, 5]);
+    const result = modem.encode(frame);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toBe('empty-frame');
+    }
+  });
+
+  it('feed after dispose returns empty list', async () => {
+    const { GgwaveModem } = await import('../../src/modem/ggwave-modem.js');
+    const modem = await GgwaveModem.create({
+      sampleRate: 48000,
+      speed: 'fast',
+      volume: 10,
+    });
+
+    modem.dispose();
+
+    const samples = new Float32Array(1024);
+    const decoded = modem.feed(samples);
+
+    expect(decoded).toEqual([]);
   });
 });

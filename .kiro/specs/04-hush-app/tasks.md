@@ -855,3 +855,16 @@ Add meta description, Open Graph tags, and Twitter Card tags so the app looks go
 - TypeScript strict passes
 
 ---
+
+
+---
+
+## Play-test fixes for task 38 (Dec 3, 2026)
+
+Browser play-test of spec 06 tasks 32-33 and spec 04 task 38 (headless Chrome with WebGL) found that the Title candle was a 6 px dot under the links and the fog and eyes were invisible.
+
+Fixed: made a real candle (wax body about 14x40 px with gradient `#f5e6d3` to `#dcc3a8`, wick 2px black, flickering flame with a warm radial glow about 120 px wide with drop-shadow filters using `var(--candle)`) centered under the links; raised the fog opacity (about 0.18-0.25 with two layers drifting at different speeds, one with a green tint); the ghost eyes pair now blinks about every 6-10 s at a visible size (6 px each, soft green glow with box-shadow). Calm mode and reduced motion: static candle (no flicker animation), fog stops drifting, eyes stop blinking.
+
+**Files touched:**
+- `src/ui/theme.css`: real candle with wax body, wick, flame with glow; fog opacity 0.18-0.25 with two layers; ghost eyes 6px with green glow
+- `src/ui/Title.tsx`: add `<span></span>` wick element inside `.candle-flame`

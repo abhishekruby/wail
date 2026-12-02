@@ -453,7 +453,7 @@ export async function playSamples(samples: Float32Array): Promise<void> {
 
   // Create a playback analyser for this playback.
   playbackAnalyser = ctx.createAnalyser();
-  playbackAnalyser.fftSize = 256;
+  playbackAnalyser.fftSize = 2048; // Task 32-33 fix 3: use 2048 for better frequency resolution
 
   const source = ctx.createBufferSource();
   source.buffer = buffer;

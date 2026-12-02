@@ -69,9 +69,16 @@ export function HushOverlay({
       return;
     }
 
-    // Scrolling spectrogram.
+    // Scrolling spectrogram for ggwave band 1000-7000 Hz.
+    // Task 32-33 fix 3: fftSize = 2048, so frequencyBinCount = 1024 bins.
+    // Assuming sampleRate = 48000, each bin = 48000 / 2048 = 23.4375 Hz.
+    // 1000 Hz ≈ bin 43, 7000 Hz ≈ bin 299. Use bins 43..299 (256 bins).
     const dataArray = new Uint8Array(analyser.frequencyBinCount);
-    let scrollOffset = 0;
+    const sampleRate = 48000; // SAMPLE_RATE from controller
+    const binSize = sampleRate / 2048; // 23.4375 Hz per bin
+    const lowBin = Math.floor(1000 / binSize); // bin 43
+    const highBin = Math.ceil(7000 / binSize); // bin 299
+    const bandBins = highBin - lowBin; // about 256 bins
 
     const draw = () => {
       analyser.getByteFrequencyData(dataArray);
@@ -80,24 +87,32 @@ export function HushOverlay({
       const imageData = ctx.getImageData(2, 0, width - 2, height);
       ctx.putImageData(imageData, 0, 0);
 
-      // Draw new bar on the right.
-      const sliceWidth = 2;
-      for (let i = 0; i < dataArray.length; i++) {
-        const value = dataArray[i]! / 255;
-        const y = (i / dataArray.length) * height;
-        const barHeight = height / dataArray.length;
+      // Clear new column to background.
+      ctx.fillStyle = '#050605';
+      ctx.fillRect(width - 2, 0, 2, height);
 
-        if (value > 0.1) {
-          // Green phosphor glow.
-          ctx.fillStyle = `rgba(124, 255, 158, ${value * 0.9})`;
+      // Draw new bar on the right, low frequencies at bottom.
+      const sliceWidth = 2;
+      for (let i = 0; i < bandBins; i++) {
+        const binIndex = lowBin + i;
+        const value = (dataArray[binIndex] ?? 0) / 255;
+        const intensity = value * value; // square for emphasis
+        
+        // y position: low frequency (bin 43) at bottom, high frequency (bin 299) at top.
+        const y = height - ((i / bandBins) * height);
+        const barHeight = height / bandBins;
+
+        if (intensity > 0.01) {
+          // Green phosphor glow: map intensity to brightness and slight saturation.
+          const brightness = Math.floor(124 + intensity * 131); // 124..255
+          ctx.fillStyle = `rgba(${Math.floor(brightness * 0.5)}, ${brightness}, ${Math.floor(brightness * 0.6)}, ${intensity * 0.9})`;
         } else {
           ctx.fillStyle = 'rgba(5, 6, 5, 1)';
         }
 
-        ctx.fillRect(width - sliceWidth, y, sliceWidth, barHeight);
+        ctx.fillRect(width - sliceWidth, y - barHeight, sliceWidth, barHeight);
       }
 
-      scrollOffset += 2;
       rafRef.current = requestAnimationFrame(draw);
     };
 

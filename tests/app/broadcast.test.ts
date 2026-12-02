@@ -345,6 +345,7 @@ describe('broadcast carousel', () => {
         return passthrough.encode(frame);
       },
       feed: (samples: Float32Array) => passthrough.feed(samples),
+      dispose: () => {},
     };
 
     const mockPlayAudio = async (samples: Float32Array) => {

@@ -56,5 +56,8 @@ export default defineConfig(({ mode }) => ({
   test: {
     include: ['tests/**/*.test.ts', 'examples/**/*.test.ts'],
     testTimeout: 30_000,
+    // Each worker loads ggwave (WASM) and plays whole games; 8 parallel workers
+    // exhausted a 7.4 GB laptop. Cap the pool.
+    maxWorkers: 2,
   },
 }));

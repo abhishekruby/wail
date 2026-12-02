@@ -135,4 +135,13 @@ export class PassthroughModem implements Modem {
 
     return frames;
   }
+
+  /**
+   * Dispose the modem (no-op for test double).
+   *
+   * Idempotent: safe to call multiple times. Never throws.
+   */
+  dispose(): void {
+    // No-op for test double (no WASM resources to free)
+  }
 }

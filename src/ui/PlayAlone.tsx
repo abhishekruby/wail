@@ -75,6 +75,9 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
   const [sealedBoxes, setSealedBoxes] = useState<Array<{ seat: number; name: string; hex: string }>>([]);
   const [boxOpened, setBoxOpened] = useState(false);
   const [roundClues, setRoundClues] = useState<Array<{ round: number; seat: number; clues: HushClue[]; blackout: boolean; cursed: boolean }>>([]);
+  const [totalFrames, setTotalFrames] = useState(0); // Task 32-33 fix 1
+  const [frameStatus, setFrameStatus] = useState<boolean[]>([]); // Task 32-33 fix 1
+  const [messageComplete, setMessageComplete] = useState(false); // Task 32-33 fix 1
 
   const controllerRef = useRef<PlayAloneController | null>(null);
   const tableRef = useRef<TableController | null>(null);
@@ -226,10 +229,30 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
         setHushCanCurse(live.myRole === 'Possessed' && !live.cursedUsed);
         setPhase('hush');
         
+        // Task 32-33 fix 1: Set totalFrames and reset frameStatus
+        setTotalFrames(e.totalFrames);
+        setFrameStatus(new Array(e.totalFrames).fill(undefined));
+        setMessageComplete(false);
+        
         // Play samples
         playSamples(e.samples).catch((err) => {
           console.error('Failed to play hush audio:', err);
         });
+      });
+
+      // Task 32-33 fix 1: Handle frame-heard events
+      controller.on('frame-heard', (e) => {
+        const frameIndex = e.pass * Math.floor(totalFrames / 3) + e.index;
+        setFrameStatus((prev) => {
+          const next = [...prev];
+          next[frameIndex] = e.ok;
+          return next;
+        });
+      });
+
+      // Task 32-33 fix 1: Handle message-complete event
+      controller.on('message-complete', () => {
+        setMessageComplete(true);
       });
 
       // FR12.5: Handle sealed-boxes event
@@ -572,6 +595,9 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
             window.matchMedia('(prefers-reduced-motion: reduce)').matches
           ).calm}
           onCurse={hushCanCurse ? handleCurse : undefined}
+          totalFrames={totalFrames}
+          frameStatus={frameStatus}
+          messageComplete={messageComplete}
           sealedBoxes={sealedBoxes}
           boxOpened={boxOpened}
         />

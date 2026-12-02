@@ -51,4 +51,12 @@ export interface Modem {
    * Synchronous; completes immediately.
    */
   feed(samples: Float32Array): Uint8Array[];
+
+  /**
+   * Dispose the modem and release WASM resources.
+   *
+   * Idempotent: safe to call multiple times. After dispose, encode returns an error
+   * result and feed returns an empty list. Never throws.
+   */
+  dispose(): void;
 }
