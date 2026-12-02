@@ -1,0 +1,436 @@
+# Requirements: 06-play-alone
+
+**Spec name:** 06-play-alone  
+**Scope:** `src/game/bots.ts`, `src/game/challenges.ts`, `src/game/rng.ts`, `src/app/play-alone.ts`, `src/ui/` screens for Play alone, `tests/app/R26.play-alone.test.ts`, `tests/game/R28.challenges.prop.test.ts`, `tests/game/bots.prop.test.ts`  
+**Source of truth:** R26, R28–R32, R35, R36 in `docs/planning/04-prd.md` and `docs/planning/12-hush-game-design.md` (v5). Design reference: `spikes/feel.ts`, `spikes/hush-bots.ts`, `spikes/hush-challenges.ts`, `spikes/hush-audio.ts`, `spikes/curse-sim.ts`.
+
+## Purpose
+
+Build the complete Play alone experience: 1 human player + 4 bots on one device. Judges play this first on a laptop. It must be **fun within 30 seconds** and work with no microphone.
+
+## Overview
+
+Play alone is a full HUSH game where:
+- You play at a 3D candlelit table with 4 bots
+- Bots have random names from a list, read clues, accuse, defend, and vote using suspicion-based logic
+- Each round you play a 10-second challenge (song, knocks, or catch) to earn a clear clue
+- The Ghost's voice (roles and clues) is real: waveforms pass through the ggwave modem in memory (encoder → decoder), no microphone
+- The human player can say lines (quick-say, Accuse, Defend, claim clue) which bots hear and may reply or agree
+- The human role is randomly assigned (1 in 5 Possessed); URL flags `?role=possessed` or `?role=human` force a specific role for testing and demo videos
+- If the human is Possessed, they can Curse once per game during a clue broadcast; this mixes ghost tones into the signal, causing the 2 ring neighbors and the human to lose their clue
+- When a Possessed bot curses (at most once per game, 45% chance per clue round), ghost-like tones mix into the waveform at equal amplitude, causing a real modem failure for nearby seats
+- Talk phase lasts 35 seconds with bots that pressure quiet players and a Defend button
+- Vote with arrows showing who voted for whom
+- Reveal is a cinematic moment: candles dim, heartbeat accelerates, HUMAN or POSSESSED shown, jump-scare on caught Possessed (calm mode off)
+- Dawn after 2 votes: if the Possessed survives, the Ghost wins
+- End screen shows winner, XP, level bar, badges, and a Play again button
+- XP and badges save to `localStorage` only
+
+## URL flags for testing
+
+**`?fast`:** Multiply all wait durations by 0.125 (1/8) for rapid testing. A full game runs in well under a minute.
+
+**`?role=possessed` or `?role=human`:** Force the human player's role for testing and demo videos. If not set, the role is random (1 in 5 Possessed, same as a real 5-player game).
+
+## Functional requirements
+
+### FR1: Bot logic (R28, R32, pure)
+
+**FR1.1:** `src/game/bots.ts` SHALL export a `Bots` class that manages suspicion-based bot behavior.
+
+**FR1.2:** The constructor SHALL accept:
+- `roles: readonly Role[]` (all roles, including the human player's)
+- `bots: readonly number[]` (candle indices of bot seats only, e.g., `[1, 2, 3, 4]`)
+- `rng: RNG` (injected randomness)
+
+**FR1.3:** Each bot SHALL maintain a suspicion level for every other seat (0 to ∞, starts at a small random value).
+
+**FR1.4:** The class SHALL expose these methods:
+
+**`readClue(bot: number, clue: HushClue | null): void`**
+- Called when a bot receives a clue (may be null for Blackout).
+- Human bots believe their own clue fully and apply it to their suspicion map.
+- Possessed bots ignore their clue (do not apply it to suspicion).
+
+**`hear(speaker: number, line: Line): void`**
+- Called when any player (bot or human) says something.
+- Each bot weighs the line by their trust in the speaker (`trust(bot, speaker) = max(0.15, 1 - suspicion[speaker] / 5)`).
+- Accusation from the same speaker about the same target only counts once per round (tracked via a `Set<string>` of `"speaker>target"` keys, cleared each round).
+- When a bot hears `{ kind: 'defend', blame: X }`, the bot's suspicion of the defender goes down by 0.4 * trust.
+- When a bot hears an accusation, another bot who already suspects the same target (suspicion > 1.8) may reply with agreement or the accused may defend.
+
+**`speak(bot: number, alive: ReadonlySet<number>): Line`**
+- Returns what the bot wants to say.
+- Human bots: share their clue (once per clue), accuse the most suspected seat, or defend if under pressure (suspicion above 4).
+- Possessed bots: pick a scapegoat (the human everyone suspects most, excluding the Possessed bot itself), make up a clue framing the scapegoat (one-of or next-to), or defend if under pressure.
+
+**`reply(accused: number, by: number, alive: ReadonlySet<number>): Line | null`**
+- Returns a short Defend line from the accused bot blaming someone else (usually the top-suspected seat, but may blame the accuser if no better target), or null if no reply.
+- Called when the accused bot might want to defend.
+
+**`agreer(target: number, accuser: number, alive: ReadonlySet<number>): number | null`**
+- Returns the index of a bot (not the target, not the accuser) who also suspects the target (suspicion > 1.8), or null.
+- Used for follow-up accusations: when one bot accuses, another who already suspects the same person agrees.
+
+**`vote(bot: number, alive: ReadonlySet<number>): number`**
+- Returns the seat the bot votes for (the most suspected seat, with added noise ±1.6 to break ties).
+- Possessed bots vote for the scapegoat; human bots vote for the seat they suspect most.
+
+**`newRound(): void`**
+- Called at the start of each round to clear the "already counted this accusation" set.
+
+**`everyoneLearns(clue: HushClue): void`**
+- Called when the Ghost announces a truth (e.g., "X is human" event).
+- All human bots apply the clue at full weight.
+
+**`cursed(seats: readonly number[], weight = 0.5): void`**
+- Called when a Curse happens, passing the 3 seats at the curse's center (curser - 1, curser, curser + 1, wrapping, only alive).
+- Human bots raise suspicion of those 3 seats by `weight` (default 0.5, matching the balance in doc 12).
+
+**FR1.5:** Bot names SHALL be chosen randomly from this list at the start of each game:
+```ts
+const BOT_NAMES = ['Mia', 'Ravi', 'Sam', 'Lena', 'Arjun', 'Zoe', 'Kabir', 'Nora', 'Leo', 'Isha', 'Dev', 'Ana'];
+```
+
+**FR1.6:** The human player (index 0) is always named "You" in the game state; bots get random names from `BOT_NAMES`.
+
+**FR1.7:** A `Line` is one of:
+```ts
+type Line =
+  | { kind: 'claim'; s: HushClue }
+  | { kind: 'accuse'; target: number }
+  | { kind: 'trust'; target: number }
+  | { kind: 'defend'; blame: number };
+```
+
+**FR1.8:** Suspicion is weighted when hearing a line:
+- `'claim'`: apply the statement to the bot's suspicion at weight `CLAIM_WEIGHT * trust` (0.4 from spikes/hush-bots.ts)
+- `'accuse'`: +1.1 * trust suspicion to the target, +1.6 to the speaker if the target is the listening bot itself
+- `'trust'`: -0.8 * trust suspicion to the target
+- `'defend'`: +0.6 * trust suspicion to the blamed, -0.4 * trust to the defender
+
+**FR1.9:** Accusation deduplication: once a speaker accuses a target in a round, saying it again does not add more suspicion (key: `"speaker>target"` in a `Set`, cleared each round by `newRound()`).
+
+**FR1.10:** Vote noise is `VOTE_NOISE = 1.6` (from spikes/hush-bots.ts).
+
+### FR2: Challenges (R28, pure)
+
+**FR2.1:** `src/game/challenges.ts` SHALL extend the existing stub with full implementations.
+
+**FR2.2:** The file SHALL export:
+```ts
+export type ChallengeType = 'song' | 'knocks' | 'catch';
+export const CHALLENGES: ChallengeType[] = ['song', 'knocks', 'catch'];
+```
+
+**FR2.3:** Each challenge has:
+- A setup that generates random data (a 4-rune song, a knock count 4–8, 4 spirit appearances)
+- A UI state machine (waiting → countdown → play → result)
+- A win check: exact match for song, correct count for knocks, at least 3 of 4 for catch
+
+**Song (memory):**
+- 4 runes (`☾`, `✶`, `☉`, `✦`) each tied to a frequency (392, 494, 587, 740 Hz)
+- Ghost plays the sequence (each rune 480 ms on, 160 ms off)
+- Player taps them back in the same order
+- Win if all 4 match; fail on first mismatch or 9 s timeout
+
+**Knocks (listening):**
+- Ghost knocks 4–8 times at random intervals (260–680 ms between knocks)
+- Player picks from 3 choices: `[count - 1, count, count + 1]` shuffled
+- Win if correct
+
+**Catch (speed):**
+- 4 spirit buttons appear one at a time (900 ms each, with 250–650 ms gaps)
+- Player taps each before it vanishes
+- Win if at least 3 caught
+
+**FR2.4:** The challenge functions SHALL be pure and synchronous where possible, with async UI integration handled in the controller.
+
+**FR2.5:** Challenges rotate by round: `challengeOrder[(round - 1) % 3]` so rounds feel different.
+
+### FR0: Seeded RNG helper (new, for deterministic testing)
+
+**FR0.1:** `src/game/rng.ts` SHALL export a seeded RNG helper using the mulberry32 algorithm.
+
+**FR0.2:** The file SHALL export:
+```ts
+/**
+ * Create a seeded RNG using mulberry32 algorithm.
+ * Returns a function that behaves like Math.random() (returns [0, 1)).
+ */
+export function seededRNG(seed: number): RNG;
+```
+
+**FR0.3:** The implementation SHALL:
+- Accept a 32-bit unsigned integer seed
+- Return a function that generates deterministic pseudo-random values in [0, 1)
+- Be a simple, fast, one-state algorithm suitable for testing (not cryptographic)
+
+**FR0.4:** A small test SHALL verify:
+- The same seed produces the same sequence
+- Different seeds produce different sequences
+- Output values are in [0, 1)
+
+### FR3: Play alone controller (R26, no DOM)
+
+**FR3.1:** `src/app/play-alone.ts` SHALL export a `PlayAloneController` class with no DOM imports.
+
+**FR3.2:** The controller constructor SHALL accept options:
+```ts
+interface PlayAloneOptions {
+  rng: RNG;
+  wait: (ms: number) => Promise<void>;
+  fast: boolean; // if true, divide all durations by 8 for rapid testing
+  forceRole?: 'human' | 'possessed'; // force the human player's role (for testing and demos)
+}
+```
+
+**FR3.3:** The controller SHALL use the injected `wait` function instead of real timers:
+- UI passes `(ms) => new Promise(r => setTimeout(r, ms))` (or divided by 8 if `?fast`)
+- Tests pass `() => Promise.resolve()` (instant) so a whole night runs in well under 10 seconds
+
+**FR3.4:** The controller SHALL:
+- Run a full HUSH game with 1 human (candle 0) + 4 bots (candles 1–4)
+- Create a `Bots` instance and a `GameState` from `assignRoles(5, rng)`
+- If `forceRole` is set, swap the human's role after assignment
+- For each round:
+  - Pick an event (R31)
+  - Run the human's challenge (emit typed event: "challenge-start", wait for UI to call `submitChallenge(won: boolean)`)
+  - Generate clues for all players using `makeClues` (R29)
+  - Encode the human's clue payload as small JSON bytes into Wail frames using `splitPayload`, `resaltFrame`, pass through `GgwaveModem.encode`, then `GgwaveModem.feed` on a second modem instance in 1024-sample chunks, `decodeFrame` and `createReassembler`, with CRC-16 and CRC-32 checks (see `examples/hello-sound.test.ts`)
+  - If the human is Possessed and curses (triggered by UI calling `curse()`), or if a Possessed bot curses this round (45% chance, at most once per game), mix ghost-like tones into the waveform at equal amplitude before decoding
+  - Emit "hush-start" with the real waveform (`Float32Array` and sample rate) so the UI plays the actual Ghost sound through Web Audio
+  - Feed waveform to decoder, check CRC-16 and CRC-32
+  - Emit "hush-end" after the voice finishes
+  - Emit "clue-ready" with the decoded clue (or null if CRC failed)
+  - Run the talk phase: emit "talk-start", wait 35 seconds (or until `skipToVote()` called), bots speak via `bots.speak()`, emit "bot-line" for each
+  - Run voting: emit "vote-start", wait for UI to call `submitVote(target: number)`, then bots vote via `bots.vote()`
+  - Emit "reveal" with the voted seat and their role
+  - Check winner via `winner(state, voteCount)` (R30); if game ends, emit "end" with winner and stats
+- Track XP and badges (R32) in `src/game/progress.ts` (already exists)
+
+**FR3.5:** The controller SHALL expose these methods:
+- `start(): void` — begin the game
+- `say(line: Line): void` — human player says a line (quick-say, Accuse, Defend, claim clue); bots hear it and may reply or agree
+- `curse(): void` — Possessed human curses (only during hush-start, once per game); mixes ghost tones, marks 3 ring seats (curser-1, curser, curser+1 wrapping) as cursed
+- `submitChallenge(won: boolean): void` — called by UI when challenge completes
+- `submitVote(target: number): void` — called by UI when player votes
+- `skipToVote(): void` — called by UI to end talk phase early
+- `on<K extends keyof PlayAloneEvents>(event: K, handler: (e: PlayAloneEvents[K]) => void): void` — subscribe to typed events
+- `dispose(): void` — clean up modems and listeners
+
+**FR3.6:** Events SHALL be fully typed using a `PlayAloneEvents` type map:
+```ts
+interface PlayAloneEvents {
+  'roles-assigned': { myRole: Role; names: string[] };
+  'event': { event: Event | null };
+  'challenge-start': { kind: ChallengeType; data: ChallengeData };
+  'hush-start': { samples: Float32Array; sampleRate: number }; // play this through Web Audio
+  'hush-end': {};
+  'clue-ready': { clue: HushClue | null; won: boolean; cursed: boolean };
+  'talk-start': { duration: number };
+  'bot-line': { bot: number; line: Line };
+  'vote-start': {};
+  'vote-cast': { from: number; to: number };
+  'reveal': { seat: number; role: Role };
+  'end': { winner: 'living' | 'possessed'; stats: GameResult };
+}
+```
+
+**FR3.7:** The modem signal path SHALL match `examples/hello-sound.test.ts`:
+- `splitPayload(clueBytes, { kind: 0, flags: { compressed: false, locked: false, broadcast: true } })`
+- For each frame: `resaltFrame(frame, salt)` with a random salt
+- `txModem.encode(frame)` → `{ ok: true, samples: Float32Array }`
+- Feed samples to `rxModem.feed(samples)` in 1024-sample chunks
+- For each decoded bytes: `decodeFrame(bytes)` returns frame or null if CRC-16 fails
+- `reassembler.feed(frame)` returns `{ status: 'complete', payload }` only if CRC-32 matches
+- Serialize clue as small JSON: `new TextEncoder().encode(JSON.stringify(clue))`
+
+**FR3.8:** When a curse happens (human Possessed or bot Possessed), the controller SHALL:
+- Generate 3 ghost-like tones: `txModem.encode(randomFrame)` for 3 random frames, 260 ms apart
+- Mix them into the human player's clue waveform at **equal amplitude** (1:1, not 50%) before passing to `rxModem`
+- Track which seats lost their clue: `[curser - 1, curser, curser + 1]` modulo 5, wrapping, only if alive
+- Call `bots.cursed(seats, 0.5)` so bots raise suspicion of those 3 seats
+
+**FR3.9:** The human player's clue decode SHALL be real: if the reassembler returns anything other than `{ status: 'complete', payload }`, or if the CRC-32 fails, the clue is lost and `clue-ready` emits `{ clue: null, cursed: true }`.
+
+### FR4: UI screens for Play alone
+
+**FR4.1:** Replace the placeholder `src/ui/PlayAlone.tsx` with the full game flow:
+- Title → How to play (optional) → Join animation → Role reveal (hold to see) → Rounds (Hush overlay, challenge, clue, talk, vote, reveal) → End
+
+**FR4.2:** Every screen SHALL import strings from `src/ui/i18n/en.ts` and `hi.ts` via `useI18n()`.
+
+**FR4.3:** Screens SHALL use the table API from spec 07 (`createTable`, `setNames`, `figure`, `candle`, `addArrow`, etc.).
+
+**FR4.4:** Sound SHALL come from a small `src/ui/sound.ts` module built on Web Audio:
+- `startDrone()`: low ambient drone (55 Hz sawtooth, filtered)
+- `droneTo(level, seconds)`: fade the drone volume
+- `heartbeat(vol)`: two thumps (synthesized kick drum)
+- `heartLoop(bpm: () => number, vol): () => void`: looping heartbeat, returns stop function
+- `tone(freq, duration)`: simple sine or triangle tone
+- `knock()`: synthesized door knock
+- `tick()`: short noise burst for UI feedback
+- `vibrate(pattern)`: calls `navigator.vibrate` if supported
+- `ghostVoice(bodyBytes): Promise<void>`: plays a Wail frame through the real modem (builds a random frame, encodes, plays samples)
+- `blow()`: candle extinguish sound (filtered noise)
+- `sting(dark: boolean)`: victory or defeat chord
+- `scream()`: jump-scare sound (falling shriek, calm mode makes it quieter)
+
+**FR4.5:** The step bar SHALL show 4 steps: Role, Clue, Talk, Vote. Active step is highlighted, completed steps are dimmed.
+
+**FR4.6:** The status line SHALL show short messages ("Mia joined", "Round 2 of 2", "Blackout") that clear after a few seconds.
+
+**FR4.7:** The clue panel (pinned during talk) SHALL show "Your clue: X" in green text, or "Cursed. No clue this round." in red.
+
+**FR4.8:** Chat SHALL show the last 3–4 messages (portrait: 3, landscape: 4), each with the speaker's name in bold.
+
+**FR4.9:** Quick-say buttons SHALL appear during talk (if the human is alive):
+- 🫵 Accuse (tap a name tag)
+- 🛡️ Defend me (tap who to blame instead)
+- 📜 Share clue (shows your clue in chat)
+- 🎭 Fake a clue (Possessed only: tap who to frame, makes up a one-of clue)
+
+**FR4.10:** Vote SHALL let the human tap a name tag to vote; bots vote automatically after a short delay (700 ms between votes).
+
+**FR4.11:** Vote arrows SHALL draw from each voter's name tag to their target's name tag using the SVG overlay from spec 07.
+
+**FR4.12:** Reveal SHALL:
+- Dim all candles except the accused
+- Play 3 heartbeats with accelerating BPM
+- Show HUMAN (green) or POSSESSED (red) in large display font
+- If Possessed: glitch effect (CSS animation), red eyes on the figure (via `figure(i, 'possessed')`), scream sound, jump-scare flash (calm mode off)
+- If Human: softer sting, no flash
+- Blow out the candle, play smoke effect via the table
+
+**FR4.13:** End screen SHALL show:
+- Winner: "HUMANS WIN" (green) or "THE GHOST WINS" (red)
+- Subtitle: "Dawn broke. The possessed player survived the night." or "You found the possessed player." etc.
+- Roles: each player's name and role (green for Human, red for Possessed)
+- XP gained: "+310 XP"
+- Level bar: animated from old XP % to new XP %, with "Level up! Level 3" if leveled
+- Badges earned this game (emoji + name, e.g., "🏆 First win")
+- Teaser: "Next game: new players, new clues, new challenges." (random pick from 3 options)
+- Play again button
+
+**FR4.14:** XP and badges SHALL save to `localStorage` under `hush.progress.v1` as JSON:
+```ts
+interface Progress {
+  xp: number;
+  gamesPlayed: number;
+  gamesWon: number;
+  consecutiveCorrectVotes: number;
+  gamesWonAsPossessed: number;
+  songChallengesWon: number;
+  badges: string[];
+}
+```
+
+**FR4.15:** Badges SHALL be awarded using the pure functions in `src/game/progress.ts` (already exists):
+- 🏆 First win: `checkFirstWin(stats)`
+- 👁️ Sharp eye: caught them in round 1 (tracked in-game, awarded if human won and caught in round 1)
+- 🎭 Master liar: won as Possessed (tracked across games, awarded when `gamesWonAsPossessed >= 1` for now, changed to 3 in future)
+- 🧠 Perfect memory: won all challenges in a game (tracked in-game, awarded if `challengesWon === challengesPlayed` and `challengesPlayed >= 2`)
+- 🕯️ Ghost friend: reached level 3 (awarded when `levelFor(xp) >= 3`)
+
+**FR4.16:** Hold-to-see (role and clue) SHALL:
+- Show a button "Hold to see your role" or "Hold to see your clue"
+- On pointerdown: set pointer capture, fill the overlay, start a heartbeat loop
+- On pointerup: if held for ≥1000 ms, resolve and clear the button; else stay
+- The overlay shows the big text ("POSSESSED" or the clue), the CSS class (red/green/clue/curse), and a subtitle ("Keep it secret. Lie. Survive until dawn.")
+
+**FR4.17:** Challenge screen SHALL:
+- Show the challenge title ("Repeat the ghost's song")
+- Show the rule ("The ghost plays 4 runes. Tap them back in the same order.")
+- Ready button → 3-2-1 countdown (tone on each count) → play
+- After play: result ("You win a clear clue!" or "Too bad. Your clue will be foggy.")
+- Return to the main table HUD
+
+**FR4.18:** The Hush ritual (R35) SHALL:
+- Show "HUSH" with 🤫 emoji, vibrate once, and "Stay silent while the Ghost speaks"
+- Block all input except the Curse button (Possessed only)
+- Play the Ghost's voice (real modem)
+- If Possessed and not yet cursed, show a "Curse" button; on tap, play ghost-like tones and trigger the glitch effect
+- Clear the overlay when the voice ends
+
+**FR4.19:** Errors (R33) SHALL use the `<GhostError />` component from spec 04-hush-app.
+
+**FR4.20:** The low-power notice (R38) and the no-WebGL notice (R33) SHALL be shown once by this spec's UI when the table controller reports them via the `onModeChange` callback.
+
+### FR5: Testing (R26, R28, bots)
+
+**FR5.1:** `tests/app/R26.play-alone.test.ts` SHALL run a full game with a fixed RNG seed and an instant wait function:
+- Create controller with `{ rng: seededRNG(42), wait: () => Promise.resolve(), fast: false }`
+- The game SHALL complete in well under 10 seconds (all waits are instant)
+- Assert: The game starts with 5 players (1 human, 4 bots)
+- Assert: Each round, the human's clue arrives through the in-memory modem (decoded bytes match encoded bytes when not cursed)
+- Assert: When a Possessed bot (or human if forced role) curses, the human's clue decode fails for that round only (CRC-32 mismatch or reassembler returns incomplete), and the next round's clue succeeds
+- Assert: The 3 seats at the curse center (curser-1, curser, curser+1, wrapping, alive only) are marked cursed and bots raise suspicion of them
+- Assert: After 2 votes (or when all Possessed are caught), the game ends with a winner
+- Assert: XP is calculated correctly
+
+**FR5.2:** `tests/app/R26.play-alone.test.ts` SHALL also test URL flag options:
+- Create controller with `{ fast: true }` and verify all waits are divided by 8
+- Create controller with `{ forceRole: 'possessed' }` and verify the human is Possessed
+- Create controller with `{ forceRole: 'human' }` and verify the human is Human
+
+**FR5.3:** `tests/game/R28.challenges.prop.test.ts` SHALL assert (numRuns 300):
+- For random song sequences, the win check returns true only if the input matches exactly
+- For random knock counts, the win check returns true only if the input equals the count
+- For random catch attempts, the win check returns true if at least 3 of 4 are caught
+
+**FR5.4:** `tests/game/bots.prop.test.ts` SHALL assert (numRuns 300):
+- Accusations from the same speaker about the same target are counted once per round
+- A bot never votes for itself
+- After `newRound()`, a previously counted accusation can be counted again
+- When `cursed(seats, weight)` is called, all human bots raise suspicion of those seats by `weight`
+
+**FR5.5:** `tests/game/rng.test.ts` SHALL verify:
+- The same seed produces the same sequence
+- Different seeds produce different first values
+- Output values are in [0, 1)
+
+## Non-functional requirements
+
+### NFR1: Layer rules
+
+- `src/game/bots.ts` and `src/game/challenges.ts` are pure (no DOM, no Web Audio, run in Node)
+- `src/app/play-alone.ts` has no DOM imports (no Preact, no HTML elements)
+- `src/ui/` screens import from `app/`, `game/`, `protocol/`, `modem/`, `audio/`
+
+### NFR2: Performance
+
+- 60 FPS target on mid-range Android
+- 35-second talk phase with 7 bot lines feels natural (not rushed)
+- Challenge UI responds instantly (no lag between tap and feedback)
+
+### NFR3: Pacing
+
+- A first game on a laptop takes about 5 minutes (2 rounds, 35 s talk, 10 s challenges, reveals)
+- `?fast` mode (0.15× timers) lets a game finish in under 1 minute for testing
+
+### NFR4: Accessibility
+
+- Every sound event has a text equivalent (status line, chat message, or screen text)
+- Calm mode disables flashing, shaking, glitch effects, and the jump-scare
+- Buttons are ≥48px, focus rings visible
+- WCAG AA contrast
+
+### NFR5: Base path
+
+- All URLs are relative (no leading `/`) to work under `/wail/` on GitHub Pages
+
+## Out of scope
+
+- Multiplayer join and broadcast (spec 08)
+- 6–8 players (future work after simulating balance)
+- Real microphone input (Play alone never asks for mic permission)
+- Advanced bot personalities (the suspicion model is simple, effective, and matches the prototype)
+- Voice chat, spectator mode, rematch without reload
+
+## Notes
+
+- The design reference in `spikes/feel.ts`, `spikes/hush-bots.ts`, `spikes/hush-challenges.ts`, and `spikes/hush-audio.ts` is prototype code. Read for the pacing, bot logic, and challenge flow, but write fresh production code.
+- Keep the prototype's feel: silence before every Ghost message, quick-say buttons, bots that pressure quiet players, the cinematic reveal.
+- The modem test (in-memory encode → decode) proves the protocol works without a mic or network.
+- Judges see this first. The first 30 seconds decide if they keep playing.
