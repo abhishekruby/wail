@@ -8,6 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { GgwaveModem, ggwaveLoadCount, ggwavePoolSize } from '../../src/modem/ggwave-modem.js';
 import fc from 'fast-check';
+import { buildFrame, resaltFrame } from '../../src/protocol/frame-encoder.js';
 
 describe('GgwaveModem WASM module caching', () => {
   it('creating 20 modems sequentially reuses one WASM module', async () => {
@@ -47,16 +48,47 @@ describe('GgwaveModem WASM module caching', () => {
     void initialPoolSize;
     expect(ggwavePoolSize()).toBe(3);
 
-    // Test that all modems can encode and decode
-    const testFrame = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    for (const modem of modems) {
-      const encodeResult = modem.encode(testFrame);
-      expect(encodeResult.ok).toBe(true);
+    // Test that all modems can encode and decode using buildFrame with salt retries
+    const testBodyArbitrary = fc.uint8Array({ minLength: 0, maxLength: 120 });
+    const testBody = fc.sample(testBodyArbitrary, 1)[0]!;
+    const testSalt = Math.floor(Math.random() * 256);
 
-      if (encodeResult.ok) {
-        const decoded = modem.feed(encodeResult.samples);
-        expect(decoded.length).toBe(1);
-        expect(decoded[0]).toEqual(testFrame);
+    const builtFrameResult = buildFrame(
+      { type: 1, messageId: 1, seq: 1, body: testBody },
+      { rng: () => testSalt },
+    );
+    expect(builtFrameResult.ok).toBe(true);
+
+    if (builtFrameResult.ok) {
+      const testFrame = builtFrameResult.frame;
+
+      for (const modem of modems) {
+        // Try up to 3 salts: original, +85, +170
+        const saltsToTry = [
+          testFrame,
+          resaltFrame(testFrame, (testSalt + 85) & 0xff),
+          resaltFrame(testFrame, (testSalt + 170) & 0xff),
+        ];
+
+        let anyAttemptSucceeded = false;
+
+        for (const attemptFrame of saltsToTry) {
+          modem.reset();
+          const encodeResult = modem.encode(attemptFrame);
+          expect(encodeResult.ok).toBe(true);
+
+          if (encodeResult.ok) {
+            const decoded = [...modem.feed(encodeResult.samples), ...modem.feed(new Float32Array(48000))];
+            expect(decoded.length).toBeLessThanOrEqual(1);
+            for (const d of decoded) expect(d).toEqual(attemptFrame);
+            if (decoded.length === 1) {
+              anyAttemptSucceeded = true;
+              break;
+            }
+          }
+        }
+
+        expect(anyAttemptSucceeded).toBe(true);
       }
     }
 
@@ -68,49 +100,80 @@ describe('GgwaveModem WASM module caching', () => {
 
   it('a modem keeps working after other modems on its module are disposed', async () => {
     await fc.assert(
-      fc.asyncProperty(fc.uint8Array({ minLength: 12, maxLength: 128 }), async (frame) => {
-        // Create 4 modems on the same module (all share one module since we dispose between)
-        const modem1 = await GgwaveModem.create({
-          sampleRate: 48000,
-          speed: 'fast',
-          volume: 10,
-        });
-        const modem2 = await GgwaveModem.create({
-          sampleRate: 48000,
-          speed: 'fast',
-          volume: 10,
-        });
-        const modem3 = await GgwaveModem.create({
-          sampleRate: 48000,
-          speed: 'fast',
-          volume: 10,
-        });
-        const modem4 = await GgwaveModem.create({
-          sampleRate: 48000,
-          speed: 'fast',
-          volume: 10,
-        });
+      fc.asyncProperty(
+        fc.uint8Array({ minLength: 0, maxLength: 120 }),
+        fc.integer({ min: 0, max: 255 }),
+        async (body: Uint8Array, salt: number) => {
+          // Build a realistic frame with whitening and CRC, never send raw bytes
+          const builtFrameResult = buildFrame(
+            { type: 1, messageId: 1, seq: 1, body },
+            { rng: () => salt },
+          );
+          expect(builtFrameResult.ok).toBe(true);
 
-        // Dispose the first three
-        modem1.dispose();
-        modem2.dispose();
-        modem3.dispose();
+          if (builtFrameResult.ok) {
+            const frame = builtFrameResult.frame;
 
-        // modem4 should still work
-        const encodeResult = modem4.encode(frame);
-        expect(encodeResult.ok).toBe(true);
+            // Create 4 modems on the same module (all share one module since we dispose between)
+            const modem1 = await GgwaveModem.create({
+              sampleRate: 48000,
+              speed: 'fast',
+              volume: 10,
+            });
+            const modem2 = await GgwaveModem.create({
+              sampleRate: 48000,
+              speed: 'fast',
+              volume: 10,
+            });
+            const modem3 = await GgwaveModem.create({
+              sampleRate: 48000,
+              speed: 'fast',
+              volume: 10,
+            });
+            const modem4 = await GgwaveModem.create({
+              sampleRate: 48000,
+              speed: 'fast',
+              volume: 10,
+            });
 
-        if (!encodeResult.ok) {
-          throw new Error('encode failed');
-        }
+            // Dispose the first three
+            modem1.dispose();
+            modem2.dispose();
+            modem3.dispose();
 
-        const decoded = modem4.feed(encodeResult.samples);
-        expect(decoded.length).toBe(1);
-        expect(decoded[0]).toEqual(frame);
+            // modem4 should still work: try up to 3 salts: original, +85, +170
+            const saltsToTry = [
+              frame,
+              resaltFrame(frame, (salt + 85) & 0xff),
+              resaltFrame(frame, (salt + 170) & 0xff),
+            ];
 
-        // Clean up
-        modem4.dispose();
-      }),
+            let anyAttemptSucceeded = false;
+
+            for (const attemptFrame of saltsToTry) {
+              modem4.reset();
+              const encodeResult = modem4.encode(attemptFrame);
+              expect(encodeResult.ok).toBe(true);
+
+              if (encodeResult.ok) {
+                const decoded = [...modem4.feed(encodeResult.samples), ...modem4.feed(new Float32Array(48000))];
+                // Missing is allowed (the next salt retries); wrong bytes or extra frames never are.
+                expect(decoded.length).toBeLessThanOrEqual(1);
+                for (const d of decoded) expect(d).toEqual(attemptFrame);
+                if (decoded.length === 1) {
+                  anyAttemptSucceeded = true;
+                  break;
+                }
+              }
+            }
+
+            expect(anyAttemptSucceeded).toBe(true);
+
+            // Clean up
+            modem4.dispose();
+          }
+        },
+      ),
       { numRuns: 10 },
     );
   }, 60_000);
@@ -134,18 +197,50 @@ describe('GgwaveModem WASM module caching', () => {
     });
 
     await fc.assert(
-      fc.asyncProperty(fc.uint8Array({ minLength: 12, maxLength: 128 }), async (frame) => {
-        const encodeResult = modem.encode(frame);
-        expect(encodeResult.ok).toBe(true);
+      fc.asyncProperty(
+        fc.uint8Array({ minLength: 0, maxLength: 120 }),
+        fc.integer({ min: 0, max: 255 }),
+        async (body: Uint8Array, salt: number) => {
+          // Build a realistic frame with whitening and CRC, never send raw bytes
+          const builtFrameResult = buildFrame(
+            { type: 1, messageId: 1, seq: 1, body },
+            { rng: () => salt },
+          );
+          expect(builtFrameResult.ok).toBe(true);
 
-        if (!encodeResult.ok) {
-          throw new Error('encode failed');
-        }
+          if (builtFrameResult.ok) {
+            const frame = builtFrameResult.frame;
 
-        const decoded = modem.feed(encodeResult.samples);
-        expect(decoded.length).toBe(1);
-        expect(decoded[0]).toEqual(frame);
-      }),
+            // Try up to 3 salts: original, +85, +170
+            const saltsToTry = [
+              frame,
+              resaltFrame(frame, (salt + 85) & 0xff),
+              resaltFrame(frame, (salt + 170) & 0xff),
+            ];
+
+            let anyAttemptSucceeded = false;
+
+            for (const attemptFrame of saltsToTry) {
+              modem.reset();
+              const encodeResult = modem.encode(attemptFrame);
+              expect(encodeResult.ok).toBe(true);
+
+              if (encodeResult.ok) {
+                const decoded = [...modem.feed(encodeResult.samples), ...modem.feed(new Float32Array(48000))];
+                // Missing is allowed (the next salt retries); wrong bytes or extra frames never are.
+                expect(decoded.length).toBeLessThanOrEqual(1);
+                for (const d of decoded) expect(d).toEqual(attemptFrame);
+                if (decoded.length === 1) {
+                  anyAttemptSucceeded = true;
+                  break;
+                }
+              }
+            }
+
+            expect(anyAttemptSucceeded).toBe(true);
+          }
+        },
+      ),
       { numRuns: 10 },
     );
 

@@ -190,6 +190,7 @@ Implements the modem-core layer: a type-safe interface to encode frames as audio
     - Property test: creating 3 modems, disposing 2, then encoding/decoding with the 3rd still works
     - Property test: creating and disposing 5 modems, then creating a fresh modem and verifying round-trip
     - 60,000 ms timeout, 10 runs for property tests
+    - Note (Dec 3, 2026): Property tests now use buildFrame() with up to 3 salt retries (original, +85, +170) instead of raw random bytes, matching R2 test pattern. ggwave cannot reliably decode some byte patterns on a given salt (documented in field-tests.md); resalting provides independent decode attempts.
 
 - [x] 6. Implement Audio I/O (`src/audio/`)
   - [x] 6.1 Create `src/audio/audio-context.ts`
