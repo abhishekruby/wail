@@ -1,6 +1,7 @@
 /**
  * M2: Player isolation property test.
- * Every player can read only their own role; other players' boxes cannot be opened.
+ * Every player can read only their own role and clues; other players' boxes cannot be opened.
+ * Ghost sends both clear and foggy clues; player picks based on challenge result.
  */
 
 import { describe, it } from 'vitest';

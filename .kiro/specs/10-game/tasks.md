@@ -470,3 +470,35 @@ Tasks 1–8 were completed in the first version (Séance, with Living/Possessed 
   - `ivFor(messageType: number, round: number, candle: number): Uint8Array`
   - If `src/pipeline/keyx.ts` does not exist, stop and report: "keyx API not found; implement spec 03 first."
   - _Requirements: Spec 03 crypto extended._
+
+
+### 32. Fix multiplayer clue logic (done)
+
+- [x] Fix `GhostSession.buildClue(round, event)` to remove `challengeResults` parameter.
+  - For each alive player, the sealed box holds JSON `{ clear: HushClue[], foggy: HushClue[] }`.
+  - Normally: one clear clue, one foggy clue.
+  - On 'double': two different clear clues (call makeClues twice), one foggy clue.
+  - For the blackout target (one random alive player chosen with session rng): both arrays empty.
+  - _Requirements: Pure logic, deterministic with injected RNG._
+
+- [x] Fix `PlayerSession.readClue(payload, challengeWon, round)` to return `{ ok: true; clues: HushClue[] }`.
+  - Opens the sealed box and returns `clear` if `challengeWon`, else `foggy` (an array, possibly empty).
+  - Never throws; returns `{ ok: false; error: string }` on any failure.
+  - Stores first clue (or null if empty) for curse detection.
+  - _Requirements: Pure logic, all crypto via src/pipeline/keyx.ts._
+
+- [x] Update tests M1, M2, M4 to call `buildClue` without `challengeResults` and handle array return.
+  - M1: update comment.
+  - M2: update comment.
+  - M4: remove `challengeResults` from all three tests.
+  - M4: add three new tests:
+    - `player gets clear clues on challenge win, foggy on loss`
+    - `double event gives two clear clues on challenge win`
+    - `blackout event gives no clues to the target`
+  - _Requirements: Vitest + fast-check, inject deterministic RNG._
+
+- [x] Update design.md v2 section to reflect the fix.
+  - `buildClue(round, event)`: no challengeResults parameter.
+  - Each sealed box holds JSON `{ clear: HushClue[], foggy: HushClue[] }`.
+  - `PlayerSession.readClue`: returns array, picks clear or foggy based on challengeWon.
+  - _Requirements: Keep all M* tests passing with strict assertions._

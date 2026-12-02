@@ -1,6 +1,7 @@
 /**
  * M1: Message round-trip property test.
  * Every message type can be encoded and decoded exactly.
+ * Ghost sends both clear and foggy clues; player picks based on challenge result.
  */
 
 import { describe, it } from 'vitest';

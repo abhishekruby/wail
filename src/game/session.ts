@@ -191,22 +191,38 @@ export class GhostSession {
 
   /**
    * Build clue message for a round.
+   * Each sealed box holds JSON { clear: HushClue[], foggy: HushClue[] }:
+   * - Normally: one clear clue, one foggy clue
+   * - On 'double': two different clear clues, one foggy clue
+   * - For the blackout target: both arrays empty
    *
    * @param round - Round number (1-based)
    * @param event - Event for this round, or null
-   * @param challengeResults - Map of candle -> won challenge
    * @returns Encoded clue message
    */
   async buildClue(
     round: number,
-    event: Event | null,
-    challengeResults: Map<number, boolean>
+    event: Event | null
   ): Promise<Uint8Array> {
     if (!this.state) {
       throw new Error('buildClue called before buildRoles');
     }
 
     this.round = round;
+
+    // Pick blackout target (one random alive player)
+    let blackoutTarget: number | null = null;
+    if (event === 'blackout') {
+      const alive: number[] = [];
+      for (let i = 0; i < this.state.playerCount; i++) {
+        if (!this.state.banished.has(i)) {
+          alive.push(i);
+        }
+      }
+      if (alive.length > 0) {
+        blackoutTarget = alive[Math.floor(this.rng() * alive.length)]!;
+      }
+    }
 
     const players: Array<{ fingerprint: Uint8Array; sealedClues: Uint8Array }> = [];
 
@@ -216,22 +232,28 @@ export class GhostSession {
         continue;
       }
 
-      const challengeWon = challengeResults.get(candle) ?? false;
-      const { clear, foggy } = makeClues(this.state, candle, this.rng);
+      let clearClues: HushClue[];
+      let foggyClues: HushClue[];
 
-      // Build JSON array based on event and challenge result
-      let clues: HushClue[];
-      if (event === 'blackout' && !challengeWon) {
-        clues = []; // Blackout: no clue
-      } else if (event === 'double' && challengeWon) {
-        clues = [clear, foggy]; // Double: both clues
-      } else if (challengeWon) {
-        clues = [clear]; // Won: clear only
+      if (event === 'blackout' && candle === blackoutTarget) {
+        // Blackout target: no clues
+        clearClues = [];
+        foggyClues = [];
+      } else if (event === 'double') {
+        // Double: two different clear clues, one foggy clue
+        const first = makeClues(this.state, candle, this.rng);
+        const second = makeClues(this.state, candle, this.rng);
+        clearClues = [first.clear, second.clear];
+        foggyClues = [first.foggy];
       } else {
-        clues = [foggy]; // Lost: foggy only
+        // Normal: one clear, one foggy
+        const { clear, foggy } = makeClues(this.state, candle, this.rng);
+        clearClues = [clear];
+        foggyClues = [foggy];
       }
 
-      const plaintext = new TextEncoder().encode(JSON.stringify(clues));
+      const box = { clear: clearClues, foggy: foggyClues };
+      const plaintext = new TextEncoder().encode(JSON.stringify(box));
       const iv = await ivFor('clue', round, candle);
       const sealedClues = await seal(sharedKey, iv, plaintext);
 
@@ -410,17 +432,18 @@ export class PlayerSession {
 
   /**
    * Read clue message.
+   * Opens the sealed box and returns clear clues if challengeWon, else foggy clues (an array, possibly empty).
    *
    * @param cluePayload - Encoded clue message
    * @param challengeWon - Whether the player won the challenge
    * @param round - Round number (1-based)
-   * @returns Clue or null (blackout)
+   * @returns Array of clues (possibly empty for blackout)
    */
   async readClue(
     cluePayload: Uint8Array,
     challengeWon: boolean,
     round: number
-  ): Promise<{ ok: true; clue: HushClue | null } | { ok: false; error: string }> {
+  ): Promise<{ ok: true; clues: HushClue[] } | { ok: false; error: string }> {
     if (!this.keyPair || !this.sharedKey || this.candle === null) {
       return { ok: false, error: 'no-roles' };
     }
@@ -456,23 +479,15 @@ export class PlayerSession {
         }
 
         const plaintext = openResult.plaintext;
-        const clues: HushClue[] = JSON.parse(new TextDecoder().decode(plaintext));
+        const box: { clear: HushClue[]; foggy: HushClue[] } = JSON.parse(new TextDecoder().decode(plaintext));
 
         // Pick clear if won, foggy if lost
-        let clue: HushClue | null = null;
-        if (clues.length === 0) {
-          // Blackout
-          clue = null;
-        } else if (challengeWon && clues.length > 0) {
-          clue = clues[0]!;
-        } else if (!challengeWon && clues.length > 1) {
-          clue = clues[1]!;
-        } else if (clues.length > 0) {
-          clue = clues[0]!;
-        }
+        const clues = challengeWon ? box.clear : box.foggy;
 
-        this.cluesByRound.set(round, clue);
-        return { ok: true, clue };
+        // Store first clue (or null if empty) for curse detection
+        this.cluesByRound.set(round, clues.length > 0 ? clues[0]! : null);
+
+        return { ok: true, clues };
       }
     }
 

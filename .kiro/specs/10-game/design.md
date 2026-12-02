@@ -714,10 +714,30 @@ export class GhostSession {
   
   /**
    * Build clue message.
+   * Each sealed box holds JSON { clear: HushClue[], foggy: HushClue[] }:
+   * - Normally: one clear clue, one foggy clue
+   * - On 'double': two different clear clues (call makeClues twice), one foggy clue
+   * - For the blackout target (one random alive player): both arrays empty
+   * 
+   * The player picks clear if they won the challenge, else foggy.
    */
-  async buildClue(round: number, event: Event | null, challengeResults: Map<number, boolean>): Promise<Uint8Array> {
+  async buildClue(round: number, event: Event | null): Promise<Uint8Array> {
     if (!this.state) {
       throw new Error('No state');
+    }
+    
+    // Pick blackout target (one random alive player)
+    let blackoutTarget: number | null = null;
+    if (event === 'blackout') {
+      const alive: number[] = [];
+      for (let i = 0; i < this.state.playerCount; i++) {
+        if (!this.state.banished.has(i)) {
+          alive.push(i);
+        }
+      }
+      if (alive.length > 0) {
+        blackoutTarget = alive[Math.floor(this.rng() * alive.length)]!;
+      }
     }
     
     const players: Array<{ fingerprint: Uint8Array; sealedClues: Uint8Array }> = [];
@@ -729,27 +749,28 @@ export class GhostSession {
         continue; // Skip banished players
       }
       
-      // Check if this player is the blackout target
-      if (event === 'blackout' && candle === this.pickBlackoutTarget()) {
-        // No clues for blackout target (empty sealed box? or skip them? Design choice: skip)
-        continue;
-      }
+      let clearClues: HushClue[];
+      let foggyClues: HushClue[];
       
-      // Generate clear and foggy clues
-      const { clear, foggy } = makeClues(this.state, candle, this.rng);
-      
-      // Check if this player won the challenge
-      const won = challengeResults.get(candle) ?? false;
-      
-      // Build plaintext: JSON array [clear, foggy] or [clear, clear] for double, or [clear] if won, [foggy] if lost
-      let cluesArray: Clue[];
-      if (event === 'double' && won) {
-        cluesArray = [clear, clear];
+      if (event === 'blackout' && candle === blackoutTarget) {
+        // Blackout target: no clues
+        clearClues = [];
+        foggyClues = [];
+      } else if (event === 'double') {
+        // Double: two different clear clues, one foggy clue
+        const first = makeClues(this.state, candle, this.rng);
+        const second = makeClues(this.state, candle, this.rng);
+        clearClues = [first.clear, second.clear];
+        foggyClues = [first.foggy];
       } else {
-        cluesArray = won ? [clear] : [foggy];
+        // Normal: one clear, one foggy
+        const { clear, foggy } = makeClues(this.state, candle, this.rng);
+        clearClues = [clear];
+        foggyClues = [foggy];
       }
       
-      const plainBytes = new TextEncoder().encode(JSON.stringify(cluesArray));
+      const box = { clear: clearClues, foggy: foggyClues };
+      const plainBytes = new TextEncoder().encode(JSON.stringify(box));
       
       const sharedKey = this.sharedKeys.get(fpStr)!;
       const iv = ivFor(MESSAGE_TYPE_CLUE, round, candle);
@@ -887,8 +908,9 @@ export class PlayerSession {
   
   /**
    * Read clue message and find own box.
+   * Opens the sealed box and returns clear clues if challengeWon, else foggy clues (an array, possibly empty).
    */
-  async readClue(cluePayload: Uint8Array, challengeWon: boolean, round: number): Promise<{ ok: true; clue: Clue | null } | { ok: false; error: string }> {
+  async readClue(cluePayload: Uint8Array, challengeWon: boolean, round: number): Promise<{ ok: true; clues: HushClue[] } | { ok: false; error: string }> {
     if (!this.keyPair || this.candle === null || !this.sharedKey) {
       return { ok: false, error: 'not-ready' };
     }
@@ -916,7 +938,7 @@ export class PlayerSession {
     if (!myBox) {
       // Player not in this clue message (banished or blackout target)
       this.cluesByRound.set(round, null);
-      return { ok: true, clue: null };
+      return { ok: true, clues: [] };
     }
     
     // Unseal
@@ -926,23 +948,21 @@ export class PlayerSession {
       return { ok: false, error: 'unseal-failed' };
     }
     
-    // Parse JSON
-    let cluesArray: Clue[];
+    // Parse JSON { clear: HushClue[], foggy: HushClue[] }
+    let box: { clear: HushClue[]; foggy: HushClue[] };
     try {
-      cluesArray = JSON.parse(new TextDecoder().decode(opened.plaintext));
+      box = JSON.parse(new TextDecoder().decode(opened.plaintext));
     } catch {
       return { ok: false, error: 'parse-failed' };
     }
     
-    if (!Array.isArray(cluesArray) || cluesArray.length === 0) {
-      return { ok: false, error: 'invalid-clues' };
-    }
-    
     // Pick clear if won, else foggy
-    const clue = challengeWon ? cluesArray[0]! : (cluesArray[1] ?? cluesArray[0]!);
-    this.cluesByRound.set(round, clue);
+    const clues = challengeWon ? box.clear : box.foggy;
     
-    return { ok: true, clue };
+    // Store first clue (or null if empty) for curse detection
+    this.cluesByRound.set(round, clues.length > 0 ? clues[0]! : null);
+    
+    return { ok: true, clues };
   }
   
   /**
