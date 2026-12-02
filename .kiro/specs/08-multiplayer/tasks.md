@@ -2,6 +2,8 @@
 
 **Memory management:** GhostController creates one main modem plus temporary modems during broadcasts. PlayerController creates temporary modems in a loop during join (one per frame × 3 passes), then creates one main modem for receiving. All controllers MUST call dispose() on all modems when done. Without dispose, WASM memory grows unbounded (memory leak that crashed the developer laptop at 3.3 GB during tests). Fix: dispose() now disposes the main modem in both controllers, and PlayerController tracks and disposes temporary join modems immediately after the join is complete.
 
+**Audio start reliability (Dec 3, 2026):** resumeAudio() must be called synchronously inside the click handler for Play alone, Be the Ghost and Join (not in a useEffect after navigation). Browsers that require audio to start inside user activation (iPhone Safari) will hang on the loading screen if audio starts late. Fix: call resumeAudio() at the start of each handler before navigate(). Add a fallback "Tap to wake the Ghost" button on PlayAlone, GhostScreen and PlayerScreen if the AudioContext is still 'suspended' 1500 ms after mount (never hang, always give the user a way to continue).
+
 ## Pure logic first (no DOM, testable in Node)
 
 ### 1. Build GhostController in `src/app/multiplayer.ts` (FR1, R20, R22–R25, R30) ✅

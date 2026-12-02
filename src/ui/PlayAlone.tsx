@@ -26,7 +26,8 @@ import { HushOverlay } from './HushOverlay.js';
 import { RevealScreen } from './RevealScreen.js';
 import { EndScreen } from './EndScreen.js';
 import { GhostError } from './GhostError.js';
-import { initAudio, playSamples, vibrate } from './sound.js';
+import { initAudio, playSamples, vibrate, getAudioCtx } from './sound.js';
+import { resumeAudio } from '../audio/index.js';
 import { loadSettings } from './settings.js';
 import { clueText } from './clue-text.js';
 import { setGameActive } from './game-active.js';
@@ -78,6 +79,7 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
   const [totalFrames, setTotalFrames] = useState(0); // Task 32-33 fix 1
   const [frameStatus, setFrameStatus] = useState<boolean[]>([]); // Task 32-33 fix 1
   const [messageComplete, setMessageComplete] = useState(false); // Task 32-33 fix 1
+  const [needsAudioWake, setNeedsAudioWake] = useState(false);
 
   const controllerRef = useRef<PlayAloneController | null>(null);
   const tableRef = useRef<TableController | null>(null);
@@ -89,6 +91,23 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
   useEffect(() => {
     liveRef.current = { picking, phase, names, myRole, banished, cursedUsed };
   }, [picking, phase, names, myRole, banished, cursedUsed]);
+
+  // Task 33 fix 3: Hide seat tags during full-screen overlays
+  useEffect(() => {
+    const shouldHide = 
+      phase === 'role' || 
+      phase === 'clue' || 
+      phase === 'challenge' || 
+      hushActive || 
+      phase === 'reveal' || 
+      phase === 'end';
+
+    if (shouldHide) {
+      tableRef.current?.hideTags();
+    } else {
+      tableRef.current?.showTags();
+    }
+  }, [phase, hushActive]);
 
   // onTagTap handler ref (fix bug 2)
   const onTagTapRef = useRef<((seat: number) => void) | null>(null);
@@ -125,6 +144,30 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
       setGameActive(false);
     };
   }, []);
+
+  // Check if audio context is suspended after 1500ms (audio start reliability fix)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const ctx = getAudioCtx();
+      if (ctx && ctx.state === 'suspended') {
+        setNeedsAudioWake(true);
+      }
+    }, 1500);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  const handleAudioWake = () => {
+    // Resume audio synchronously as the first thing in the click handler (audio start reliability fix)
+    resumeAudio().catch(() => {
+      // Keep showing button if it fails
+    }).then(() => {
+      const ctx = getAudioCtx();
+      if (ctx && ctx.state === 'running') {
+        setNeedsAudioWake(false);
+      }
+    });
+  };
 
   // Initialize
   useEffect(() => {
@@ -482,6 +525,11 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
             <div class="loading-ghost-line">{t.loadingGhostLine}</div>
             <div class={`loading-candle ${settings.calm ? '' : 'pulse'}`}>{h(CandleIcon, { size: 24 })}</div>
             <div class="loading-subline">{t.loadingGhostSubline}</div>
+            {needsAudioWake && (
+              <button class="btn wake-btn" onClick={handleAudioWake}>
+                {t.tapToWakeGhost}
+              </button>
+            )}
           </div>
         </div>
       )}

@@ -11,6 +11,7 @@ import type { GhostControllerEvents } from '../app/multiplayer.js';
 import type { Role, Event } from '../game/types.js';
 import { seededRNG } from '../game/rng.js';
 import { initAudio, playSamples, getAudioCtx } from './sound.js';
+import { resumeAudio } from '../audio/index.js';
 import { startMic } from '../audio/index.js';
 import type { MicError } from '../audio/index.js';
 import { createTable } from './table/scene.js';
@@ -48,11 +49,14 @@ export function GhostScreen({ navigate }: GhostScreenProps) {
   const [isDawn, setIsDawn] = useState(false);
   const [error, setError] = useState<{ kind: string } | null>(null);
   const [banished, setBanished] = useState<Set<number>>(new Set());
+  const [needsAudioWake, setNeedsAudioWake] = useState(false);
 
   const controllerRef = useRef<GhostController | null>(null);
   const tableRef = useRef<TableController | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const talkTimerRef = useRef<HTMLDivElement>(null);
+  const micLevelRef = useRef<number>(0);
+  const levelUpdateTimerRef = useRef<number | null>(null);
 
   // Store live values for handlers
   const liveRef = useRef({ aliveCandles, banished });
@@ -67,6 +71,30 @@ export function GhostScreen({ navigate }: GhostScreenProps) {
       setGameActive(false);
     };
   }, []);
+
+  // Check if audio context is suspended after 1500ms (audio start reliability fix)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const ctx = getAudioCtx();
+      if (ctx && ctx.state === 'suspended') {
+        setNeedsAudioWake(true);
+      }
+    }, 1500);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  const handleAudioWake = () => {
+    // Resume audio synchronously as the first thing in the click handler (audio start reliability fix)
+    resumeAudio().catch(() => {
+      // Keep showing button if it fails
+    }).then(() => {
+      const ctx = getAudioCtx();
+      if (ctx && ctx.state === 'running') {
+        setNeedsAudioWake(false);
+      }
+    });
+  };
 
   // Initialize
   useEffect(() => {
@@ -118,8 +146,38 @@ export function GhostScreen({ navigate }: GhostScreenProps) {
             err.code = 'unknown';
             throw err;
           }
-          const capture = await startMic(ctx, onSamples);
-          return () => capture.stop();
+          const capture = await startMic(ctx, (samples) => {
+            // Compute RMS for level bar
+            let sum = 0;
+            for (let i = 0; i < samples.length; i++) {
+              const s = samples[i]!;
+              sum += s * s;
+            }
+            const rms = Math.sqrt(sum / samples.length);
+            micLevelRef.current = rms;
+            
+            // Pass samples to controller
+            onSamples(samples);
+          });
+          
+          // Start level update loop (100 ms interval)
+          levelUpdateTimerRef.current = window.setInterval(() => {
+            const bar = document.getElementById('mic-level-bar');
+            if (bar) {
+              const level = micLevelRef.current;
+              // Scale RMS (typically 0–0.3) to 0–100% width
+              const percent = Math.min(100, level * 300);
+              bar.style.width = `${percent}%`;
+            }
+          }, 100);
+          
+          return () => {
+            capture.stop();
+            if (levelUpdateTimerRef.current !== null) {
+              clearInterval(levelUpdateTimerRef.current);
+              levelUpdateTimerRef.current = null;
+            }
+          };
         },
         play: async (samples) => {
           await playSamples(samples);
@@ -208,6 +266,9 @@ export function GhostScreen({ navigate }: GhostScreenProps) {
     run();
 
     return () => {
+      if (levelUpdateTimerRef.current !== null) {
+        clearInterval(levelUpdateTimerRef.current);
+      }
       if (controllerRef.current) {
         controllerRef.current.dispose();
       }
@@ -244,6 +305,11 @@ export function GhostScreen({ navigate }: GhostScreenProps) {
           <div class="loading-ghost-line">{t.loadingGhostLine}</div>
           <div class={`loading-candle ${settings.calm ? '' : 'pulse'}`}>{h(CandleIcon, { size: 24 })}</div>
           <div class="loading-subline">{t.loadingGhostSubline}</div>
+          {needsAudioWake && (
+            <button class="btn wake-btn" onClick={handleAudioWake}>
+              {t.tapToWakeGhost}
+            </button>
+          )}
         </div>
       </div>
     );
@@ -303,6 +369,30 @@ export function GhostScreen({ navigate }: GhostScreenProps) {
         <div class="ghost-joining">
           <div class="ghost-status">
             <h2 class="ghost-line">{t.oneAtATime}</h2>
+            
+            <div class="candle-circle">
+              {Array.from({ length: 8 }, (_, i) => (
+                <div key={i} class={`candle-slot ${candles.some(c => c.candle === i) ? 'lit' : ''}`}>
+                  {h(CandleIcon, { size: 20 })}
+                </div>
+              ))}
+            </div>
+            
+            <div class="mic-level-container">
+              <div class="mic-level-label">{t.listening}</div>
+              <div class={`mic-level-track ${settings.calm ? '' : 'glow'}`}>
+                <div id="mic-level-bar" class="mic-level-bar" />
+              </div>
+            </div>
+
+            <div class="player-count">
+              {candles.length < 4 ? (
+                <>{candles.length} {t.phonesJoined} · {t.atLeast4ToBegin}</>
+              ) : (
+                <>{candles.length} {t.phonesJoined}</>
+              )}
+            </div>
+
             <div class="player-list">
               {candles.map((c) => (
                 <div key={c.candle} class="player-item">
@@ -311,6 +401,7 @@ export function GhostScreen({ navigate }: GhostScreenProps) {
                 </div>
               ))}
             </div>
+            
             <div class="btn-row">
               <button
                 class="btn begin-btn"

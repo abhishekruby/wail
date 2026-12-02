@@ -1,4 +1,4 @@
-import type { Clue, HushClue, GameState, RNG } from './types.js';
+import type { Clue, HushClue, GameState, RNG, Role } from './types.js';
 
 /**
  * Weight for "human" clues (they clear someone outright, so rarer than puzzle-like shapes).
@@ -228,4 +228,39 @@ export function makeClues(
   }
 
   return { clear, foggy };
+}
+
+/**
+ * Check if a HushClue is factually true about the final roles.
+ * Used by the end screen to mark lies.
+ *
+ * @param clue - the clue to check
+ * @param roles - array of final roles (readonly, never mutated)
+ * @returns true if the clue is factually correct, false otherwise
+ *
+ * @example
+ * const roles: Role[] = ['Living', 'Possessed', 'Living', 'Living', 'Living'];
+ * isClueTrue({ kind: 'human', a: 0 }, roles) // true
+ * isClueTrue({ kind: 'human', a: 1 }, roles) // false (seat 1 is Possessed)
+ * isClueTrue({ kind: 'one-of', ids: [0, 1] }, roles) // true (at least one of them is Possessed)
+ * isClueTrue({ kind: 'one-of', ids: [0, 2] }, roles) // false (neither is Possessed)
+ */
+export function isClueTrue(clue: HushClue, roles: readonly Role[]): boolean {
+  switch (clue.kind) {
+    case 'human':
+      return roles[clue.a] === 'Living';
+
+    case 'one-of':
+      return clue.ids.some((i) => roles[i] === 'Possessed');
+
+    case 'next-to': {
+      const n = roles.length;
+      const left = (clue.a + n - 1) % n;
+      const right = (clue.a + 1) % n;
+      return roles[left] === 'Possessed' || roles[right] === 'Possessed';
+    }
+
+    case 'same-side':
+      return roles[clue.a] === roles[clue.b];
+  }
 }

@@ -107,6 +107,28 @@ function createAir(): Air {
 }
 
 describe('R36: Multiplayer with in-memory air', () => {
+  it('emits join-progress events (3 passes, in order)', async () => {
+    const air = createAir();
+    const playerAudio = air.createAudio(1);
+    const player = new PlayerController(playerAudio);
+
+    const progressEvents: Array<{ pass: number; total: number }> = [];
+    
+    player.on('join-progress', (e) => {
+      progressEvents.push({ pass: e.pass, total: e.total });
+    });
+
+    await player.start();
+
+    // Assert: 3 events, passes 1, 2, 3
+    expect(progressEvents.length).toBe(3);
+    expect(progressEvents[0]).toEqual({ pass: 1, total: 3 });
+    expect(progressEvents[1]).toEqual({ pass: 2, total: 3 });
+    expect(progressEvents[2]).toEqual({ pass: 3, total: 3 });
+
+    player.dispose();
+  });
+
   it('dispose() during broadcast stops further play() calls', async () => {
     const air = createAir();
 

@@ -29,5 +29,7 @@ export interface TableController {
   addArrow(from: number, to: number): void;
   clearArrows(): void;
   orb(color: OrbColor): void;
+  hideTags(): void; // Task 33 fix 3
+  showTags(): void; // Task 33 fix 3
   dispose(): void;
 }

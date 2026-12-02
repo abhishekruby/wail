@@ -81,7 +81,7 @@ Six steering files, split by when Kiro needs them:
 
 **Steering follows the product.** When the game changed (Séance on Nov 26, and again for HUSH in prompt H1), we asked Kiro to rewrite the steering itself first, so every later spec starts from the new product.
 
-## Agent hooks and what they automated *(after Dec 1)*
+## Agent hooks and what they automated
 
 **How the hooks were made (Dec 2):** Kiro CLI wrote all 5 IDE hooks and the `hush-builder` CLI agent from one prompt. Its first IDE hook files used a schema the IDE rejects (`version` as a number, `when.fileEdited` instead of `when.type`, `then` as a list). We read the real schema from the installed Kiro IDE's own validator, gave it to Kiro, and Kiro rewrote all 5 files; a script then checked each against the validator's rules. The CLI agent's stop hooks also used an old format; Claude Code changed them to the current `{name, trigger, action}` list from the Kiro docs, and `kiro-cli agent validate` passed. Lesson: check generated config against the tool that reads it.
 
@@ -89,11 +89,12 @@ The CLI builder agent (`.kiro/agents/hush-builder.json`) runs typecheck and the 
 
 | Hook | Trigger | What it caught or saved |
 | --- | --- | --- |
-| Protocol tests on save | save in `src/protocol`, `src/pipeline`, `src/game` | |
-| Typecheck on save | save in `src/**/*.ts` | |
-| Full tests when the agent stops | agent stop | |
-| Write-up sync | change in `.kiro/specs/` (manual) | |
-| Hindi sync | save of `src/ui/i18n/en.ts` | |
+| `typecheck-on-stop` (CLI agent `hush-builder`) | every Kiro CLI build stops | Runs `npm run typecheck`; Kiro's own summary then ends with real compiler output. It is why "done" claims with broken code (a variable declared twice, a missing field) were visible before review |
+| `tests-on-stop` (CLI agent `hush-builder`) | every Kiro CLI build stops | Runs the full Vitest suite. Seen running on Dec 3 (`npx vitest run --reporter=dot \| tail -15` started by the agent). It also exposed the WASM memory leak: the suite it starts after each build grew past 3 GB until the modem fix |
+| Protocol tests on save | save in `src/protocol`, `src/pipeline`, `src/game` (IDE) | Not triggered: after Nov 25 all builds ran in the CLI, where IDE save hooks do not fire. The CLI stop hooks above cover the same checks |
+| Typecheck on save | save in `src/**/*.ts` (IDE) | Same as above |
+| Write-up sync | change in `.kiro/specs/` (IDE, manual) | Not used; the write-up was kept by hand from each review |
+| Hindi sync | save of `src/ui/i18n/en.ts` (IDE) | Not triggered in the CLI; instead every build prompt asks for natural Hindi next to each English string, and the R37 property test fails when a key is missing in `hi.ts` (it caught empty emoji fields on Dec 3) |
 
 ## Custom agent
 
@@ -101,7 +102,7 @@ The CLI builder agent (`.kiro/agents/hush-builder.json`) runs typecheck and the 
 
 Run on Dec 3 (Kiro CLI, `--agent protocol-auditor`, Sonnet 4.5) over the whole engine plus the new compact clue box (`encodeClueBox`/`decodeClueBox`, `makeClueBox`): all nine rules passed, each with file and line evidence (for example `decodeClueBox` returns `{ ok: false }` on malformed bytes, `manifest.ts` reads the CRC-32 with `>>> 0`). It did not catch the `ivFor` regression above because that change was reverted before the run; the property test P9d caught it. Lesson: the auditor checks rules, the property tests check behaviour; we needed both.
 
-## MCP servers and what they enabled *(after Dec 1)*
+## MCP servers and what they enabled
 
 Configured in `.kiro/settings/mcp.json`, with pinned versions: **Context7** (`@upstash/context7-mcp@4.7.3`), for current library docs, and **Playwright** (`@playwright/mcp@0.0.86`), so Kiro can drive a real browser. Planned uses: Context7 to check every three.js 0.170 API in spec `07-haunted-table`, and Playwright for Kiro to play a full Play alone game and screenshot each step. Results go here.
 

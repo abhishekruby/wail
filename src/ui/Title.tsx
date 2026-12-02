@@ -2,6 +2,7 @@ import { useState, useEffect } from 'preact/hooks';
 import { useI18n } from './i18n/use-i18n';
 import { SettingsIcon, CheckIcon } from './icons';
 import { lowDrone, getAudioCtx } from './sound';
+import { resumeAudio } from '../audio/index.js';
 import { loadSettings } from './settings';
 
 type Screen = 'title' | 'howto' | 'settings' | 'friends' | 'alone' | 'explainer' | 'ghost' | 'player';
@@ -64,11 +65,19 @@ export function Title({ navigate, isActive }: { navigate: (s: Screen) => void; i
   };
 
   const handleNavigate = (screen: Screen) => {
+    // Resume audio synchronously as the first thing in the click handler (audio start reliability fix)
+    if (screen === 'alone' || screen === 'ghost' || screen === 'player') {
+      resumeAudio().catch(() => {
+        // Ignore errors, let the screen handle them
+      });
+    }
+    
     // Stop drone before navigating away (FR12.3, FR12.6)
     if (drone) {
       drone.stop();
       setDrone(null);
     }
+    
     navigate(screen);
   };
 

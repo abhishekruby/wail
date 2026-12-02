@@ -61,6 +61,7 @@ export interface GhostControllerEvents {
  */
 export interface PlayerControllerEvents {
   'joined': Record<string, never>;
+  'join-progress': { pass: number; total: number };
   'hush': { round: number; next: 'roles' | 'clue' | 'reveal' | 'end' };
   'role': { role: Role; candle: number; otherPossessed?: number };
   'clue': { round: number; clear: HushClue[]; foggy: HushClue[] };
@@ -575,52 +576,50 @@ export class PlayerController {
       throw new Error(split.error);
     }
 
+    // Create one modem for join
+    const joinModem = await GgwaveModem.create({
+      sampleRate: this.options.sampleRate,
+      speed: 'fast',
+      volume: 10,
+    });
+
     // Play join frames (3 salted passes)
-    const tempModems: GgwaveModem[] = [];
-    for (const frame of split.frames) {
-      for (let pass = 0; pass < 3; pass++) {
+    const totalPasses = 3;
+    for (let pass = 0; pass < totalPasses; pass++) {
+      if (this.disposed) {
+        joinModem.dispose();
+        return;
+      }
+
+      this.emit('join-progress', { pass: pass + 1, total: totalPasses });
+
+      for (const frame of split.frames) {
         if (this.disposed) {
-          // Dispose any temp modems created so far
-          for (const m of tempModems) {
-            m.dispose();
-          }
+          joinModem.dispose();
           return;
         }
+
         const resalted = resaltFrame(frame, Math.floor(this.options.rng() * 256));
-        const modem = await GgwaveModem.create({
-          sampleRate: this.options.sampleRate,
-          speed: 'fast',
-          volume: 10,
-        });
-        tempModems.push(modem);
-        const encoded = modem.encode(resalted);
+        const encoded = joinModem.encode(resalted);
         if (!encoded.ok) {
-          // Dispose temp modems before throwing
-          for (const m of tempModems) {
-            m.dispose();
-          }
+          joinModem.dispose();
           throw new Error(encoded.error);
         }
         await this.play(encoded.samples);
         if (this.disposed) {
-          // Dispose any temp modems created so far
-          for (const m of tempModems) {
-            m.dispose();
-          }
+          joinModem.dispose();
           return;
         }
         await this.options.wait(300);
       }
     }
 
-    // Dispose all temporary modems after join is complete
-    for (const m of tempModems) {
-      m.dispose();
-    }
+    // Dispose join modem
+    joinModem.dispose();
 
     this.emit('joined', {});
 
-    // Create modem
+    // Create modem for receiving
     this.modem = await GgwaveModem.create({
       sampleRate: this.options.sampleRate,
       speed: 'fast',

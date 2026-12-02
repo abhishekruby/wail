@@ -2,6 +2,8 @@
 
 Each task is numbered and specifies the files it touches and the requirement it covers. Do not implement any task.
 
+**Audio start reliability (Dec 3, 2026):** resumeAudio() must be called synchronously inside the click handler for Play alone (and Be the Ghost / Join in multiplayer), not in a useEffect after navigation. Browsers that require audio to start inside user activation (iPhone Safari) will hang on the loading screen if audio starts late. Fix: call resumeAudio() at the start of the click handler before navigate(). Add a fallback "Tap to wake the Ghost" button on PlayAlone (and GhostScreen/PlayerScreen) if the AudioContext is still 'suspended' 1500 ms after mount (never hang, always give the user a way to continue).
+
 ---
 
 ## 1. Set up theme and global styles ✅

@@ -635,9 +635,9 @@ export class PlayAloneController {
         const sliceLength = audioChunks[pass * split.frames.length + frameIdx]!.length;
         const sliceStart = audioChunks.slice(0, pass * split.frames.length + frameIdx).reduce((sum, c) => sum + c.length, 0);
         
-        // Wait for slice duration
+        // Task 33 fix 5: Wait for slice duration (use unscaled wait, ?fast doesn't shorten Ghost's voice)
         const sliceDuration = (sliceLength / SAMPLE_RATE) * 1000;
-        await this.wait(sliceDuration);
+        await this.options.wait(sliceDuration);
         
         if (this.disposed) return; // Check after wait
 

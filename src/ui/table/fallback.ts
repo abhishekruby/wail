@@ -138,6 +138,14 @@ export function createFallbackTable(
       // No-op in fallback
     },
 
+    hideTags(): void {
+      tags.classList.add('hidden');
+    },
+
+    showTags(): void {
+      tags.classList.remove('hidden');
+    },
+
     dispose(): void {
       window.removeEventListener('resize', layout);
       root.remove();

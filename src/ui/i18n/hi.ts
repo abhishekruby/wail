@@ -32,9 +32,18 @@ export const hi: Strings = {
   stop: "रोकें",
   waitingForGhost: "भूत का इंतज़ार…",
   didntHearYou: "भूत ने तुम्हें नहीं सुना।",
+  didntHearYouHint: "अपना फ़ोन भूत के फ़ोन के पास रखो, दोनों की आवाज़ ज़ोर से बढ़ाओ और फिर कोशिश करो।",
   tryAgain: "फिर कोशिश करें",
   tapCandleVotedOut: "जिसे वोट आउट किया गया उसकी मोमबत्ती पर टैप करें।",
   cursedNotification: "भूत के शब्दों पर शाप था।",
+  phonesJoined: "फ़ोन जुड़े",
+  atLeast4ToBegin: "शुरू करने के लिए कम से कम 4",
+  callingGhost: "भूत को बुला रहे हैं…",
+  holdNearGhost: "अपना फ़ोन उसके पास रखें",
+  joined: "जुड़ गए।",
+  yourCandleLit: "आपकी मोमबत्ती जल गई।",
+  tapToWakeGhost: "भूत को जगाने के लिए टैप करें",
+  listening: "सुन रहे हैं",
 
   howToPlaySlides: [
     {
@@ -183,6 +192,7 @@ export const hi: Strings = {
   endRoundN: (n: number) => `राउंड ${n}`,
   endSeatBlackout: "अँधेरा",
   endSeatCursed: "शाप",
+  endClueLie: "झूठ", // Task 33 fix 2: mark false clues
 
   badgeFirstWin: "पहली जीत",
   badgeSharpEye: "तेज़ नज़र",

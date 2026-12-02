@@ -8,7 +8,8 @@ import { useState, useEffect } from 'preact/hooks';
 import { useI18n } from './i18n/use-i18n.js';
 import type { Role, GameResult, HushClue } from '../game/types.js';
 import type { Strings } from './i18n/en.js';
-import { clueText } from './clue-text.js';
+import { clueTextForSeat } from './clue-text.js';
+import { isClueTrue } from '../game/clues.js';
 
 interface RoundClueRecord {
   round: number;
@@ -100,7 +101,7 @@ export function EndScreen({ winner, myRole, stats, roles, names, roundClues = []
                   <div class="round-clues">
                     {roundRecords.map((record) => {
                       const name = names[record.seat] ?? `Seat ${record.seat}`;
-                      let clueDisplay: string;
+                      let clueDisplay: h.JSX.Element | string;
                       if (record.blackout) {
                         clueDisplay = t.endSeatBlackout;
                       } else if (record.cursed) {
@@ -108,7 +109,22 @@ export function EndScreen({ winner, myRole, stats, roles, names, roundClues = []
                       } else if (record.clues.length === 0) {
                         clueDisplay = '—';
                       } else {
-                        clueDisplay = record.clues.map((c) => clueText(c, names, t)).join(', ');
+                        // Format each clue from that seat's perspective, check if it's a lie
+                        clueDisplay = (
+                          <>
+                            {record.clues.map((c, idx) => {
+                              const text = clueTextForSeat(c, names, record.seat, t);
+                              const isLie = !isClueTrue(c, roles);
+                              return (
+                                <span key={idx}>
+                                  {idx > 0 && ', '}
+                                  {text}
+                                  {isLie && <span class="lie-tag"> {t.endClueLie}</span>}
+                                </span>
+                              );
+                            })}
+                          </>
+                        );
                       }
                       return (
                         <div key={record.seat} class="seat-clue">

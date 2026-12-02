@@ -23,6 +23,11 @@
   z-index: 10;
 }
 
+/* Task 33 fix 3: hide tags during full-screen overlays */
+.tags.hidden {
+  display: none;
+}
+
 .tags button {
   position: absolute;
   min-width: 48px;

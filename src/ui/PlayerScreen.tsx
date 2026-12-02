@@ -13,6 +13,7 @@ import type { ChallengeData } from '../game/challenges.js';
 import { generateSong, generateKnocks, generateCatch } from '../game/challenges.js';
 import { seededRNG } from '../game/rng.js';
 import { initAudio, playSamples, vibrate, getAudioCtx } from './sound.js';
+import { resumeAudio } from '../audio/index.js';
 import { startMic } from '../audio/index.js';
 import type { MicError } from '../audio/index.js';
 import { HushOverlay } from './HushOverlay.js';
@@ -60,6 +61,8 @@ export function PlayerScreen({ navigate }: PlayerScreenProps) {
   const [roles, setRoles] = useState<Role[]>([]);
   const [error, setError] = useState<{ kind: string } | null>(null);
   const [challengeWon, setChallengeWon] = useState(false);
+  const [joinProgress, setJoinProgress] = useState<{ pass: number; total: number } | null>(null);
+  const [needsAudioWake, setNeedsAudioWake] = useState(false);
 
   const controllerRef = useRef<PlayerController | null>(null);
 
@@ -76,6 +79,30 @@ export function PlayerScreen({ navigate }: PlayerScreenProps) {
     };
   }, []);
 
+  // Check if audio context is suspended after 1500ms (audio start reliability fix)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const ctx = getAudioCtx();
+      if (ctx && ctx.state === 'suspended') {
+        setNeedsAudioWake(true);
+      }
+    }, 1500);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  const handleAudioWake = () => {
+    // Resume audio synchronously as the first thing in the click handler (audio start reliability fix)
+    resumeAudio().catch(() => {
+      // Keep showing button if it fails
+    }).then(() => {
+      const ctx = getAudioCtx();
+      if (ctx && ctx.state === 'running') {
+        setNeedsAudioWake(false);
+      }
+    });
+  };
+
   // Initialize
   useEffect(() => {
     const run = async () => {
@@ -86,6 +113,9 @@ export function PlayerScreen({ navigate }: PlayerScreenProps) {
         setLoading(false);
         return;
       }
+
+      // Audio initialized successfully; show join progress view
+      setLoading(false);
 
       // Create controller
       const controller = new PlayerController({
@@ -112,6 +142,11 @@ export function PlayerScreen({ navigate }: PlayerScreenProps) {
       // Subscribe to events
       controller.on('joined', () => {
         setPhase('waiting');
+        setLoading(false);
+      });
+
+      controller.on('join-progress', (e) => {
+        setJoinProgress({ pass: e.pass, total: e.total });
       });
 
       controller.on('role', (e) => {
@@ -248,7 +283,7 @@ export function PlayerScreen({ navigate }: PlayerScreenProps) {
       return (
         <GhostError
           line={t.didntHearYou}
-          explanation={t.didntHearYou}
+          explanation={t.didntHearYouHint}
           buttonLabel={t.tryAgain}
           onAction={() => window.location.reload()}
         />
@@ -289,13 +324,50 @@ export function PlayerScreen({ navigate }: PlayerScreenProps) {
     );
   }
 
+  if (loading) {
+    return (
+      <div class="loading-screen">
+        <div class="loading-content">
+          <div class="loading-ghost-line">{t.loadingGhostLine}</div>
+          <div class={`loading-candle ${settings.calm ? '' : 'pulse'}`}>{h(CandleIcon, { size: 24 })}</div>
+          <div class="loading-subline">{t.loadingGhostSubline}</div>
+          {needsAudioWake && (
+            <button class="btn wake-btn" onClick={handleAudioWake}>
+              {t.tapToWakeGhost}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
-      {mode === 'joining' && phase === 'waiting' && (
+      {mode === 'joining' && (
         <div class="player-joining">
           <div class="waiting-content">
-            <h2 class="ghost-line">{t.waitingForGhost}</h2>
-            <div class={`waiting-candle ${settings.calm ? '' : 'pulse'}`}>{h(CandleIcon, { size: 24 })}</div>
+            {joinProgress ? (
+              <>
+                <h2 class="ghost-line">{t.callingGhost}</h2>
+                <div class="join-progress">
+                  {Array.from({ length: joinProgress.total }, (_, i) => (
+                    <div key={i} class={`progress-dot ${i < joinProgress.pass ? 'done' : ''}`} />
+                  ))}
+                </div>
+                <div class="join-hint">{t.holdNearGhost}</div>
+              </>
+            ) : phase === 'waiting' ? (
+              <>
+                <h2 class="ghost-line">{t.joined}</h2>
+                <div class={`waiting-candle ${settings.calm ? '' : 'pulse'}`}>{h(CandleIcon, { size: 24 })}</div>
+                <div class="join-hint">{t.yourCandleLit}</div>
+              </>
+            ) : (
+              <>
+                <h2 class="ghost-line">{t.waitingForGhost}</h2>
+                <div class={`waiting-candle ${settings.calm ? '' : 'pulse'}`}>{h(CandleIcon, { size: 24 })}</div>
+              </>
+            )}
           </div>
         </div>
       )}

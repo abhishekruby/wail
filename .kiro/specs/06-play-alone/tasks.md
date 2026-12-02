@@ -729,6 +729,9 @@ While the Ghost speaks, the HUSH overlay shows:
 2. ✅ HUSH overlay boxes stack vertically and push title off screen: boxes now horizontal row (flex, wrap below 600px, gap 12px), each compact (116x72px: name, hex, icon); heading smaller (48-64px); caption under boxes.
 3. ✅ Title candle flame overlaps "How does the Ghost talk?" link: candle has margin-top 28px so it never covers text.
 
+**Play-test Dec 3 (2):**
+Full-game play-test at desktop and phone size (390x844) found 6 issues, all fixed below.
+
 ### 33. ✅ One scream, five secrets (FR12, Task 33)
 
 **Files:** `src/app/play-alone.ts`, `src/ui/HushOverlay.tsx`, `src/ui/EndScreen.tsx`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`, `tests/app/R26.play-alone.test.ts`  

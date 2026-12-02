@@ -30,9 +30,18 @@ export interface Strings {
   stop: string;
   waitingForGhost: string;
   didntHearYou: string;
+  didntHearYouHint: string;
   tryAgain: string;
   tapCandleVotedOut: string;
   cursedNotification: string;
+  phonesJoined: string;
+  atLeast4ToBegin: string;
+  callingGhost: string;
+  holdNearGhost: string;
+  joined: string;
+  yourCandleLit: string;
+  tapToWakeGhost: string;
+  listening: string;
 
   howToPlaySlides: readonly {
     title: string;
@@ -149,6 +158,7 @@ export interface Strings {
   endRoundN: (n: number) => string;
   endSeatBlackout: string;
   endSeatCursed: string;
+  endClueLie: string; // Task 33 fix 2: mark false clues
 
   badgeFirstWin: string;
   badgeSharpEye: string;
@@ -252,10 +262,19 @@ export const en: Strings = {
   begin: "Begin",
   stop: "Stop",
   waitingForGhost: "Waiting for the Ghost…",
-  didntHearYou: "The Ghost didn\"t hear you.",
+  didntHearYou: "The Ghost didn't hear you.",
+  didntHearYouHint: "Hold your phone close to the Ghost phone, turn both volumes up, and try again.",
   tryAgain: "Try again",
   tapCandleVotedOut: "Tap the candle of the player who was voted out.",
-  cursedNotification: "The Ghost\"s words were cursed.",
+  cursedNotification: "The Ghost's words were cursed.",
+  phonesJoined: "phones joined",
+  atLeast4ToBegin: "at least 4 to begin",
+  callingGhost: "Calling the Ghost…",
+  holdNearGhost: "hold your phone near it",
+  joined: "Joined.",
+  yourCandleLit: "Your candle is lit.",
+  tapToWakeGhost: "Tap to wake the Ghost",
+  listening: "Listening",
 
   howToPlaySlides: [
     {
@@ -404,6 +423,7 @@ export const en: Strings = {
   endRoundN: (n: number) => `Round ${n}`,
   endSeatBlackout: "Blackout",
   endSeatCursed: "Cursed",
+  endClueLie: "lie", // Task 33 fix 2: mark false clues
 
   badgeFirstWin: "First win",
   badgeSharpEye: "Sharp eye",

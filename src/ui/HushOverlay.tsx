@@ -83,16 +83,16 @@ export function HushOverlay({
     const draw = () => {
       analyser.getByteFrequencyData(dataArray);
 
-      // Scroll left by 2px.
-      const imageData = ctx.getImageData(2, 0, width - 2, height);
+      // Task 33 fix 6: Scroll left by 3px per frame (was 2px).
+      const imageData = ctx.getImageData(3, 0, width - 3, height);
       ctx.putImageData(imageData, 0, 0);
 
       // Clear new column to background.
       ctx.fillStyle = '#050605';
-      ctx.fillRect(width - 2, 0, 2, height);
+      ctx.fillRect(width - 3, 0, 3, height);
 
       // Draw new bar on the right, low frequencies at bottom.
-      const sliceWidth = 2;
+      const sliceWidth = 3;
       for (let i = 0; i < bandBins; i++) {
         const binIndex = lowBin + i;
         const value = (dataArray[binIndex] ?? 0) / 255;

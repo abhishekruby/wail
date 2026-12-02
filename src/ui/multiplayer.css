@@ -51,6 +51,77 @@
   text-align: center;
 }
 
+/* Candle circle (8 slots) */
+.candle-circle {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin: 32px 0 24px 0;
+  flex-wrap: wrap;
+}
+
+.candle-slot {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.3);
+  transition: all 0.3s ease;
+}
+
+.candle-slot.lit {
+  color: var(--candle);
+  border-color: var(--candle);
+  box-shadow: 0 0 12px var(--candle);
+}
+
+/* Mic level bar (live input visualization) */
+.mic-level-container {
+  margin: 0 auto 24px auto;
+  max-width: 320px;
+  width: 100%;
+}
+
+.mic-level-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.mic-level-track {
+  height: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  overflow: hidden;
+  position: relative;
+}
+
+.mic-level-track.glow {
+  box-shadow: 0 0 8px rgba(124, 255, 158, 0.3);
+}
+
+.mic-level-bar {
+  height: 100%;
+  background: var(--green);
+  border-radius: 3px;
+  width: 0%;
+  transition: width 0.1s ease-out;
+}
+
+/* Player count line */
+.player-count {
+  margin: 16px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 .player-list {
   margin: 24px 0;
   display: flex;
@@ -182,6 +253,32 @@
   text-align: center;
 }
 
+.join-progress {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 32px 0;
+}
+
+.progress-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  transition: all 0.3s ease;
+}
+
+.progress-dot.done {
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+}
+
+.join-hint {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
 .waiting-candle {
   font-size: 96px;
   margin: 32px 0;
@@ -241,6 +338,24 @@
   .talk-timer {
     animation: none !important;
   }
+}
+
+/* Wake button (audio start reliability fix) */
+.wake-btn {
+  margin-top: 24px;
+  min-height: 48px;
+  min-width: 200px;
+  background: var(--green);
+  color: var(--bg);
+  font-weight: 700;
+  font-size: 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.wake-btn:active {
+  transform: scale(0.97);
 }
 
 /* Event label */

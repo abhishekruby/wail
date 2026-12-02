@@ -770,6 +770,14 @@ export function createTable(options: TableOptions): TableController {
       orbTarget.copy(COLORS[color]);
     },
 
+    hideTags(): void {
+      tagsContainer.classList.add('hidden');
+    },
+
+    showTags(): void {
+      tagsContainer.classList.remove('hidden');
+    },
+
     dispose(): void {
       cancelAnimationFrame(handle);
       window.removeEventListener('resize', layout);
