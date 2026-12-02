@@ -105,14 +105,12 @@ body.calm *::after {
 }
 
 .candle-flame {
-  position: absolute;
-  bottom: 70px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0;
+  margin: 28px auto 0;
 }
 
 /* Candle body (wax) */

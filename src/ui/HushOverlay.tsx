@@ -177,33 +177,26 @@ export function HushOverlay({
 
         {/* FR12.5: Sealed boxes display */}
         {sealedBoxes.length > 0 && (
-          <div class="hush-sealed-boxes">
-            {sealedBoxes.map((box) => {
-              const isYours = box.seat === 0;
-              const opened = isYours && boxOpened;
-              return (
-                <div key={box.seat} class={`sealed-box ${opened ? 'opened' : ''}`}>
-                  <div class="box-name">{box.name}</div>
-                  <div class="box-hex">{box.hex}</div>
-                  <div class="box-status">
-                    {opened ? (
-                      <>
-                        <UnlockIcon size={14} />
-                        <span class="opened-text">{t.sealedBoxOpenedWithKey}</span>
-                      </>
-                    ) : (
-                      <>
-                        <LockIcon size={14} />
-                        <span class="locked-text">
-                          {isYours ? t.sealedBoxYourClue : t.sealedBoxOnlyName(box.name)}
-                        </span>
-                      </>
-                    )}
+          <>
+            <div class="hush-sealed-boxes">
+              {sealedBoxes.map((box) => {
+                const isYours = box.seat === 0;
+                const opened = isYours && boxOpened;
+                return (
+                  <div key={box.seat} class={`sealed-box ${opened ? 'opened' : ''}`}>
+                    <div class="box-name">{box.name}</div>
+                    <div class="box-hex">{box.hex}</div>
+                    <div class="box-icon">
+                      {opened ? <UnlockIcon size={14} /> : <LockIcon size={14} />}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+            <p class="sealed-boxes-caption">
+              {boxOpened ? t.sealedBoxOpenedWithKey : t.sealedBoxYourClue}
+            </p>
+          </>
         )}
 
         {/* FR11.4: Message complete feedback */}

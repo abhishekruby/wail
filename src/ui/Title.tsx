@@ -77,11 +77,6 @@ export function Title({ navigate, isActive }: { navigate: (s: Screen) => void; i
       {/* Decorative fog (FR12.1) */}
       <div class="fog"></div>
 
-      {/* Decorative candle flame (FR12.1) */}
-      <div class="candle-flame">
-        <span></span>
-      </div>
-
       {/* Decorative ghost eyes (FR12.1) */}
       <div class="ghost-eyes" style={{ top: '25%', left: '20%' }}>
         <span></span>
@@ -125,6 +120,11 @@ export function Title({ navigate, isActive }: { navigate: (s: Screen) => void; i
           <button class="link-btn" onClick={() => handleNavigate('explainer')}>
             {t.howDoesItWork}
           </button>
+        </div>
+
+        {/* Decorative candle flame (FR12.1) */}
+        <div class="candle-flame">
+          <span></span>
         </div>
 
         {offlineReady && (

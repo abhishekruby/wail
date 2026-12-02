@@ -682,6 +682,9 @@ Browser review (Dec 3): hand-drawn icon paths in `src/ui/icons.ts` are not recog
 
 ## 38. Add CSS-only title screen animation and low drone sound ✅
 
+**Follow-up layout fix (Dec 3):**
+✅ Title candle flame overlaps "How does the Ghost talk?" link: candle has margin-top 28px so it never covers text.
+
 **Files:** `src/ui/Title.tsx`, `src/ui/theme.css`, `src/ui/sound.ts`  
 **Requirement:** FR12 (title feels alive), FR5 (sound setting), FR8 (calm mode)
 
