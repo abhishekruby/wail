@@ -76,11 +76,11 @@ export function createTable(options: TableOptions): TableController {
   camera.position.copy(camFrom);
   camera.lookAt(look);
 
-  // Lighting
-  const hemiLight = new THREE.HemisphereLight(0x2a3a44, 0x000000, 0.5);
+  // Lighting: warm candlelit tones (bug 4 fix)
+  const hemiLight = new THREE.HemisphereLight(0x4a3424, 0x120b07, 0.5); // warm sky, dark ground
   scene.add(hemiLight);
 
-  const dirLight = new THREE.DirectionalLight(0x6f86a8, 0.35);
+  const dirLight = new THREE.DirectionalLight(0xb08a4a, 0.35); // warm brass directional
   dirLight.position.set(0, 4, -6);
   scene.add(dirLight);
 
@@ -635,6 +635,14 @@ export function createTable(options: TableOptions): TableController {
     const topLimit = 112;
     const margin = 8;
 
+    // Calculate bottom limit from HUD bottom element
+    const bottomHudEl = document.querySelector('.hud .bottom') as HTMLElement;
+    let bottomLimit = rect.height - margin;
+    if (bottomHudEl) {
+      const bottomRect = bottomHudEl.getBoundingClientRect();
+      bottomLimit = bottomRect.top - rect.top - 8; // 8px above the bottom HUD
+    }
+
     for (let i = 0; i < players; i++) {
       const seat = seats[i]!;
       let worldPos: THREE.Vector3;
@@ -658,7 +666,7 @@ export function createTable(options: TableOptions): TableController {
       const minX = margin + tagRect.width / 2;
       const maxX = rect.width - margin - tagRect.width / 2;
       const minY = Math.max(topLimit, margin);
-      const maxY = rect.height - margin - tagRect.height;
+      const maxY = Math.min(bottomLimit - tagRect.height, rect.height - margin - tagRect.height);
       
       x = Math.max(minX, Math.min(maxX, x));
       y = Math.max(minY, Math.min(maxY, y));

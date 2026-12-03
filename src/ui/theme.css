@@ -108,6 +108,11 @@ body.calm *::after {
   transition: opacity 0.6s ease, visibility 0s linear 0.6s;
 }
 
+/* Title screen: top-align the layer so overflowing title-content scrolls below corner buttons */
+.layer:has(.title-content) {
+  justify-content: flex-start;
+}
+
 .layer.on {
   opacity: 1;
   visibility: visible;
@@ -367,38 +372,29 @@ body.calm *::after {
   50% { opacity: 0.85; }
 }
 
-/* Title screen layout */
+/* Title screen layout: top-aligned column with board in normal flow */
+.layer {
+  overflow-y: auto;
+  overflow-x: hidden; /* prevent horizontal scroll */
+}
+
 .title-content {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 16px;
-  margin-top: 280px; /* Bug 2 fix: increased from 240px to accommodate taller board header */
+  padding-top: max(76px, env(safe-area-inset-top) + 64px); /* space for EN and settings buttons */
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+  width: 100%;
+  max-width: 100%;
 }
 
-/* Spirit board header - unified SVG layout */
+/* Board header container: prevent horizontal overflow at narrow viewports */
+.title-content > svg,
 .board-header-container {
-  position: fixed;
-  top: max(70px, env(safe-area-inset-top) + 50px); /* increased from 60px + 40px */
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(100%, 420px);
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-  z-index: 1;
-  padding: 0 18px;
-}
-
-/* Adjust for very small screens (360x740) */
-@media (max-height: 740px) {
-  .title-content {
-    margin-top: 240px; /* Bug 2 fix: increased from 220px */
-  }
-  
-  .board-header-container {
-    top: max(60px, env(safe-area-inset-top) + 40px);
-  }
+  max-width: 100%;
+  width: auto;
+  height: auto;
 }
 
 /* Planchette drift animation within the board */

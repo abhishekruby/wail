@@ -113,11 +113,6 @@ export function Title({ navigate, isActive }: { navigate: (s: Screen) => void; i
 
   return (
     <div onClick={handleFirstInteraction} onTouchStart={handleFirstInteraction}>
-      {/* Spirit board header with unified layout */}
-      <div class="board-header-container">
-        <BoardHeader width={Math.min(420, typeof window !== 'undefined' ? window.innerWidth * 0.9 : 420)} showPlanchette={true} />
-      </div>
-
       {/* Decorative fog (FR12.1) */}
       <div class="fog"></div>
 
@@ -144,6 +139,9 @@ export function Title({ navigate, isActive }: { navigate: (s: Screen) => void; i
       </button>
 
       <div class="title-content">
+        {/* Spirit board header in normal flow */}
+        <BoardHeader width={Math.min(420, typeof window !== 'undefined' ? window.innerWidth * 0.9 : 420)} showPlanchette={true} />
+
         <h1 class="logo">{t.title}</h1>
         <p class="tagline">{t.tagline}</p>
         

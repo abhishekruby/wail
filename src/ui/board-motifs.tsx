@@ -30,7 +30,7 @@ export function BoardHeader({ width = 420, showPlanchette = false }: { width?: n
   const yesX = 60;
   const noX = viewBoxWidth - 60;
   const sunMoonSize = 16;
-  const sunMoonOffset = 28; // distance from text to icon
+  const sunMoonOffset = 32; // distance from text to icon (increased for 6px gap)
   
   // Number row positioning (narrower span, well below arc ends)
   const numberY = 215; // Bug 2 fix: moved down from 160
@@ -155,8 +155,10 @@ export function BoardHeader({ width = 420, showPlanchette = false }: { width?: n
 
       {/* Planchette (optional, drifts in empty space inside arc, below YES/NO) */}
       {showPlanchette && (
-        <g class="planchette-in-board" transform={`translate(${viewBoxWidth / 2}, ${arcCy - 30})`}>
-          <Planchette width={35} height={42} />
+        <g transform={`translate(${viewBoxWidth / 2}, ${arcCy - 30})`}>
+          <g class="planchette-in-board">
+            <Planchette width={35} height={42} />
+          </g>
         </g>
       )}
     </svg>

@@ -792,11 +792,13 @@
 }
 
 .reveal-screen .verdict {
-  /* Bug 3 fix: clamp() ensures POSSESSED fits on 360px with 16px margins (328px usable width) */
-  font: 700 clamp(36px, 11vw, 92px)/1.05 var(--display);
+  /* Bug 3 fix: clamp() ensures POSSESSED fits on 390px with 32px margins (358px usable width) */
+  font: 700 clamp(28px, 9vw, 92px)/1.05 var(--display);
   letter-spacing: 0.05em;
-  padding: 0 16px; /* Bug 3 fix: ensure side margins */
-  max-width: 100%;
+  padding: 0 16px; /* side margins */
+  max-width: calc(100vw - 32px); /* never exceed viewport minus margins */
+  white-space: nowrap; /* prevent wrapping */
+  text-align: center;
 }
 
 .reveal-screen .verdict.possessed {
