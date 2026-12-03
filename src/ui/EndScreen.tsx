@@ -1,15 +1,18 @@
 /**
- * EndScreen component (FR4.13-FR4.15)
- * Shows winner, roles, XP gain, level progress, badges, and teaser.
+ * EndScreen component (FR4.13-FR4.15, Tasks 15-19, 23)
+ * Shows winner, roles, XP gain, level progress, badges, teaser, near-miss, score, rank, countdown.
  */
 
 import { h } from 'preact';
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import { useI18n } from './i18n/use-i18n.js';
 import type { Role, GameResult, HushClue } from '../game/types.js';
 import type { Strings } from './i18n/en.js';
 import { clueTextForSeat } from './clue-text.js';
 import { isClueTrue } from '../game/clues.js';
+import { nearMiss } from '../game/near-miss.js';
+import { loadMemory, saveMemory, updateMemory } from '../game/memory.js';
+import { rankName } from '../game/ranks.js';
 
 interface RoundClueRecord {
   round: number;
@@ -25,17 +28,57 @@ interface EndScreenProps {
   stats: GameResult;
   roles: Role[];
   names: string[];
-  roundClues?: RoundClueRecord[]; // FR12.6
+  roundClues?: RoundClueRecord[];
+  votes?: Map<number, number>; // Task 15: for near-miss
+  myVote?: number | null; // Task 15: for near-miss (-1 = abstain, null = was banished)
+  greeting?: string; // Task 23: passed from PlayAlone
+  onPlayAgain?: () => void; // Task 18: callback for next night
 }
 
 const LEVEL_XP = 300;
 
-export function EndScreen({ winner, myRole, stats, roles, names, roundClues = [] }: EndScreenProps) {
-  const { t } = useI18n();
+export function EndScreen({ 
+  winner, 
+  myRole, 
+  stats, 
+  roles, 
+  names, 
+  roundClues = [], 
+  votes, 
+  myVote, 
+  greeting = '',
+  onPlayAgain
+}: EndScreenProps) {
+  const { t, lang } = useI18n();
   const [progress, setProgress] = useState(loadProgress());
   const [oldXp] = useState(progress.xp);
   const [xpGain] = useState(calculateXP(stats));
   const [newBadges, setNewBadges] = useState<string[]>([]);
+  const [countdown, setCountdown] = useState(5); // Task 18: countdown from 5
+  const [countdownCancelled, setCountdownCancelled] = useState(false);
+  const countdownTimerRef = useRef<number | null>(null);
+  
+  // Task 16: Load and update memory
+  const [memory, setMemory] = useState(() => loadMemory((k) => {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  }));
+
+  // Task 15: Calculate near-miss line
+  const nearMissLine = votes && myVote !== undefined ? nearMiss(
+    votes,
+    roles,
+    myVote,
+    myRole,
+    names,
+    t
+  ) : null;
+
+  // Task 15: Find possessed seat
+  const possessedSeat = roles.findIndex((r) => r === 'Possessed');
 
   useEffect(() => {
     // Update progress
@@ -59,7 +102,59 @@ export function EndScreen({ winner, myRole, stats, roles, names, roundClues = []
       setProgress(withBadges);
       saveProgress(withBadges);
     }
+
+    // Task 16: Update memory
+    if (possessedSeat !== -1) {
+      const updatedMemory = updateMemory(
+        memory,
+        winner,
+        myRole,
+        myVote ?? null,
+        possessedSeat,
+        greeting
+      );
+      setMemory(updatedMemory);
+      saveMemory(updatedMemory, (k, v) => {
+        try {
+          localStorage.setItem(k, v);
+        } catch {
+          // localStorage full or private mode, ignore
+        }
+      });
+    }
   }, []);
+
+  // Task 18: Countdown timer
+  useEffect(() => {
+    if (countdownCancelled || !onPlayAgain) return;
+
+    if (countdown > 0) {
+      countdownTimerRef.current = window.setTimeout(() => {
+        setCountdown(countdown - 1);
+      }, 1000);
+    } else {
+      // Countdown reached 0, start new game
+      onPlayAgain();
+    }
+
+    return () => {
+      if (countdownTimerRef.current !== null) {
+        clearTimeout(countdownTimerRef.current);
+        countdownTimerRef.current = null;
+      }
+    };
+  }, [countdown, countdownCancelled, onPlayAgain]);
+
+  // Task 18: Cancel countdown on tap elsewhere
+  const handleCancelCountdown = () => {
+    if (!countdownCancelled && onPlayAgain) {
+      setCountdownCancelled(true);
+      if (countdownTimerRef.current !== null) {
+        clearTimeout(countdownTimerRef.current);
+        countdownTimerRef.current = null;
+      }
+    }
+  };
 
   const oldLevel = levelOf(oldXp);
   const newLevel = levelOf(progress.xp);
@@ -73,8 +168,14 @@ export function EndScreen({ winner, myRole, stats, roles, names, roundClues = []
   const teasers = [t.teaserMultiplayer, t.teaserCurse, t.teaserEvents];
   const teaser = teasers[Math.floor(Math.random() * teasers.length)]!;
 
+  // Task 17: Get rank name
+  const rank = rankName(progress.xp, lang);
+
+  // Task 17: Get score line
+  const scoreLine = t.ghostScoreLine(memory.humanWins, memory.ghostWins, memory.streak);
+
   return (
-    <div class="layer on dim end-screen">
+    <div class="layer on dim end-screen" onClick={handleCancelCountdown}>
       <div class="end-content">
         <h1 class={winner === 'living' ? 'green' : 'red'}>{title}</h1>
         <p class="subtitle">{subtitle}</p>
@@ -87,6 +188,9 @@ export function EndScreen({ winner, myRole, stats, roles, names, roundClues = []
             </div>
           ))}
         </div>
+
+        {/* Task 15: Near-miss line */}
+        {nearMissLine && <p class="near-miss-line">{nearMissLine}</p>}
 
         {/* FR12.6: What the Ghost told each phone */}
         {roundClues.length > 0 && (
@@ -144,13 +248,17 @@ export function EndScreen({ winner, myRole, stats, roles, names, roundClues = []
         </div>
 
         <div class="level-bar">
+          {/* Task 17: Show rank name instead of level number */}
           <div class="level-label">
-            {t.endLevel} {newLevel}
+            {rank}
           </div>
           <div class="bar">
             <div class="fill" style={{ width: `${newPct}%` }} />
           </div>
         </div>
+
+        {/* Task 17: Show score */}
+        <p class="ghost-score">{scoreLine}</p>
 
         {newBadges.length > 0 && (
           <div class="badges">
@@ -164,9 +272,26 @@ export function EndScreen({ winner, myRole, stats, roles, names, roundClues = []
 
         <p class="teaser">{teaser}</p>
 
-        <button class="btn" onClick={() => location.reload()}>
-          {t.endPlayAgain}
-        </button>
+        {/* Task 18: Next night button with countdown */}
+        {onPlayAgain ? (
+          <button 
+            class={`btn ${!countdownCancelled ? 'countdown-btn' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (countdownCancelled) {
+                onPlayAgain();
+              }
+            }}
+          >
+            {countdownCancelled 
+              ? t.endPlayAgain 
+              : `${t.nextNightButton} (${countdown})`}
+          </button>
+        ) : (
+          <button class="btn" onClick={onPlayAgain}>
+            {t.endPlayAgain}
+          </button>
+        )}
       </div>
     </div>
   );

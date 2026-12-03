@@ -25,11 +25,11 @@ export function HowToPlay({ navigate }: { navigate: (s: Screen) => void }) {
 
   return (
     <div class="dim">
-      <button class="btn small-btn skip" onClick={() => navigate('title')}>
+      <button class="btn small-btn skip outline" onClick={() => navigate('title')}>
         {t.skip}
       </button>
 
-      <div class="slide">
+      <div class="slide parchment-card">
         <div class="icon">{h(Icon, { size: 72 })}</div>
         <h2>{slide.title}</h2>
         <p>{slide.text}</p>

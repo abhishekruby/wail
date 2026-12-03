@@ -5,7 +5,9 @@ import { assignRoles, winner, banish } from '../game/rules.js';
 import { makeClues } from '../game/clues.js';
 import { Bots, BOT_NAMES } from '../game/bots.js';
 import { generateSong, generateKnocks, generateCatch, CHALLENGES } from '../game/challenges.js';
-import { pickEvent } from '../game/events.js';
+import { pickEvent, nightToEvent } from '../game/events.js';
+import { ghostGreeting } from '../game/greeting.js';
+import { loadMemory, defaultMemory } from '../game/memory.js';
 import { GgwaveModem } from '../modem/index.js';
 import { splitPayload, resaltFrame, decodeFrame, createReassembler } from '../protocol/index.js';
 import { encodeClueBox, decodeClueBox, encodeClue, decodeClue } from '../game/messages.js';
@@ -29,6 +31,9 @@ export interface PlayAloneOptions {
   wait: (ms: number) => Promise<void>;
   fast: boolean;
   forceRole?: 'human' | 'possessed';
+  forcedEvent?: Event | null; // R48: force first event
+  night?: number; // R48: night number for guaranteed twist
+  lang?: 'en' | 'hi'; // R41: language for greeting
 }
 
 /**
@@ -46,6 +51,7 @@ export interface RoundClueRecord {
  * Typed event map for PlayAloneController.
  */
 export interface PlayAloneEvents {
+  'greeting': { line: string }; // R41: Ghost's greeting at start
   'roles-assigned': { myRole: Role; names: string[]; roles: Role[] };
   'event': { event: Event | null };
   'challenge-start': { kind: ChallengeType; data: ChallengeData };
@@ -66,7 +72,14 @@ export interface PlayAloneEvents {
   'tie': { seats: number[] };
   'reveal': { seat: number; role: Role };
   'round-start': { round: number }; // Fix bug 5: emitted at start of each round
-  'end': { winner: 'living' | 'possessed'; stats: GameResult; roundClues: RoundClueRecord[] };
+  'end': { 
+    winner: 'living' | 'possessed'; 
+    stats: GameResult; 
+    roundClues: RoundClueRecord[];
+    votes: Map<number, number>; // R43: seat → vote count
+    myVote: number | null; // R43: seat I voted for (-1 = abstain, null = was banished)
+    possessedSeat: number; // R43: seat of the Possessed
+  };
 }
 
 /**
@@ -111,6 +124,11 @@ export class PlayAloneController {
   private names!: string[];
   // FR12.6: Per-round clue records for end screen
   private roundClues: RoundClueRecord[] = [];
+  // R41: Store greeting for memory update
+  private greetingShown: string = '';
+  // R43: Track human's vote and final votes
+  private myVote: number | null = null;
+  private lastVotes: Map<number, number> = new Map();
   private disposed: boolean = false;
 
   constructor(options: PlayAloneOptions) {
@@ -200,6 +218,12 @@ export class PlayAloneController {
     // Generate names.
     this.names = ['You', ...BOT_NAMES.slice(0, 4)];
 
+    // R41: Generate and emit greeting
+    const memory = defaultMemory(); // Will be loaded from UI in practice
+    const lang = this.options.lang ?? 'en';
+    this.greetingShown = ghostGreeting(memory, this.names, this.options.rng, lang);
+    this.emit('greeting', { line: this.greetingShown });
+
     // Emit roles-assigned.
     this.emit('roles-assigned', { myRole: this.state.roles[0]!, names: this.names, roles: Array.from(this.state.roles) });
 
@@ -220,6 +244,9 @@ export class PlayAloneController {
       // Check for winner before round starts.
       const w = winner(this.state, this.voteCount);
       if (w !== null) {
+        // R43: Find possessed seat for end event
+        const possessedSeat = this.state.roles.findIndex((r) => r === 'Possessed');
+        
         this.emit('end', {
           winner: w,
           stats: {
@@ -228,6 +255,9 @@ export class PlayAloneController {
             votesCorrect: this.votesCorrect,
           },
           roundClues: this.roundClues,
+          votes: this.lastVotes,
+          myVote: this.myVote,
+          possessedSeat: possessedSeat,
         });
         // Dispose modems after game ends
         this.dispose();
@@ -235,7 +265,17 @@ export class PlayAloneController {
       }
 
       // Pick event.
-      const event = pickEvent(this.round, this.previousEvent, this.options.rng);
+      // R48: Use night-based events if night is provided
+      let event: Event | null;
+      if (this.round === 1 && this.options.forcedEvent !== undefined) {
+        // Use forced event for round 1
+        event = this.options.forcedEvent;
+      } else if (this.options.night !== undefined) {
+        // Map night to event using nightToEvent
+        event = nightToEvent(this.options.night, this.round, this.previousEvent, this.options.rng);
+      } else {
+        event = pickEvent(this.round, this.previousEvent, this.options.rng);
+      }
       this.previousEvent = event;
 
       // Fix bug 5: Emit round-start for UI to clear arrows and reset tags.
@@ -326,6 +366,9 @@ export class PlayAloneController {
       // Check for winner after vote.
       const wAfter = winner(this.state, this.voteCount);
       if (wAfter !== null) {
+        // R43: Find the Possessed seat
+        const possessedSeat = this.state.roles.findIndex((r) => r === 'Possessed');
+        
         this.emit('end', {
           winner: wAfter,
           stats: {
@@ -334,6 +377,9 @@ export class PlayAloneController {
             votesCorrect: this.votesCorrect,
           },
           roundClues: this.roundClues,
+          votes: this.lastVotes,
+          myVote: this.myVote,
+          possessedSeat: possessedSeat !== -1 ? possessedSeat : 0, // Should always be found
         });
         // Dispose modems after game ends
         this.dispose();
@@ -964,6 +1010,9 @@ export class PlayAloneController {
       
       if (this.disposed) return 0;
 
+      // R43: Track human's vote
+      this.myVote = humanVote === -1 ? -1 : humanVote;
+
       // Validate human vote: must be alive, not self, not banished. -1 means abstain (timeout).
       if (humanVote !== -1 && alive.has(humanVote) && humanVote !== 0 && !this.state.banished.has(humanVote)) {
         this.emit('vote-cast', { from: 0, to: humanVote });
@@ -972,6 +1021,9 @@ export class PlayAloneController {
         if (this.disposed) return 0;
       }
       // If humanVote === -1, human abstained (timeout), so no vote is cast.
+    } else {
+      // R43: Human was banished, myVote is null
+      this.myVote = null;
     }
 
     // Bots vote.
@@ -1010,6 +1062,9 @@ export class PlayAloneController {
     } else {
       banished = tied[0] ?? 0;
     }
+
+    // R43: Store votes for end event
+    this.lastVotes = votes;
 
     return banished;
   }

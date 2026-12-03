@@ -9,29 +9,7 @@ Design reference: `spikes/feel.html`, `spikes/feel.ts`, `spikes/hush-scene.ts`. 
 
 ## Visual design
 
-### Color tokens (CSS custom properties)
-
-```css
---bg: #050605;
---green: #7cff9e;
---green-dim: #56a86e;
---text: #eef7f0;
---muted: #a3afa6;
---candle: #ffb347;
---red: #ff5c5c;
---panel: rgba(8, 11, 9, 0.82);
---line: rgba(255, 255, 255, 0.12);
-```
-
-Use these tokens everywhere. Never hardcode hex colors in UI code.
-
-### Typography
-
-- **Display font (titles, Ghost voice, big moments):** Cinzel (weights: 400, 700)
-- **Body font (UI, chat, buttons):** Inter (weights: 400, 600, 700)
-- Self-hosted via `@fontsource/cinzel` and `@fontsource/inter` (works offline)
-- Body text: 16 px minimum
-- Buttons: 17 px, font-weight 700
+**Color tokens, typography, and component design are defined in `.kiro/steering/spirit-board.md` and must be followed exactly.** That spec holds the authoritative palette (--bg, --wood, --brass, --spirit, --cream, --blood, etc.), font choices (IM Fell English SC, IM Fell English, Cormorant Garamond), and component design language (buttons, panels, cards, chat bubbles, nameplates). Reference it for all visual decisions.
 
 ### Three.js scene
 
@@ -61,7 +39,7 @@ Examples:
 - "One of you is not alone tonight."
 - "Win my challenge and I give you two clues."
 
-The Ghost's voice uses the **display font (Cinzel)**, large size, and the green color (`--green`), optionally with a subtle text-shadow glow. Never inline the Ghost's words: they come from `src/ui/i18n/`.
+The Ghost's voice uses the **display font (IM Fell English SC)**, large size, and the spirit color (`--spirit`), optionally with a subtle text-shadow glow. Never inline the Ghost's words: they come from `src/ui/i18n/`.
 
 ### Errors are Ghost-voiced (R33)
 
@@ -109,7 +87,7 @@ Each error gets **one short, playful Ghost line**, a plain explanation, and **on
 ## Rules
 
 1. Every UI component imports i18n strings, never hardcodes text.
-2. The Ghost's voice (status messages, narration) always uses the display font and green color.
+2. The Ghost's voice (status messages, narration) always uses the display font (IM Fell English SC) and spirit color (`--spirit`).
 3. Errors follow the R33 pattern: Ghost line + explanation + one button.
 4. The step bar is always visible during a game, showing the current step highlighted.
 5. Calm mode is a first-class feature: test every animation and transition with it enabled.

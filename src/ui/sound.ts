@@ -515,3 +515,40 @@ export function lowDrone(): { start: () => void; stop: () => void } {
     },
   };
 }
+
+/**
+ * Task 21: Speeding heartbeat for reveal cinematic.
+ * Three low-pitched thumps with rising pitch over 2 seconds.
+ * 1st beat at 60 Hz (0.9 Hz rate), 2nd at 70 Hz (1.2 Hz rate), 3rd at 80 Hz (1.5 Hz rate).
+ */
+export function speedingHeartbeat(): void {
+  if (!ctx || !masterGain) return;
+
+  const thump = (freq: number, delay: number) => {
+    // ctx and masterGain checked above, non-null in this scope
+    const osc = ctx!.createOscillator();
+    osc.frequency.setValueAtTime(freq, ctx!.currentTime + delay);
+    osc.frequency.exponentialRampToValueAtTime(
+      0.01,
+      ctx!.currentTime + delay + 0.4
+    );
+
+    const gain = ctx!.createGain();
+    gain.gain.setValueAtTime(0.8, ctx!.currentTime + delay);
+    gain.gain.exponentialRampToValueAtTime(
+      0.01,
+      ctx!.currentTime + delay + 0.4
+    );
+
+    osc.connect(gain);
+    gain.connect(masterGain!);
+
+    osc.start(ctx!.currentTime + delay);
+    osc.stop(ctx!.currentTime + delay + 0.4);
+  };
+
+  // 3 beats over ~2 seconds with rising pitch
+  thump(60, 0);     // 1st beat at 0s
+  thump(70, 0.7);   // 2nd beat at 0.7s
+  thump(80, 1.4);   // 3rd beat at 1.4s
+}

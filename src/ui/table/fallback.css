@@ -36,7 +36,7 @@
 .fallback-table .label {
   position: absolute;
   font-size: 14px;
-  color: var(--text);
+  color: var(--cream); /* Use --cream instead of --text */
   font-weight: 600;
   white-space: nowrap;
   pointer-events: none;

@@ -229,6 +229,22 @@ export interface Strings {
   imHumanLookAt: (name: string) => string;
   myClue: (clueText: string) => string;
   clueSameAnd: string;
+
+  // Task 9: Replay hooks strings
+  nearMissTied: (name: string) => string;
+  nearMissOneVote: (name: string) => string;
+  nearMissSawThrough: (name: string) => string;
+  nearMissFooled: (name: string) => string;
+  ghostScoreLine: (humanWins: number, ghostWins: number, streak: number) => string;
+  eventAnnouncedBlackout: string;
+  eventAnnouncedDouble: string;
+  eventAnnouncedSilence: string;
+  nextNightButton: string;
+  rankSkeptic: string;
+  rankSeeker: string;
+  rankMedium: string;
+  rankSpiritReader: string;
+  rankExorcist: string;
 }
 
 export const en: Strings = {
@@ -399,7 +415,7 @@ export const en: Strings = {
   hushSubtitle: "Stay silent while the Ghost speaks",
   curseSubtitle: "You cursed the Ghost's voice. Nearby clues are lost.", // FR9.3
   curseBtnLabel: "Curse",
-  hushMessageComplete: "Message complete. CRC-32 ✓", // FR11.4
+  hushMessageComplete: "The message is whole · CRC-32 ✓", // FR11.4
   hushOpeningBox: "Opening your sealed box…", // FR11.4
   
   // FR12.5: Sealed boxes display
@@ -535,4 +551,23 @@ export const en: Strings = {
   imHumanLookAt: (name: string) => `I'm human! Look at ${name}.`,
   myClue: (clueText: string) => `My clue: ${clueText}`,
   clueSameAnd: "and",
+
+  // Task 9: Replay hooks strings
+  nearMissTied: (name: string) => `${name} was tied for most votes but survived.`,
+  nearMissOneVote: (name: string) => `${name} had one vote less than the banished player.`,
+  nearMissSawThrough: (name: string) => `You saw through ${name}, but others didn't.`,
+  nearMissFooled: (name: string) => `You were fooled. ${name} was the Possessed.`,
+  ghostScoreLine: (humanWins: number, ghostWins: number, streak: number) =>
+    streak > 0
+      ? `Humans ${humanWins} · Ghost ${ghostWins} · Streak ${streak}`
+      : `Humans ${humanWins} · Ghost ${ghostWins}`,
+  eventAnnouncedBlackout: "The candles go out. No clues this round.",
+  eventAnnouncedDouble: "The Ghost speaks twice. Two clues this round.",
+  eventAnnouncedSilence: "The Ghost falls silent. Talk without new clues.",
+  nextNightButton: "Next night",
+  rankSkeptic: "Skeptic",
+  rankSeeker: "Seeker",
+  rankMedium: "Medium",
+  rankSpiritReader: "Spirit-reader",
+  rankExorcist: "Exorcist",
 };

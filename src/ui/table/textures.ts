@@ -117,3 +117,43 @@ export function createSmokeTexture(): THREE.CanvasTexture {
     [1, 'rgba(80,80,80,0)'],
   ]);
 }
+
+/**
+ * 512×512 carved alphabet ring texture (Task 18)
+ * Faint A-Z in a ring around the table center
+ */
+export function createAlphabetRingTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const tex = canvasTex(
+    (g) => {
+      // Transparent background
+      g.clearRect(0, 0, size, size);
+
+      const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+      const radius = size / 2 - 40;
+      const angleStep = (Math.PI * 2) / letters.length;
+
+      // IM Fell English SC font, brass-hi with low opacity
+      g.font = '20px "IM Fell English SC", serif';
+      g.fillStyle = 'rgba(217, 178, 106, 0.1)'; // --brass-hi with low opacity
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+
+      letters.forEach((letter, i) => {
+        const angle = i * angleStep - Math.PI / 2;
+        const x = size / 2 + Math.cos(angle) * radius;
+        const y = size / 2 + Math.sin(angle) * radius;
+        
+        g.save();
+        g.translate(x, y);
+        g.rotate(angle + Math.PI / 2); // Orient letter radially
+        g.fillText(letter, 0, 0);
+        g.restore();
+      });
+    },
+    size,
+    size,
+  );
+  tex.needsUpdate = true;
+  return tex;
+}

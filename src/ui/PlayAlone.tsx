@@ -1,5 +1,5 @@
 /**
- * PlayAlone screen (FR4.1–FR4.3, FR4.10–FR4.11, FR4.19–FR4.20)
+ * PlayAlone screen (FR4.1–FR4.3, FR4.10–FR4.11, FR4.19–FR4.20, Tasks 11, 12, 23, 24)
  * Main game screen: 3D table, controller, all phases from role reveal to end.
  */
 
@@ -44,6 +44,32 @@ interface PlayAloneProps {
   navigate: (s: Screen) => void;
 }
 
+// Bug 1 fix: Safe get/set for night counter in sessionStorage (survives remount)
+function getNightNumber(): number {
+  try {
+    const stored = sessionStorage.getItem('hush.night');
+    return stored ? parseInt(stored, 10) || 1 : 1;
+  } catch {
+    return 1;
+  }
+}
+
+function setNightNumber(n: number): void {
+  try {
+    sessionStorage.setItem('hush.night', String(n));
+  } catch {
+    // sessionStorage unavailable, ignore
+  }
+}
+
+function resetNightNumber(): void {
+  try {
+    sessionStorage.removeItem('hush.night');
+  } catch {
+    // sessionStorage unavailable, ignore
+  }
+}
+
 export function PlayAlone({ navigate }: PlayAloneProps) {
   const { t } = useI18n();
   const [phase, setPhase] = useState<Phase>('join');
@@ -81,6 +107,9 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
   const [messageComplete, setMessageComplete] = useState(false); // Task 32-33 fix 1
   const [needsAudioWake, setNeedsAudioWake] = useState(false);
   const [voteTimeRemaining, setVoteTimeRemaining] = useState(20); // Vote countdown
+  const [greeting, setGreeting] = useState<string>(''); // Task 12, 23: Store greeting from controller
+  const [votes, setVotes] = useState<Map<number, number> | null>(null); // Task 15: votes for near-miss
+  const [myVote, setMyVote] = useState<number | null>(null); // Task 15: my vote for near-miss
   const voteTimerRef = useRef<number | null>(null);
 
   const controllerRef = useRef<PlayAloneController | null>(null);
@@ -174,17 +203,30 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
     };
   }, []);
 
-  // Check if audio context is suspended after 1500ms (audio start reliability fix)
+  // Check if audio context is suspended (poll every 1s while loading)
   useEffect(() => {
-    const timer = setTimeout(() => {
+    if (!loading) return; // Only check while loading screen is shown
+    
+    const checkAudio = () => {
       const ctx = getAudioCtx();
       if (ctx && ctx.state === 'suspended') {
         setNeedsAudioWake(true);
+      } else if (!ctx) {
+        // Context not created yet, may need wake button
+        setNeedsAudioWake(true);
+      } else {
+        setNeedsAudioWake(false);
       }
-    }, 1500);
-
-    return () => clearTimeout(timer);
-  }, []);
+    };
+    
+    // Check immediately
+    checkAudio();
+    
+    // Then poll every 1s while loading
+    const interval = setInterval(checkAudio, 1000);
+    
+    return () => clearInterval(interval);
+  }, [loading]);
 
   const handleAudioWake = () => {
     // Resume audio synchronously as the first thing in the click handler (audio start reliability fix)
@@ -244,15 +286,23 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
         tableRef.current = table;
       }
 
-      // Create controller
+      // Create controller (Bug 1 fix: pass night number from sessionStorage)
+      const currentNight = getNightNumber();
       const controller = new PlayAloneController({
         rng: seededRNG(seed),
         wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
         fast,
         forceRole,
+        night: currentNight, // Bug 1 fix: pass night counter for event selection
       });
 
       controllerRef.current = controller;
+
+      // Task 12: Subscribe to greeting event
+      controller.on('greeting', (e) => {
+        setGreeting(e.line);
+        showStatus(e.line, 3000);
+      });
 
       // Subscribe to events (fix bug 2: handlers read liveRef.current)
       controller.on('roles-assigned', (e) => {
@@ -461,6 +511,8 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
         setWinner(e.winner);
         setGameResult(e.stats);
         setRoundClues(e.roundClues); // FR12.6
+        setVotes(e.votes); // Task 15: capture votes for near-miss
+        setMyVote(e.myVote !== undefined ? e.myVote : null); // Task 15: capture my vote for near-miss
         setPhase('end');
       });
 
@@ -569,8 +621,10 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
   };
 
   const handlePlayAgain = () => {
-    // Reload the page to restart
-    window.location.reload();
+    // Bug 1 fix: Increment night number in sessionStorage and navigate to 'alone'
+    const currentNight = getNightNumber();
+    setNightNumber(currentNight + 1);
+    navigate('alone');
   };
 
   const alive = !banished.has(0);
@@ -614,7 +668,7 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
 
       {/* HUD */}
       {(phase === 'talk' || phase === 'vote') && (
-        <div class="hud">
+        <div class={`hud ${phase === 'vote' && picking === 'vote' ? 'vote-active' : ''}`}>
           <div class="top">
             <StepBar active={phase === 'talk' ? 'talk' : 'vote'} />
             <StatusLine />
@@ -634,7 +688,7 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
             {phase === 'talk' && alive && (
               <div class="timer-bar" ref={talkTimerRef} />
             )}
-            {phase === 'vote' && alive && picking === 'vote' && (
+            {phase === 'vote' && alive && picking !== 'vote' && (
               <div class="vote-countdown-bar">
                 <div class="vote-countdown-fill" style={{ width: `${(voteTimeRemaining / 20) * 100}%` }} />
               </div>
@@ -653,6 +707,13 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
               />
             )}
           </div>
+        </div>
+      )}
+
+      {/* Vote countdown at top during vote picking */}
+      {phase === 'vote' && alive && picking === 'vote' && (
+        <div class="vote-countdown-bar-top">
+          <div class="vote-countdown-fill" style={{ width: `${(voteTimeRemaining / 20) * 100}%` }} />
         </div>
       )}
 
@@ -747,6 +808,15 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
           roles={roles}
           names={names}
           roundClues={roundClues}
+          votes={votes ?? undefined} // Task 15: pass votes for near-miss
+          myVote={myVote} // Task 15: pass myVote for near-miss
+          greeting={greeting} // Task 23: pass greeting for memory update
+          onPlayAgain={() => {
+            // Task 24: Increment night and restart game
+            const currentNight = getNightNumber();
+            setNightNumber(currentNight + 1);
+            navigate('alone');
+          }}
         />
       )}
 

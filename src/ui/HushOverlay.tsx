@@ -1,13 +1,15 @@
 /**
- * HushOverlay component (FR4.18, R35, R36, FR11)
- * The Hush ritual with live spectrogram, frame chips, and Curse button.
+ * HushOverlay component (FR4.18, R35, R36, FR11, Tasks 10-16)
+ * The Hush ritual as a spirit board: planchette glides to letters, brass-framed spirit window,
+ * frame candles, wax-sealed envelopes, status line. Must fit 390×844 without scrolling.
  */
 
 import { h } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { useI18n } from './i18n/use-i18n.js';
 import { vibrate, ghostVoice, getPlaybackAnalyser } from './sound.js';
-import { CheckIcon, LockIcon, UnlockIcon } from './icons.js';
+import { BoardHeader, Planchette } from './board-motifs.js';
+import { FrameCandle, SealedEnvelope } from './hush-components.js';
 
 interface HushOverlayProps {
   onVoice: () => Promise<void>;
@@ -40,17 +42,70 @@ export function HushOverlay({
 }: HushOverlayProps) {
   const { t } = useI18n();
   const [cursing, setCursing] = useState(false);
-  const [subtitle, setSubtitle] = useState('');
+  const [planchettePos, setPlanchettePos] = useState({ x: 0, y: 0 });
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  const lastFrameCount = useRef(0);
+  const boardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     vibrate(200);
-    setSubtitle(t.hushSubtitle);
     sleep(700).then(() => onVoice());
   }, []);
 
-  // FR11.1: Draw spectrogram or static progress bar.
+  // Update planchette position when a new frame is decoded
+  useEffect(() => {
+    const decodedCount = frameStatus.filter(Boolean).length;
+    if (decodedCount > lastFrameCount.current && decodedCount > 0) {
+      lastFrameCount.current = decodedCount;
+      
+      // Map frame index to symbol using mod 36 (26 letters + 10 numbers)
+      const index = (decodedCount - 1) % 36;
+      
+      // Calculate target position relative to board container's center
+      // Board viewBox is 420×180, with arc positioned using the same layout as BoardHeader
+      let x = 0;
+      let y = 0;
+      
+      if (index < 26) {
+        // Letter on arc: evenly spaced around arc from left to right
+        // Arc is centered at (210, 90 + radius * 0.5), radius = 420 / 2.5 = 168
+        const arcRadius = 168;
+        const arcCx = 210;
+        const arcCy = 90 + arcRadius * 0.5;
+        
+        // Calculate angle for this letter position on arc (semi-circle from -π to 0)
+        const progress = (index + 0.5) / 26;
+        const angle = -Math.PI + progress * Math.PI;
+        
+        // Position on arc
+        const arcX = arcCx + Math.cos(angle) * arcRadius;
+        const arcY = arcCy + Math.sin(angle) * arcRadius;
+        
+        // Convert to relative coordinates (board container is centered)
+        // BoardHeader width is 300px, viewBox 420 → scale = 300/420 ≈ 0.714
+        const scale = 300 / 420;
+        x = (arcX - 210) * scale;
+        y = (arcY - 90) * scale;
+      } else {
+        // Number on bottom row
+        const numIndex = index - 26;
+        const numberStartX = 420 * 0.2; // 84
+        const numberEndX = 420 * 0.8;   // 336
+        const numberY = 160;
+        
+        const numX = numberStartX + (numIndex / 9) * (numberEndX - numberStartX);
+        
+        const scale = 300 / 420;
+        x = (numX - 210) * scale;
+        y = (numberY - 90) * scale;
+      }
+      
+      setPlanchettePos({ x, y });
+    }
+  }, [frameStatus]);
+
+  // FR11.1: Draw spectrogram (pale spirit phosphor).
   useEffect(() => {
     const analyser = getPlaybackAnalyser();
     const canvas = canvasRef.current;
@@ -63,51 +118,50 @@ export function HushOverlay({
     const height = canvas.height;
 
     if (calm || reducedMotion || !analyser) {
-      // Static progress bar mode (calm mode or no analyser).
-      ctx.fillStyle = '#050605';
+      // Static mode
+      ctx.fillStyle = 'var(--bg-2)';
       ctx.fillRect(0, 0, width, height);
       return;
     }
 
-    // Scrolling spectrogram for ggwave band 1000-7000 Hz.
-    // Task 32-33 fix 3: fftSize = 2048, so frequencyBinCount = 1024 bins.
-    // Assuming sampleRate = 48000, each bin = 48000 / 2048 = 23.4375 Hz.
-    // 1000 Hz ≈ bin 43, 7000 Hz ≈ bin 299. Use bins 43..299 (256 bins).
+    // Scrolling spectrogram for ggwave band 1000-7000 Hz, spirit phosphor color
     const dataArray = new Uint8Array(analyser.frequencyBinCount);
-    const sampleRate = 48000; // SAMPLE_RATE from controller
-    const binSize = sampleRate / 2048; // 23.4375 Hz per bin
-    const lowBin = Math.floor(1000 / binSize); // bin 43
-    const highBin = Math.ceil(7000 / binSize); // bin 299
-    const bandBins = highBin - lowBin; // about 256 bins
+    const sampleRate = 48000;
+    const binSize = sampleRate / 2048;
+    const lowBin = Math.floor(1000 / binSize);
+    const highBin = Math.ceil(7000 / binSize);
+    const bandBins = highBin - lowBin;
 
     const draw = () => {
       analyser.getByteFrequencyData(dataArray);
 
-      // Task 33 fix 6: Scroll left by 3px per frame (was 2px).
-      const imageData = ctx.getImageData(3, 0, width - 3, height);
+      // Scroll left by 2px per frame
+      const imageData = ctx.getImageData(2, 0, width - 2, height);
       ctx.putImageData(imageData, 0, 0);
 
-      // Clear new column to background.
-      ctx.fillStyle = '#050605';
-      ctx.fillRect(width - 3, 0, 3, height);
+      // Clear new column to background
+      ctx.fillStyle = '#24170f'; // --bg-2
+      ctx.fillRect(width - 2, 0, 2, height);
 
-      // Draw new bar on the right, low frequencies at bottom.
-      const sliceWidth = 3;
+      // Draw new bar on the right
+      const sliceWidth = 2;
       for (let i = 0; i < bandBins; i++) {
         const binIndex = lowBin + i;
         const value = (dataArray[binIndex] ?? 0) / 255;
-        const intensity = value * value; // square for emphasis
+        const intensity = value * value;
         
-        // y position: low frequency (bin 43) at bottom, high frequency (bin 299) at top.
         const y = height - ((i / bandBins) * height);
         const barHeight = height / bandBins;
 
         if (intensity > 0.01) {
-          // Green phosphor glow: map intensity to brightness and slight saturation.
-          const brightness = Math.floor(124 + intensity * 131); // 124..255
-          ctx.fillStyle = `rgba(${Math.floor(brightness * 0.5)}, ${brightness}, ${Math.floor(brightness * 0.6)}, ${intensity * 0.9})`;
+          // Spirit phosphor: pale green-blue (#a8dcc8)
+          // rgb(168, 220, 200) → scale by intensity
+          const r = Math.floor(168 * (0.65 + intensity * 0.35));
+          const g = Math.floor(220 * (0.65 + intensity * 0.35));
+          const b = Math.floor(200 * (0.65 + intensity * 0.35));
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${intensity * 0.9})`;
         } else {
-          ctx.fillStyle = 'rgba(5, 6, 5, 1)';
+          ctx.fillStyle = '#24170f';
         }
 
         ctx.fillRect(width - sliceWidth, y - barHeight, sliceWidth, barHeight);
@@ -130,15 +184,9 @@ export function HushOverlay({
     setCursing(true);
     onCurse();
 
-    // FR9.3: Curse feedback
-    // 1. Vibrate
     vibrate(300);
 
-    // 2. Change subtitle
-    setSubtitle(t.curseSubtitle);
-
-    // 3. Glitch effect (skipped in calm mode)
-    // Play ghost-like tones
+    // Play ghost-like tones (skipped in calm mode)
     if (!calm) {
       for (let i = 0; i < 3; i++) {
         await ghostVoice(16);
@@ -148,66 +196,89 @@ export function HushOverlay({
   };
 
   return (
-    <div class={`layer on dim hush-overlay ${cursing && !calm ? 'glitch' : ''}`}>
+    <div class="layer on hush-overlay" style={{ background: 'var(--bg)' }}>
       <div class="hush-content">
-        <h1>{t.hushTitle}</h1>
+        {/* Title */}
+        <h1 class="hush-title">{t.hushTitle}</h1>
 
-        {/* FR11.1: Spectrogram canvas */}
-        <canvas
-          ref={canvasRef}
-          class="hush-spectrogram"
-          width={300}
-          height={120}
-        />
+        {/* Spirit Board Section (uses composed BoardHeader) */}
+        <div class="board-section" ref={boardRef}>
+          <BoardHeader width={300} showPlanchette={false} />
+          
+          {/* Planchette (glides to letters/numbers as frames decode) */}
+          <div
+            class={`planchette-pointer ${calm || reducedMotion ? 'instant' : ''}`}
+            style={{
+              transform: `translate(calc(-50% + ${planchettePos.x}px), calc(-50% + ${planchettePos.y}px))`,
+              filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.6))'
+            }}
+          >
+            <Planchette width={56} height={67} fillColor="rgba(241, 228, 198, 0.9)" strokeColor="var(--brass)" />
+          </div>
+        </div>
 
-        <p>{subtitle}</p>
+        {/* Spirit Window and Frame Candles (side by side to save space) */}
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', justifyContent: 'center', width: '100%', maxWidth: '360px' }}>
+          {/* Spirit Window (brass-framed spectrogram) */}
+          <div class="spirit-window">
+            <div class="spirit-window-label">Spirit Window</div>
+            <canvas
+              ref={canvasRef}
+              class="spirit-window-canvas"
+              width={120}
+              height={80}
+            />
+          </div>
 
-        {/* FR11.2: Frame chips */}
-        {totalFrames > 0 && (
-          <div class="hush-frames">
-            {Array.from({ length: totalFrames }, (_, i) => {
-              const status = frameStatus[i];
-              const chipClass = status === true ? 'ok' : status === false ? 'fail' : '';
+          {/* Frame Candles */}
+          {totalFrames > 0 && (
+            <div class="frame-candles">
+              <div class="frame-candles-label">Frames</div>
+              <div class="frame-candles-row">
+                {Array.from({ length: totalFrames }, (_, i) => {
+                  const lit = frameStatus[i] === true;
+                  return (
+                    <div key={i} class="frame-candle-item">
+                      <FrameCandle lit={lit} />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Sealed Envelopes (compact grid) */}
+        {sealedBoxes.length > 0 && (
+          <div class="sealed-envelopes">
+            {sealedBoxes.map((box) => {
+              const isYours = box.seat === 0;
+              const opened = isYours && boxOpened;
               return (
-                <div key={i} class={`hush-frame-chip ${chipClass}`} />
+                <SealedEnvelope
+                  key={box.seat}
+                  name={box.name}
+                  hex={box.hex}
+                  opened={opened}
+                />
               );
             })}
           </div>
         )}
 
-        {/* FR12.5: Sealed boxes display */}
-        {sealedBoxes.length > 0 && (
-          <>
-            <div class="hush-sealed-boxes">
-              {sealedBoxes.map((box) => {
-                const isYours = box.seat === 0;
-                const opened = isYours && boxOpened;
-                return (
-                  <div key={box.seat} class={`sealed-box ${opened ? 'opened' : ''}`}>
-                    <div class="box-name">{box.name}</div>
-                    <div class="box-hex">{box.hex}</div>
-                    <div class="box-icon">
-                      {opened ? <UnlockIcon size={14} /> : <LockIcon size={14} />}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <p class="sealed-boxes-caption">
-              {boxOpened ? t.sealedBoxOpenedWithKey : t.sealedBoxYourClue}
-            </p>
-          </>
-        )}
+        {/* Status Line */}
+        <div class="hush-status-line">
+          {messageComplete 
+            ? t.hushMessageComplete || 'The message is whole · CRC-32 ✓'
+            : cursing 
+              ? t.curseSubtitle || 'You have cursed the Ghost\'s voice...'
+              : t.hushSubtitle || 'Listening...'
+          }
+        </div>
 
-        {/* FR11.4: Message complete feedback */}
-        {messageComplete && (
-          <div class="hush-status">
-            <CheckIcon size={18} /> {t.hushMessageComplete}
-          </div>
-        )}
-
+        {/* Curse Button (bottom-right, Possessed only) */}
         {possessed && !curseUsed && onCurse && (
-          <button class="btn curse-btn" onClick={handleCurse} disabled={cursing}>
+          <button class="btn outline curse-btn" onClick={handleCurse} disabled={cursing}>
             {t.curseBtnLabel}
           </button>
         )}

@@ -33,7 +33,7 @@ export function Settings({ navigate }: { navigate: (s: Screen) => void }) {
   return (
     <div class="dim">
       <div class="settings-panel">
-        <h2>{t.settings}</h2>
+        <h2 class="panel-title">{t.settings}</h2>
 
         <div class="setting-row">
           <label for="sound-toggle">{t.sound}</label>

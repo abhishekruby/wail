@@ -48,13 +48,13 @@
 
 .toast-line {
   font: 700 16px/1.3 var(--display);
-  color: var(--green);
+  color: var(--spirit);
   margin-bottom: 4px;
 }
 
 .toast-explanation {
-  font: 400 14px/1.4 var(--body);
-  color: var(--text);
+  font: 400 14px/1.4 var(--font);
+  color: var(--cream);
 }
 
 /* Fix bug 7: ensure HUD sits above canvas and tags */
@@ -149,7 +149,7 @@
 
 .vote-countdown-fill {
   height: 100%;
-  background: var(--red);
+  background: var(--blood);
   box-shadow: 0 0 10px rgba(255, 92, 92, 0.6);
   border-radius: 999px;
   transition: width 1s linear;
@@ -162,10 +162,10 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 26;
-  font: 700 16px/1.3 var(--display);
-  color: var(--green);
+  font: 700 16px/1.3 var(--font);
+  color: var(--brass);
   background: var(--panel);
-  border: 1px solid rgba(124, 255, 158, 0.5);
+  border: 1px solid var(--brass);
   border-radius: 999px;
   padding: 8px 16px;
   backdrop-filter: blur(6px);
@@ -178,7 +178,7 @@
   bottom: calc(max(20px, env(safe-area-inset-bottom)) + 10px);
   left: 50%;
   transform: translateX(-50%);
-  z-index: 26;
+  z-index: 27;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -186,9 +186,53 @@
   max-width: min(90vw, 520px);
   padding: 12px;
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: 1px solid var(--brass);
   border-radius: 20px;
   backdrop-filter: blur(6px);
+}
+
+/* During vote: hide actions, show clue as one line above vote bar, countdown under step bar */
+.hud.vote-active .actions-row {
+  display: none;
+}
+
+.hud.vote-active .chat {
+  display: none;
+}
+
+.hud.vote-active .vote-countdown-bar {
+  display: none;
+}
+
+.hud.vote-active .clue-panel {
+  position: fixed;
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 80px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  font-size: 14px;
+  line-height: 1.3;
+  max-width: min(88vw, 420px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 8px 12px;
+  background: rgba(241, 228, 198, 0.1);
+  border: 1px solid var(--brass);
+}
+
+/* Vote countdown bar shown below step bar during vote */
+.vote-countdown-bar-top {
+  position: fixed;
+  top: calc(max(20px, env(safe-area-inset-top)) + 50px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(88vw, 320px);
+  height: 6px;
+  background: rgba(255, 92, 92, 0.2);
+  border-radius: 999px;
+  overflow: hidden;
+  z-index: 11;
 }
 
 .vote-btn {
@@ -198,15 +242,15 @@
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid var(--line);
   border-radius: 999px;
-  color: var(--text);
-  font: 700 15px/1 var(--body);
+  color: var(--cream);
+  font: 700 15px/1 var(--font);
   cursor: pointer;
   transition: background 0.2s, border-color 0.2s, transform 0.1s;
 }
 
 .vote-btn:hover {
-  background: rgba(255, 92, 92, 0.15);
-  border-color: var(--red);
+  background: rgba(142, 42, 35, 0.15);
+  border-color: var(--blood);
 }
 
 .vote-btn:active {
@@ -238,7 +282,7 @@
 .challenge-screen p {
   margin: 0;
   font-size: clamp(16px, 4vw, 18px);
-  color: var(--text);
+  color: var(--cream);
   max-width: 28ch;
   text-align: center;
 }
@@ -271,11 +315,11 @@
 }
 
 .result .win {
-  color: var(--green);
+  color: var(--spirit);
 }
 
 .result .lose {
-  color: var(--red);
+  color: var(--blood);
 }
 
 /* Song challenge */
@@ -296,9 +340,9 @@
 .rune {
   height: clamp(100px, 25vw, 120px);
   font-size: clamp(40px, 10vw, 52px);
-  color: var(--green);
-  background: rgba(124, 255, 158, 0.06);
-  border: 1px solid rgba(124, 255, 158, 0.35);
+  color: var(--brass);
+  background: rgba(176, 138, 74, 0.06);
+  border: 1px solid rgba(176, 138, 74, 0.35);
   border-radius: 22px;
   cursor: pointer;
   transition: background 0.12s, transform 0.12s, box-shadow 0.12s;
@@ -313,14 +357,14 @@
 }
 
 .rune.lit {
-  background: rgba(124, 255, 158, 0.5);
-  color: #06110a;
-  box-shadow: 0 0 40px rgba(124, 255, 158, 0.6);
+  background: rgba(176, 138, 74, 0.5);
+  color: var(--bg);
+  box-shadow: 0 0 40px rgba(176, 138, 74, 0.6);
   transform: scale(1.05);
 }
 
 .rune.wrong {
-  background: rgba(255, 92, 92, 0.5);
+  background: rgba(142, 42, 35, 0.5);
 }
 
 .rune:active:not(:disabled) {
@@ -359,7 +403,7 @@
   min-height: 56px;
   border-radius: 20px;
   font: 700 clamp(28px, 8vw, 38px)/1 var(--display);
-  color: var(--text);
+  color: var(--cream);
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid var(--line);
   cursor: pointer;
@@ -374,12 +418,12 @@
 }
 
 .choice.right {
-  background: rgba(124, 255, 158, 0.5);
-  color: #06110a;
+  background: rgba(168, 220, 200, 0.5);
+  color: var(--bg);
 }
 
 .choice.wrong {
-  background: rgba(255, 92, 92, 0.5);
+  background: rgba(142, 42, 35, 0.5);
 }
 
 /* Catch challenge */
@@ -399,7 +443,7 @@
   min-height: 56px;
   margin: calc(-1 * clamp(30px, 8vw, 40px)) 0 0 calc(-1 * clamp(30px, 8vw, 40px));
   font-size: clamp(36px, 10vw, 50px);
-  background: radial-gradient(circle, rgba(124, 255, 158, 0.35), rgba(124, 255, 158, 0) 70%);
+  background: radial-gradient(circle, rgba(168, 220, 200, 0.35), rgba(168, 220, 200, 0) 70%);
   border: 0;
   border-radius: 50%;
   cursor: pointer;
@@ -439,10 +483,10 @@
   border: 0;
   cursor: pointer;
   touch-action: none;
-  background: radial-gradient(circle at 36% 30%, #c84646 0%, #7a1f1f 50%, #330909 100%);
-  box-shadow: 0 0 0 8px rgba(122, 31, 31, 0.3), 0 14px 40px rgba(0, 0, 0, 0.85), inset 0 -10px 20px rgba(0, 0, 0, 0.45);
-  color: #ffd9d0;
-  font: 700 clamp(14px, 3.5vw, 16px)/1.25 var(--body);
+  background: radial-gradient(circle at 36% 30%, var(--blood-hi) 0%, var(--blood) 50%, rgba(26, 17, 11, 0.95) 100%);
+  box-shadow: 0 0 0 8px rgba(142, 42, 35, 0.3), 0 14px 40px rgba(0, 0, 0, 0.85), inset 0 -10px 20px rgba(0, 0, 0, 0.45);
+  color: var(--cream);
+  font: 700 clamp(14px, 3.5vw, 16px)/1.25 var(--font);
   padding: 0 20px;
   animation: pulse 2.2s ease-in-out infinite;
   display: flex;
@@ -458,10 +502,10 @@
 
 @keyframes pulse {
   0%, 100% {
-    box-shadow: 0 0 0 8px rgba(122, 31, 31, 0.3), 0 14px 40px rgba(0, 0, 0, 0.85), inset 0 -10px 20px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 0 0 8px rgba(142, 42, 35, 0.3), 0 14px 40px rgba(0, 0, 0, 0.85), inset 0 -10px 20px rgba(0, 0, 0, 0.45);
   }
   50% {
-    box-shadow: 0 0 0 18px rgba(122, 31, 31, 0.1), 0 14px 40px rgba(0, 0, 0, 0.85), inset 0 -10px 20px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 0 0 18px rgba(142, 42, 35, 0.1), 0 14px 40px rgba(0, 0, 0, 0.85), inset 0 -10px 20px rgba(0, 0, 0, 0.45);
   }
 }
 
@@ -477,7 +521,7 @@
   padding: 24px;
   text-align: center;
   pointer-events: none;
-  background: radial-gradient(circle at 50% 50%, #170707 0%, #050605 75%);
+  background: radial-gradient(circle at 50% 50%, var(--bg-2) 0%, var(--bg) 75%);
   clip-path: circle(0% at 50% 70%);
   transition: clip-path 0.25s ease-in;
 }
@@ -493,13 +537,13 @@
 }
 
 .fate .verdict.red {
-  color: var(--red);
-  text-shadow: 0 0 34px rgba(255, 92, 92, 0.65);
+  color: var(--blood);
+  text-shadow: 0 0 34px rgba(142, 42, 35, 0.65);
 }
 
 .fate .verdict.green {
-  color: var(--green);
-  text-shadow: 0 0 34px rgba(124, 255, 158, 0.55);
+  color: var(--spirit);
+  text-shadow: 0 0 34px rgba(168, 220, 200, 0.55);
 }
 
 .fate .verdict.clue {
@@ -512,12 +556,12 @@
 .fate .subtitle {
   font-size: clamp(16px, 4vw, 18px);
   max-width: 26ch;
-  color: var(--text);
+  color: var(--cream);
 }
 
 .fate .hint {
   font-size: 12px;
-  color: var(--green-dim);
+  color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.14em;
 }
@@ -579,8 +623,8 @@
   margin: 0;
   font: 700 clamp(48px, 14vw, 64px)/1 var(--display);
   letter-spacing: 0.18em;
-  color: var(--text);
-  text-shadow: 0 0 40px rgba(124, 255, 158, 0.35);
+  color: var(--cream);
+  text-shadow: 0 0 40px rgba(168, 220, 200, 0.35);
   animation: breathe 1.6s ease-in-out infinite;
 }
 
@@ -598,9 +642,9 @@
   display: block;
   width: min(300px, 85vw);
   height: 120px;
-  border: 1px solid rgba(124, 255, 158, 0.2);
+  border: 1px solid rgba(176, 138, 74, 0.2);
   border-radius: 8px;
-  background: #050605;
+  background: var(--bg);
 }
 
 .hush-content p {
@@ -628,12 +672,12 @@
 }
 
 .hush-frame-chip.ok {
-  background: var(--green);
-  box-shadow: 0 0 8px rgba(124, 255, 158, 0.6);
+  background: var(--spirit);
+  box-shadow: 0 0 8px rgba(168, 220, 200, 0.6);
 }
 
 .hush-frame-chip.fail {
-  background: var(--red);
+  background: var(--blood);
 }
 
 /* FR11.4: Message complete status */
@@ -641,9 +685,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font: 700 16px/1.3 var(--body);
-  color: var(--green);
-  text-shadow: 0 0 10px rgba(124, 255, 158, 0.4);
+  font: 700 16px/1.3 var(--font);
+  color: var(--spirit);
+  text-shadow: 0 0 10px rgba(168, 220, 200, 0.4);
   animation: fade-in 0.4s ease-in;
 }
 
@@ -683,18 +727,18 @@
 }
 
 .sealed-box.opened {
-  border-color: var(--green);
-  background: rgba(14, 32, 20, 0.6);
+  border-color: var(--spirit);
+  background: rgba(168, 220, 200, 0.1);
 }
 
 .box-name {
-  font: 600 13px/1.2 var(--body);
-  color: var(--text);
+  font: 600 13px/1.2 var(--font);
+  color: var(--cream);
   text-align: center;
 }
 
 .box-hex {
-  font: 400 11px/1.2 'Courier New', monospace;
+  font: 400 11px/1.2 var(--mono);
   color: var(--muted);
   letter-spacing: 0.03em;
 }
@@ -705,7 +749,7 @@
 }
 
 .sealed-box.opened .box-icon {
-  color: var(--green);
+  color: var(--spirit);
   opacity: 1;
 }
 
@@ -723,10 +767,10 @@
   min-width: 200px;
   padding: 0 22px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 92, 92, 0.7);
-  background: rgba(122, 31, 31, 0.55);
-  color: #ffd9d0;
-  font: 700 16px/1 var(--body);
+  border: 1px solid rgba(142, 42, 35, 0.7);
+  background: rgba(142, 42, 35, 0.3);
+  color: var(--cream);
+  font: 700 16px/1 var(--font);
   cursor: pointer;
   transition: background 0.2s, transform 0.1s;
 }
@@ -743,28 +787,33 @@
 /* === Reveal Screen === */
 .reveal-screen {
   z-index: 30;
-  background: radial-gradient(ellipse at center, rgba(5, 6, 5, 0.6), rgba(5, 6, 5, 0.94));
+  background: radial-gradient(ellipse at center, rgba(26, 17, 11, 0.85), var(--bg) 70%);
+  background-color: var(--bg);
 }
 
 .reveal-screen .verdict {
-  font: 700 clamp(44px, 12vw, 92px)/1.05 var(--display);
+  /* Bug 3 fix: clamp() ensures POSSESSED fits on 360px with 16px margins (328px usable width) */
+  font: 700 clamp(36px, 11vw, 92px)/1.05 var(--display);
   letter-spacing: 0.05em;
+  padding: 0 16px; /* Bug 3 fix: ensure side margins */
+  max-width: 100%;
 }
 
-.reveal-screen .verdict.red {
-  color: var(--red);
-  text-shadow: 0 0 34px rgba(255, 92, 92, 0.65);
+.reveal-screen .verdict.possessed {
+  color: var(--blood);
+  text-shadow: 0 0 34px rgba(142, 42, 35, 0.65);
 }
 
-.reveal-screen .verdict.green {
-  color: var(--green);
-  text-shadow: 0 0 34px rgba(124, 255, 158, 0.55);
+.reveal-screen .verdict.human {
+  color: var(--cream);
+  text-shadow: 0 0 34px rgba(168, 220, 200, 0.55);
 }
 
 /* === End Screen === */
 .end-screen {
   z-index: 30;
-  background: radial-gradient(ellipse at center, rgba(5, 6, 5, 0.6), rgba(5, 6, 5, 0.94));
+  background: radial-gradient(ellipse at center, rgba(26, 17, 11, 0.85), var(--bg) 70%);
+  background-color: var(--bg);
 }
 
 .end-content {
@@ -783,20 +832,20 @@
 }
 
 .end-content h1.red {
-  color: var(--red);
-  text-shadow: 0 0 30px rgba(255, 92, 92, 0.6);
+  color: var(--blood);
+  text-shadow: 0 0 30px rgba(142, 42, 35, 0.6);
 }
 
 .end-content h1.green {
-  color: var(--green);
-  text-shadow: 0 0 30px rgba(124, 255, 158, 0.5);
+  color: var(--spirit);
+  text-shadow: 0 0 30px rgba(168, 220, 200, 0.5);
 }
 
 .end-content .subtitle {
   margin: 0;
   font-size: clamp(15px, 4vw, 18px);
   max-width: 30ch;
-  color: var(--text);
+  color: var(--cream);
   opacity: 0.92;
 }
 
@@ -819,16 +868,16 @@
 }
 
 .role-item.red .role {
-  color: var(--red);
+  color: var(--blood);
 }
 
 .role-item.green .role {
-  color: var(--green);
+  color: var(--spirit);
 }
 
 .xp-gain {
-  font: 700 clamp(16px, 4vw, 18px)/1 var(--body);
-  color: var(--green);
+  font: 700 clamp(16px, 4vw, 18px)/1 var(--font);
+  color: var(--spirit);
   margin-top: 8px;
 }
 
@@ -848,7 +897,7 @@
 .bar {
   height: 10px;
   border-radius: 999px;
-  background: #1a231c;
+  background: var(--wood);
   overflow: hidden;
   position: relative;
 }
@@ -856,7 +905,7 @@
 .bar .fill {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--green-dim), var(--green));
+  background: linear-gradient(90deg, var(--brass), var(--brass-hi));
   transition: width 1.4s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -906,7 +955,7 @@
 
 .ghost-told-heading {
   font: 700 clamp(16px, 4vw, 18px)/1.3 var(--display);
-  color: var(--green);
+  color: var(--brass);
   margin: 0 0 12px;
   text-align: center;
 }
@@ -916,7 +965,7 @@
 }
 
 .round-label {
-  font: 700 14px/1.3 var(--body);
+  font: 700 14px/1.3 var(--font);
   color: var(--candle);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -931,13 +980,13 @@
 
 .seat-clue {
   font-size: clamp(13px, 3.5vw, 14px);
-  color: var(--text);
+  color: var(--cream);
   line-height: 1.5;
 }
 
 .seat-name {
   font-weight: 700;
-  color: var(--green-dim);
+  color: var(--brass);
 }
 
 /* Task 33 fix 2: lie tag */
@@ -947,9 +996,9 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--red);
-  background: rgba(255, 92, 92, 0.15);
-  border: 1px solid rgba(255, 92, 92, 0.4);
+  color: var(--blood-hi);
+  background: rgba(142, 42, 35, 0.15);
+  border: 1px solid rgba(142, 42, 35, 0.4);
   border-radius: 4px;
   padding: 2px 5px;
   margin-left: 4px;
@@ -986,8 +1035,8 @@
 }
 
 .step.on {
-  color: var(--green);
-  border-color: var(--green);
+  color: var(--spirit);
+  border-color: var(--spirit);
 }
 
 /* Fix bug 7: underline current step */
@@ -998,7 +1047,7 @@
   left: 12px;
   right: 12px;
   height: 3px;
-  background: var(--green);
+  background: var(--spirit);
   border-radius: 2px;
 }
 
@@ -1011,9 +1060,9 @@
   font-size: 16px; /* Fix bug 7: increased from 13px */
   font-weight: 600;
   letter-spacing: 0.03em;
-  color: var(--green); /* Fix bug 7: Ghost messages in green */
+  color: var(--spirit); /* Fix bug 7: Ghost messages in spirit green */
   background: var(--panel);
-  border: 1px solid rgba(86, 168, 110, 0.5);
+  border: 1px solid rgba(168, 220, 200, 0.5);
   border-radius: 999px;
   padding: 8px 16px;
   backdrop-filter: blur(6px);
@@ -1038,11 +1087,11 @@
   font-size: 16px; /* Fix bug 7: increased from 13-14px */
   line-height: 1.4;
   text-align: left;
-  background: rgba(124, 255, 158, 0.1);
-  border: 1px solid rgba(124, 255, 158, 0.45);
+  background: rgba(241, 228, 198, 0.1);
+  border: 1px solid var(--brass);
   border-radius: 12px;
   padding: 10px 14px;
-  color: var(--text);
+  color: var(--cream);
   backdrop-filter: blur(6px);
 }
 
@@ -1051,17 +1100,17 @@
 }
 
 .clue-panel.cursed {
-  background: rgba(255, 92, 92, 0.1);
-  border-color: rgba(255, 92, 92, 0.45);
+  background: rgba(142, 42, 35, 0.1);
+  border-color: rgba(142, 42, 35, 0.45);
 }
 
 .clue-panel b {
-  color: var(--green);
+  color: var(--brass);
   font-weight: 700;
 }
 
 .clue-panel .cursed {
-  color: var(--red);
+  color: var(--blood);
 }
 
 /* === Chat === */
@@ -1114,17 +1163,17 @@
 .msg.me {
   align-self: flex-end;
   border-radius: 14px 14px 4px 14px;
-  border-color: rgba(124, 255, 158, 0.4);
+  border-color: rgba(168, 220, 200, 0.4);
 }
 
 .msg.me b {
-  color: var(--green);
+  color: var(--spirit);
 }
 
 .msg.ghost {
   align-self: center;
-  border-color: rgba(124, 255, 158, 0.5);
-  color: var(--green);
+  border-color: rgba(168, 220, 200, 0.5);
+  color: var(--spirit);
   text-align: center;
   border-radius: 14px;
 }
@@ -1147,8 +1196,8 @@
 }
 
 .action-chip {
-  font: 600 clamp(13px, 3.3vw, 14px)/1 var(--body);
-  color: var(--text);
+  font: 600 clamp(13px, 3.3vw, 14px)/1 var(--font);
+  color: var(--cream);
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -1207,7 +1256,7 @@ body.calm *::before {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 999px;
-  color: var(--text);
+  color: var(--cream);
   font: 600 15px/1 var(--font);
   backdrop-filter: blur(6px);
   cursor: pointer;
@@ -1218,8 +1267,8 @@ body.calm *::before {
 }
 
 .chip:hover {
-  background: rgba(124, 255, 158, 0.1);
-  border-color: var(--green);
+  background: rgba(168, 220, 200, 0.1);
+  border-color: var(--spirit);
 }
 
 
@@ -1244,8 +1293,8 @@ body.calm *::before {
 }
 
 .challenge-result-content.won {
-  color: var(--green);
-  text-shadow: 0 0 18px rgba(124, 255, 158, 0.5);
+  color: var(--spirit);
+  text-shadow: 0 0 18px rgba(168, 220, 200, 0.5);
 }
 
 .challenge-result-content.lost {
@@ -1263,7 +1312,7 @@ body.calm .challenge-result-overlay {
   }
 }
 .chip:focus-visible {
-  outline: 2px solid var(--green);
+  outline: 2px solid var(--spirit);
   outline-offset: 2px;
 }
 
@@ -1296,8 +1345,8 @@ body.calm .challenge-result-overlay {
 
 .loading-ghost-line {
   font: 700 clamp(22px, 5.5vw, 28px)/1.3 var(--display);
-  color: var(--green);
-  text-shadow: 0 0 18px rgba(124, 255, 158, 0.4);
+  color: var(--spirit);
+  text-shadow: 0 0 18px rgba(168, 220, 200, 0.4);
   max-width: 20ch;
 }
 
@@ -1322,7 +1371,7 @@ body.calm .challenge-result-overlay {
 }
 
 .loading-subline {
-  font: 400 clamp(14px, 3.5vw, 16px)/1.4 var(--body);
+  font: 400 clamp(14px, 3.5vw, 16px)/1.4 var(--font);
   color: var(--muted);
   max-width: 32ch;
 }
@@ -1362,13 +1411,13 @@ body.calm .challenge-result-overlay {
 }
 
 .sealed-box.opened {
-  border-color: var(--green);
-  background: rgba(124, 255, 158, 0.08);
+  border-color: var(--spirit);
+  background: rgba(168, 220, 200, 0.08);
 }
 
 .box-name {
   font-weight: 700;
-  color: var(--text);
+  color: var(--cream);
   font-size: 13px;
   text-align: center;
   overflow: hidden;
@@ -1378,7 +1427,7 @@ body.calm .challenge-result-overlay {
 }
 
 .box-hex {
-  font-family: 'Courier New', monospace;
+  font-family: var(--mono);
   font-size: 11px;
   color: var(--muted);
   letter-spacing: 0.08em;
@@ -1392,7 +1441,7 @@ body.calm .challenge-result-overlay {
 }
 
 .sealed-box.opened .box-icon {
-  color: var(--green);
+  color: var(--spirit);
 }
 
 .sealed-boxes-caption {
@@ -1416,7 +1465,7 @@ body.calm .challenge-result-overlay {
 .ghost-told-heading {
   margin: 0;
   font: 700 clamp(16px, 4vw, 18px)/1.3 var(--display);
-  color: var(--green);
+  color: var(--spirit);
   text-align: center;
 }
 
@@ -1432,7 +1481,7 @@ body.calm .challenge-result-overlay {
 }
 
 .round-label {
-  font: 700 14px/1.3 var(--body);
+  font: 700 14px/1.3 var(--font);
   color: var(--candle);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -1447,7 +1496,7 @@ body.calm .challenge-result-overlay {
 .seat-clue {
   font-size: clamp(12px, 3vw, 13px);
   line-height: 1.4;
-  color: var(--text);
+  color: var(--cream);
 }
 
 .seat-name {

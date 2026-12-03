@@ -10,7 +10,7 @@ Tasks are numbered sequentially. Each names exact files to create or modify, acc
 
 ---
 
-## Task 1: Create memory module (pure, `src/game/`)
+## Task 1: Create memory module (pure, `src/game/`) [x]
 
 **Files:**
 - Create `src/game/memory.ts`
@@ -31,7 +31,7 @@ Export `Memory` interface, `loadMemory(get)`, `saveMemory(memory, set)`, `update
 
 ---
 
-## Task 2: Create greeting module (pure, `src/game/`)
+## Task 2: Create greeting module (pure, `src/game/`) [x]
 
 **Files:**
 - Create `src/game/greeting.ts`
@@ -50,7 +50,7 @@ Export `ghostGreeting(memory, names, rng, lang)` pure function. Returns a string
 
 ---
 
-## Task 3: Create near-miss module (pure, `src/game/`)
+## Task 3: Create near-miss module (pure, `src/game/`) [x]
 
 **Files:**
 - Create `src/game/near-miss.ts`
@@ -68,7 +68,7 @@ Export `nearMiss(votes, roles, myVote, myRole, names, t)` pure function. Returns
 
 ---
 
-## Task 4: Create ranks module (pure, `src/game/`)
+## Task 4: Create ranks module (pure, `src/game/`) [x]
 
 **Files:**
 - Create `src/game/ranks.ts`
@@ -86,7 +86,7 @@ Export `rankName(xp, lang)` pure function. Returns rank name based on XP thresho
 
 ---
 
-## Task 5: Update controller options (controller, `src/app/`)
+## Task 5: Update controller options (controller, `src/app/`) [x]
 
 **Files:**
 - Modify `src/app/play-alone.ts`
@@ -103,7 +103,7 @@ Add `forcedEvent?: Event | null` and `night?: number` to `PlayAloneOptions`. Add
 
 ---
 
-## Task 6: Emit greeting event (controller, `src/app/`)
+## Task 6: Emit greeting event (controller, `src/app/`) [x]
 
 **Files:**
 - Modify `src/app/play-alone.ts`
@@ -120,7 +120,7 @@ In `start()`, after roles are assigned, load memory (or accept as param), call `
 
 ---
 
-## Task 7: Implement night-based events (controller, `src/app/`)
+## Task 7: Implement night-based events (controller, `src/app/`) [x]
 
 **Files:**
 - Modify `src/app/play-alone.ts`
@@ -138,7 +138,7 @@ If `options.night` is provided, map it to a forced event: night 1 → null, nigh
 
 ---
 
-## Task 8: Track human's vote (controller, `src/app/`)
+## Task 8: Track human's vote (controller, `src/app/`) [x]
 
 **Files:**
 - Modify `src/app/play-alone.ts`
@@ -155,7 +155,7 @@ In `votingPhase()`, track the human's vote (or -1 if they abstained via timeout)
 
 ---
 
-## Task 9: Add i18n strings for greetings, near-miss, score, ranks (UI, `src/ui/i18n/`)
+## Task 9: Add i18n strings for greetings, near-miss, score, ranks (UI, `src/ui/i18n/`) [x]
 
 **Files:**
 - Modify `src/ui/i18n/en.ts`
@@ -173,7 +173,251 @@ Add keys for: `nearMissTied(name)`, `nearMissOneVote(name)`, `nearMissSawThrough
 
 ---
 
-## Task 10: Show greeting on title screen (UI, `src/ui/`)
+## Task 10: Show greeting on title screen (UI, `src/ui/`) [x]
+
+**Files:**
+- Modify `src/ui/Title.tsx`
+
+**What:**
+On mount, load memory with `loadMemory((k) => localStorage.getItem(k))`, generate placeholder `names` (5 bot names from `BOT_NAMES`), call `ghostGreeting(memory, names, seededRNG(Date.now()), lang)`, and show the greeting as a Ghost line above the buttons. Show the score with `t.ghostScoreLine(memory.humanWins, memory.ghostWins, memory.streak)` (small, below the logo).
+
+**Acceptance:**
+- Title screen shows the Ghost greeting.
+- Title screen shows the score (humans wins, ghost wins, streak).
+- Greeting changes based on memory state (first visit, after winning, etc.).
+
+**Tests:**
+- Manual test: open app, check greeting, play a game, return to title, check greeting changed.
+
+---
+
+## Task 11: Track session night counter (UI, `src/ui/`) [x]
+
+**Files:**
+- Modify `src/ui/PlayAlone.tsx`
+
+**What:**
+Declare a module-level variable `let currentNight = 1;`. When starting a new game, pass `night: currentNight` to the controller. When the end screen's countdown hits 0, increment `currentNight` and start a new game.
+
+**Acceptance:**
+- Night counter increments with each Play alone session within the same tab session.
+- Night counter resets to 1 on page reload.
+
+**Tests:**
+- Manual test: play 5 games in a row, verify events (none, Blackout, Double, Silence, random).
+
+---
+
+## Task 12: Show greeting in PlayAlone (UI, `src/ui/`) [x]
+
+**Files:**
+- Modify `src/ui/PlayAlone.tsx`
+
+**What:**
+Subscribe to the `greeting` event and show the line as a status message (using `showStatus`) or a brief toast at the top. Store the greeting in state so it can be passed to EndScreen for memory update.
+
+**Acceptance:**
+- Greeting line appears at the start of Play alone.
+- Greeting is stored in state for later use.
+
+**Tests:**
+- Manual test: start Play alone, check greeting appears.
+
+---
+
+## Task 13: Implement reveal cinematic (UI, `src/ui/`) [x]
+
+**Files:**
+- Modify `src/ui/RevealScreen.tsx`
+- Modify `src/ui/sound.ts` (add `speedingHeartbeat()` function)
+
+**What:**
+On mount, check calm mode and `prefers-reduced-motion`. If calm: wait 1 s, vibrate once (100 ms), show verdict, play sting. If not calm: start a speeding heartbeat (3 beats over 2 s, pitch rising), screen pulse (CSS animation), vibration pattern (3 pulses), flip name plate after 2.5 s, play sting. User may tap anywhere to skip.
+
+**Acceptance:**
+- Cinematic plays for 2–3 s (not calm).
+- Calm mode: 1 s, no animation, single vibration.
+- Tap skips to verdict.
+- Minimum 3 s total (as per existing wait in play-alone.ts).
+
+**Tests:**
+- Manual test: play game, check reveal cinematic (both calm and not calm).
+
+---
+
+## Task 14: Add CSS for reveal pulse (UI, `src/ui/`) [x]
+
+**Files:**
+- Modify `src/ui/RevealScreen.css` (or create if missing)
+
+**What:**
+Add `.reveal-pulse` class with `@keyframes pulse` animation (brightness or scale oscillation). Use CSS tokens from `haunted-ui.md` (no hardcoded hex colors).
+
+**Acceptance:**
+- Pulse animation visible during reveal (not calm).
+- Uses CSS tokens.
+
+**Tests:**
+- Grep test: `grep -rn 'color: #' src/ui/RevealScreen.css` returns nothing (or only uses `var(--...)`).
+
+---
+
+## Task 15: Show near-miss line on end screen (UI, `src/ui/`) [x]
+
+**Files:**
+- Modify `src/ui/EndScreen.tsx`
+
+**What:**
+On mount, call `nearMiss(votes, roles, myVote, myRole, names, t)` (votes, myVote, possessedSeat come from the `end` event). If the result is not null, show it as a line below the roles list (class `.near-miss-line`, muted color, italic).
+
+**Acceptance:**
+- Near-miss line appears if applicable.
+- Line is null if no near-miss.
+
+**Tests:**
+- Manual test: play games with different vote outcomes, check near-miss line.
+
+---
+
+## Task 16: Update and show memory on end screen (UI, `src/ui/`) [x]
+
+**Files:**
+- Modify `src/ui/EndScreen.tsx`
+
+**What:**
+On mount, load memory (or accept as prop), call `updateMemory(memory, winner, myRole, myVote, possessedSeat, greetingShown)` where `greetingShown` is the greeting from the `greeting` event (pass it down through state from PlayAlone), and save the updated memory with `saveMemory(memory, (k, v) => localStorage.setItem(k, v))`.
+
+**Acceptance:**
+- Memory updated after each game.
+- Memory saved to `localStorage`.
+
+**Tests:**
+- Manual test: play game, check `localStorage` for `hush.memory.v1`, verify fields updated.
+
+---
+
+## Task 17: Show score and rank on end screen (UI, `src/ui/`) [x]
+
+**Files:**
+- Modify `src/ui/EndScreen.tsx`
+
+**What:**
+Show the score with `t.ghostScoreLine(memory.humanWins, memory.ghostWins, memory.streak)` below the XP bar. Replace "Level N" text with `rankName(xp, lang)`.
+
+**Acceptance:**
+- End screen shows score (humans wins, ghost wins, streak).
+- End screen shows rank name instead of level number.
+
+**Tests:**
+- Manual test: play game, check end screen shows score and rank.
+
+---
+
+## Task 18: Add "Next night" countdown button (UI, `src/ui/`) [x]
+
+**Files:**
+- Modify `src/ui/EndScreen.tsx`
+
+**What:**
+The primary button is "Next night" with a 5 s countdown ring (CSS animation on a pseudo-element). On countdown end, call `onPlayAgain()` which triggers a new Play alone session. If user taps anywhere else or taps "Back to title", cancel the countdown (remove the class, change button text to "Play again").
+
+**Acceptance:**
+- Countdown starts automatically.
+- Countdown reaches 0 → starts new game.
+- Tap elsewhere → cancels countdown, button text changes.
+
+**Tests:**
+- Manual test: play game, wait 5 s on end screen, check new game starts; play again, tap elsewhere, check countdown cancels.
+
+---
+
+## Task 19: Add CSS for countdown ring (UI, `src/ui/`) [x]
+
+**Files:**
+- Modify `src/ui/EndScreen.css` (or create if missing)
+
+**What:**
+Add `.countdown-ring` class with `@keyframes countdown` animation on a pseudo-element (e.g., `::before` with a border that animates around the button). Use CSS tokens.
+
+**Acceptance:**
+- Countdown ring visible on "Next night" button.
+- Uses CSS tokens.
+
+**Tests:**
+- Grep test: `grep -rn 'color: #' src/ui/EndScreen.css` returns nothing.
+
+---
+
+## Task 20: Add CSS for greeting, score, near-miss (UI, `src/ui/`) [x]
+
+**Files:**
+- Modify `src/ui/Title.css` (or create if missing)
+- Modify `src/ui/EndScreen.css`
+
+**What:**
+Add `.ghost-greeting` class (display font Cinzel, `var(--green)`, medium size) for title screen. Add `.ghost-score-small` class (muted color, small size) for title screen. Add `.near-miss-line` class (muted color, italic) for end screen. Add `.ghost-score` class for end screen. All use CSS tokens.
+
+**Acceptance:**
+- Classes defined and use CSS tokens.
+
+**Tests:**
+- Grep test: `grep -rn 'color: #' src/ui/Title.css src/ui/EndScreen.css` returns nothing.
+
+---
+
+## Task 21: Add speeding heartbeat sound (UI, `src/ui/`) [x]
+
+**Files:**
+- Modify `src/ui/sound.ts`
+
+**What:**
+Export `speedingHeartbeat()` function that synthesizes a low-pitched thump with 3 beats: 0.9 Hz (pitch 60 Hz), 1.2 Hz (pitch 70 Hz), 1.5 Hz (pitch 80 Hz). Each beat is a short sine wave burst with exponential decay.
+
+**Acceptance:**
+- Function plays 3 beats over 2 s with rising pitch.
+- Uses Web Audio API.
+
+**Tests:**
+- Manual test: hear the heartbeat during reveal (not calm).
+
+---
+
+## Task 22: Ensure calm mode skips cinematic (UI, `src/ui/`) [x]
+
+**Files:**
+- Modify `src/ui/RevealScreen.tsx`
+
+**What:**
+Check `calm` prop and `window.matchMedia('(prefers-reduced-motion: reduce)').matches`. If either is true, skip cinematic (1 s wait, single vibration, show verdict, play sting).
+
+**Acceptance:**
+- Calm mode skips cinematic.
+- `prefers-reduced-motion` skips cinematic.
+
+**Tests:**
+- Manual test: enable calm mode, play game, check reveal is short.
+
+---
+
+## Task 23: Pass greeting to EndScreen (UI, `src/ui/`) [x]
+
+**Files:**
+- Modify `src/ui/PlayAlone.tsx`
+- Modify `src/ui/EndScreen.tsx`
+
+**What:**
+In PlayAlone, store the greeting from the `greeting` event in state. Pass it as a prop to EndScreen. EndScreen uses it in `updateMemory`.
+
+**Acceptance:**
+- Greeting passed from PlayAlone to EndScreen.
+- EndScreen includes greeting in memory update.
+
+**Tests:**
+- Manual test: play game, check `localStorage` for `hush.memory.v1`, verify `lastGreeting` matches the greeting shown.
+
+---
+
+## Task 24: Wire up "Next night" to restart game (UI, `src/ui/`) [x]
 
 **Files:**
 - Modify `src/ui/Title.tsx`
@@ -435,7 +679,7 @@ When the countdown reaches 0, call a callback (e.g., `onNextNight`) that increme
 
 ---
 
-## Task 25: Update existing tests for new controller events (tests)
+## Task 25: Update existing tests for new controller events (tests) [x]
 
 **Files:**
 - Modify `tests/app/play-alone.test.ts` (if it exists)
@@ -451,7 +695,7 @@ Update tests to handle the new `greeting` event and the extended `end` event wit
 
 ---
 
-## Task 26: Add property test for greeting uniqueness (tests)
+## Task 26: Add property test for greeting uniqueness (tests) [x]
 
 **Files:**
 - Create `tests/game/greeting.prop.test.ts`
@@ -467,7 +711,7 @@ Use fast-check to generate 1000 random `Memory` objects with different `lastGree
 
 ---
 
-## Task 27: Add unit test for memory load/save/update (tests)
+## Task 27: Add unit test for memory load/save/update (tests) [x]
 
 **Files:**
 - Create `tests/game/memory.test.ts`
@@ -483,7 +727,7 @@ Unit tests for `loadMemory` with valid JSON, missing key, corrupt JSON, missing 
 
 ---
 
-## Task 28: Add unit test for near-miss (tests)
+## Task 28: Add unit test for near-miss (tests) [x]
 
 **Files:**
 - Create `tests/game/near-miss.test.ts`
@@ -499,7 +743,7 @@ Unit tests with example votes: Possessed tied for most votes, Possessed one vote
 
 ---
 
-## Task 29: Add unit test for ranks (tests)
+## Task 29: Add unit test for ranks (tests) [x]
 
 **Files:**
 - Create `tests/game/ranks.test.ts`
@@ -515,7 +759,7 @@ Unit tests for `rankName(xp, lang)` at each threshold (0, 299, 300, 599, 600, 89
 
 ---
 
-## Task 30: Add unit test for night-based events (tests)
+## Task 30: Add unit test for night-based events (tests) [x]
 
 **Files:**
 - Create `tests/app/play-alone-night.test.ts`
@@ -531,7 +775,7 @@ Unit tests for the controller with `night` 1–5. Verify: night 1 → no event, 
 
 ---
 
-## Task 31: Grep test for hardcoded colors (tests)
+## Task 31: Grep test for hardcoded colors (tests) [x]
 
 **Files:**
 - Create `tests/ui/no-hardcoded-colors.test.ts`
@@ -547,7 +791,7 @@ Run `grep -rn 'color: #' src/ui/` and verify that the new files (RevealScreen.cs
 
 ---
 
-## Task 32: Verify all tests pass (final check)
+## Task 32: Verify all tests pass (final check) [x]
 
 **Files:**
 - None (run all tests)
@@ -563,7 +807,7 @@ Run `npm test` and verify all tests pass (unit, property, integration, grep).
 
 ---
 
-## Task 33: Verify build passes (final check)
+## Task 33: Verify build passes (final check) [x]
 
 **Files:**
 - None (build)

@@ -103,12 +103,12 @@
 }
 
 .mic-level-track.glow {
-  box-shadow: 0 0 8px rgba(124, 255, 158, 0.3);
+  box-shadow: 0 0 8px rgba(168, 220, 200, 0.3);
 }
 
 .mic-level-bar {
   height: 100%;
-  background: var(--green);
+  background: var(--spirit);
   border-radius: 3px;
   width: 0%;
   transition: width 0.1s ease-out;
@@ -147,7 +147,7 @@
 }
 
 .fingerprint {
-  font-family: 'Courier New', monospace;
+  font-family: var(--mono);
   color: var(--muted);
   font-size: 13px;
 }
@@ -162,7 +162,7 @@
   flex: 1;
   min-height: 48px;
   min-width: 200px;
-  background: var(--green);
+  background: var(--spirit);
   color: var(--bg);
   font-weight: 700;
 }
@@ -176,8 +176,8 @@
 .stop-btn {
   min-height: 48px;
   min-width: 100px;
-  background: var(--red);
-  color: var(--text);
+  background: var(--blood);
+  color: var(--cream);
   font-weight: 700;
 }
 
@@ -204,7 +204,7 @@
   font-size: 72px;
   font-weight: 700;
   color: var(--candle);
-  font-family: 'Cinzel', serif;
+  font-family: var(--display);
   z-index: 6;
   pointer-events: none;
   animation: heartbeat 1s ease-in-out infinite;
@@ -269,8 +269,8 @@
 }
 
 .progress-dot.done {
-  background: var(--green);
-  box-shadow: 0 0 8px var(--green);
+  background: var(--spirit);
+  box-shadow: 0 0 8px var(--spirit);
 }
 
 .join-hint {
@@ -315,8 +315,8 @@
   left: 50%;
   transform: translateX(-50%);
   padding: 16px 32px;
-  background: var(--red);
-  color: var(--text);
+  background: var(--blood);
+  color: var(--cream);
   border-radius: 8px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
   z-index: 30;
@@ -345,7 +345,7 @@
   margin-top: 24px;
   min-height: 48px;
   min-width: 200px;
-  background: var(--green);
+  background: var(--spirit);
   color: var(--bg);
   font-weight: 700;
   font-size: 16px;

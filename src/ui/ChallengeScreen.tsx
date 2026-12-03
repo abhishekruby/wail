@@ -89,7 +89,11 @@ export function ChallengeScreen({ kind, data, onResult }: ChallengeScreenProps) 
         <CatchPlay data={data as CatchData} onDone={handleDone} />
       )}
 
-
+      {state === 'result' && (
+        <div class={`challenge-result ${won ? 'won' : 'lost'}`}>
+          {won ? t.challengeWin : t.challengeLose}
+        </div>
+      )}
     </div>
   );
 }

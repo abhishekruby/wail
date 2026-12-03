@@ -97,11 +97,11 @@ export function HowItWorks({ navigate }: { navigate: (s: Screen) => void }) {
     const samplesPerPixel = Math.ceil(samples.length / width);
 
     // Clear with panel background
-    ctx.fillStyle = 'rgba(8, 11, 9, 0.82)';
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--panel').trim();
     ctx.fillRect(0, 0, width, height);
 
-    // Draw waveform using min/max per pixel column
-    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--green').trim();
+    // Draw waveform using min/max per pixel column - now with spirit color
+    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--spirit').trim();
     ctx.lineWidth = 1;
     ctx.beginPath();
 
@@ -197,11 +197,11 @@ export function HowItWorks({ navigate }: { navigate: (s: Screen) => void }) {
 
   return (
     <div class="dim">
-      <button class="btn small-btn skip" onClick={() => navigate('title')}>
+      <button class="btn small-btn skip outline" onClick={() => navigate('title')}>
         {t.skip}
       </button>
 
-      <div class="slide">
+      <div class="slide parchment-card">
         <div class="icon">{h(Icon, { size: 72 })}</div>
         <h2>{card.title}</h2>
         <p>{card.text}</p>
@@ -220,7 +220,7 @@ export function HowItWorks({ navigate }: { navigate: (s: Screen) => void }) {
               <>
                 <canvas
                   ref={canvasRef}
-                  class="waveform"
+                  class="waveform brass-framed"
                 />
 
                 <div class="frame-list">
@@ -268,7 +268,7 @@ export function HowItWorks({ navigate }: { navigate: (s: Screen) => void }) {
 
         <div class="row">
           {index > 0 && (
-            <button class="btn small-btn" onClick={() => setIndex(index - 1)}>
+            <button class="btn small-btn outline" onClick={() => setIndex(index - 1)}>
               {t.back}
             </button>
           )}

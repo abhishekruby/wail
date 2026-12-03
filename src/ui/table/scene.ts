@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { TableController, TableOptions, FigureState, OrbColor } from './types';
 import { createFallbackTable } from './fallback';
 import { createComposer } from './effects';
-import { createFlameTexture, createTableTexture, createSmokeTexture, radial } from './textures';
+import { createFlameTexture, createTableTexture, createSmokeTexture, radial, createAlphabetRingTexture } from './textures';
 import { shouldGoLowPower } from './frame-rate';
 import './table.css';
 
@@ -37,9 +37,9 @@ interface Arrow {
 }
 
 const COLORS: Record<OrbColor, THREE.Color> = {
-  green: new THREE.Color(0x7cff9e),
+  green: new THREE.Color(0xa8dcc8), // pale spirit light
   red: new THREE.Color(0xff5c5c),
-  gold: new THREE.Color(0xffb347),
+  gold: new THREE.Color(0xffb347), // warm candle gold
 };
 
 export function createTable(options: TableOptions): TableController {
@@ -65,8 +65,8 @@ export function createTable(options: TableOptions): TableController {
 
   // Scene
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x050605);
-  scene.fog = new THREE.Fog(0x050605, 8, 25);
+  scene.background = new THREE.Color(0x1a110b); // walnut --bg
+  scene.fog = new THREE.Fog(0x1a110b, 8, 25);
 
   // Camera
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 80);
@@ -89,9 +89,12 @@ export function createTable(options: TableOptions): TableController {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
 
+  // Initial size from container (root)
+  const rect = root.getBoundingClientRect();
+  renderer.setSize(rect.width, rect.height);
+
   // Composer
-  const { width, height } = canvas.getBoundingClientRect();
-  const { composer, bloom } = createComposer(renderer, scene, camera, width, height);
+  const { composer, bloom } = createComposer(renderer, scene, camera, rect.width, rect.height);
   let useComposer = true;
 
   // Table
@@ -105,6 +108,20 @@ export function createTable(options: TableOptions): TableController {
   table.position.y = 0.86;
   table.receiveShadow = true;
   scene.add(table);
+
+  // Alphabet ring overlay (Task 18)
+  const alphabetTex = createAlphabetRingTexture();
+  const alphabetGeo = new THREE.CylinderGeometry(2.4, 2.4, 0.01, 48);
+  const alphabetMat = new THREE.MeshBasicMaterial({
+    map: alphabetTex,
+    transparent: true,
+    opacity: 0.4,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const alphabetRing = new THREE.Mesh(alphabetGeo, alphabetMat);
+  alphabetRing.position.y = 0.94; // slightly above table surface
+  scene.add(alphabetRing);
 
   // Floor
   const floorGeo = new THREE.CircleGeometry(12, 48);
@@ -141,7 +158,7 @@ export function createTable(options: TableOptions): TableController {
 
     // Wax
     const waxGeo = new THREE.CylinderGeometry(0.055, 0.065, 0.3, 12);
-    const waxMat = new THREE.MeshStandardMaterial({ color: 0xfff4e0, roughness: 0.7 });
+    const waxMat = new THREE.MeshStandardMaterial({ color: 0xf1e4c6, roughness: 0.7 }); // ivory/cream
     const wax = new THREE.Mesh(waxGeo, waxMat);
     wax.position.y = 0.165;
     candleGroup.add(wax);
@@ -266,8 +283,8 @@ export function createTable(options: TableOptions): TableController {
 
   const orbGeo = new THREE.SphereGeometry(0.12, 24, 24);
   const orbMat = new THREE.MeshStandardMaterial({
-    color: 0x7cff9e,
-    emissive: 0x7cff9e,
+    color: 0xa8dcc8, // pale spirit
+    emissive: 0xa8dcc8,
     emissiveIntensity: 1.2,
     transparent: true,
     opacity: 0.75,
@@ -279,9 +296,9 @@ export function createTable(options: TableOptions): TableController {
   // Orb glow sprite
   const orbGlowMat = new THREE.SpriteMaterial({
     map: radial([
-      [0, 'rgba(124,255,158,0.6)'],
-      [0.4, 'rgba(124,255,158,0.3)'],
-      [1, 'rgba(124,255,158,0)'],
+      [0, 'rgba(168,220,200,0.6)'], // pale spirit
+      [0.4, 'rgba(168,220,200,0.3)'],
+      [1, 'rgba(168,220,200,0)'],
     ]),
     blending: THREE.AdditiveBlending,
     transparent: true,
@@ -291,13 +308,13 @@ export function createTable(options: TableOptions): TableController {
   orbGroup.add(orbGlow);
 
   // Orb light
-  const orbLight = new THREE.PointLight(0x7cff9e, 0.4, 3);
+  const orbLight = new THREE.PointLight(0xa8dcc8, 0.4, 3); // pale spirit
   orbGroup.add(orbLight);
 
   scene.add(orbGroup);
 
-  let orbColor = new THREE.Color(0x7cff9e);
-  let orbTarget = new THREE.Color(0x7cff9e);
+  let orbColor = new THREE.Color(0xa8dcc8);
+  let orbTarget = new THREE.Color(0xa8dcc8);
 
   // Dust particles
   const dustGeo = new THREE.BufferGeometry();
@@ -368,7 +385,7 @@ export function createTable(options: TableOptions): TableController {
   let portrait = false;
 
   const layout = (): void => {
-    const rect = canvas.getBoundingClientRect();
+    const rect = root.getBoundingClientRect();
     const w = rect.width;
     const h = rect.height;
     const aspect = w / h;
@@ -381,6 +398,7 @@ export function createTable(options: TableOptions): TableController {
 
     // Table scale (oval on portrait)
     table.scale.set(portrait ? 0.6 : 1, 1, 1);
+    alphabetRing.scale.set(portrait ? 0.6 : 1, 1, 1);
 
     // Reposition candles and figures
     for (let i = 0; i < players; i++) {
@@ -414,6 +432,7 @@ export function createTable(options: TableOptions): TableController {
 
     dollyStart = performance.now();
 
+    // Always set CSS size to match container, updateStyle=true (default)
     renderer!.setSize(w, h);
     composer.setSize(w, h);
     bloom.resolution.set(w / 2, h / 2);
@@ -449,6 +468,11 @@ export function createTable(options: TableOptions): TableController {
     if (!lowPowerTriggered && shouldGoLowPower(frameTimes)) {
       lowPowerTriggered = true;
       useComposer = false;
+
+      // Reduce drawing buffer resolution (keep CSS size)
+      const rect = root.getBoundingClientRect();
+      renderer!.setPixelRatio(0.5);
+      renderer!.setSize(rect.width, rect.height, false); // updateStyle=false
 
       // Reduce dust
       dustCount = Math.floor(DUST * 0.25);
@@ -607,7 +631,7 @@ export function createTable(options: TableOptions): TableController {
     }
 
     // Update name tags
-    const rect = canvas.getBoundingClientRect();
+    const rect = root.getBoundingClientRect();
     const topLimit = 112;
     const margin = 8;
 
@@ -655,16 +679,17 @@ export function createTable(options: TableOptions): TableController {
     }
 
     // Update vote arrows
+    const rootRect = root.getBoundingClientRect();
     for (const arrow of arrows) {
       const fromTag = tags[arrow.from]!;
       const toTag = tags[arrow.to]!;
       const fromRect = fromTag.getBoundingClientRect();
       const toRect = toTag.getBoundingClientRect();
 
-      const x1 = fromRect.left + fromRect.width / 2 - rect.left;
-      const y1 = fromRect.top + fromRect.height / 2 - rect.top;
-      const x2 = toRect.left + toRect.width / 2 - rect.left;
-      const y2 = toRect.top + toRect.height / 2 - rect.top;
+      const x1 = fromRect.left + fromRect.width / 2 - rootRect.left;
+      const y1 = fromRect.top + fromRect.height / 2 - rootRect.top;
+      const x2 = toRect.left + toRect.width / 2 - rootRect.left;
+      const y2 = toRect.top + toRect.height / 2 - rootRect.top;
 
       const dx = x2 - x1;
       const dy = y2 - y1;

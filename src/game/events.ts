@@ -1,6 +1,42 @@
 import type { Event, RNG } from './types.js';
 
 /**
+ * Map a night number to a forced event for round 1 (R48).
+ *
+ * Rules:
+ * - Night 1: no event (null)
+ * - Night 2: blackout
+ * - Night 3: double
+ * - Night 4: silence
+ * - Night 5+: random via pickEvent
+ *
+ * @param night - night number (1-based)
+ * @param round - current round number (1-based)
+ * @param previousEvent - the event from the previous round (if any)
+ * @param rng - injected RNG function returning [0, 1)
+ * @returns An event or null
+ */
+export function nightToEvent(
+  night: number,
+  round: number,
+  previousEvent: Event | null,
+  rng: RNG
+): Event | null {
+  if (night === 1) {
+    return null;
+  } else if (night === 2) {
+    return 'blackout';
+  } else if (night === 3) {
+    return 'double';
+  } else if (night === 4) {
+    return 'silence';
+  } else {
+    // Night 5+: use pickEvent for random
+    return pickEvent(round, previousEvent, rng);
+  }
+}
+
+/**
  * Pick a random event for a round (R31).
  *
  * Rules:

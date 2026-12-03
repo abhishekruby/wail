@@ -168,7 +168,7 @@ export const hi: Strings = {
   hushSubtitle: "जब भूत बोले तो चुप रहो",
   curseSubtitle: "तुमने भूत की आवाज़ पर शाप डाला। पास वाले सुराग खो गए।", // FR9.3
   curseBtnLabel: "शाप",
-  hushMessageComplete: "संदेश पूरा। CRC-32 ✓", // FR11.4
+  hushMessageComplete: "संदेश पूरा है · CRC-32 ✓", // FR11.4
   hushOpeningBox: "तुम्हारा बंद डिब्बा खुल रहा है…", // FR11.4
   
   // FR12.5: Sealed boxes display
@@ -304,4 +304,23 @@ export const hi: Strings = {
   imHumanLookAt: (name: string) => `मैं इंसान हूँ! ${name} को देखो।`,
   myClue: (clueText: string) => `मेरा सुराग: ${clueText}`,
   clueSameAnd: "और",
+
+  // Task 9: Replay hooks strings
+  nearMissTied: (name: string) => `${name} को सबसे ज़्यादा वोट मिले पर बच गए।`,
+  nearMissOneVote: (name: string) => `${name} को बाहर किए गए खिलाड़ी से एक वोट कम मिला।`,
+  nearMissSawThrough: (name: string) => `तुमने ${name} को पहचान लिया, पर बाकियों ने नहीं।`,
+  nearMissFooled: (name: string) => `तुम बेवकूफ़ बने। ${name} प्रेतग्रस्त था।`,
+  ghostScoreLine: (humanWins: number, ghostWins: number, streak: number) =>
+    streak > 0
+      ? `इंसान ${humanWins} · भूत ${ghostWins} · लकीर ${streak}`
+      : `इंसान ${humanWins} · भूत ${ghostWins}`,
+  eventAnnouncedBlackout: "मोमबत्तियाँ बुझ गईं। इस राउंड में कोई सुराग नहीं।",
+  eventAnnouncedDouble: "भूत दो बार बोलता है। इस राउंड में दो सुराग।",
+  eventAnnouncedSilence: "भूत चुप है। नए सुरागों के बिना बात करो।",
+  nextNightButton: "अगली रात",
+  rankSkeptic: "संदेही",
+  rankSeeker: "खोजी",
+  rankMedium: "माध्यम",
+  rankSpiritReader: "आत्मा-पाठक",
+  rankExorcist: "भूत-निकाल",
 };
