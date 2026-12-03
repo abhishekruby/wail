@@ -54,13 +54,42 @@
   opacity: 1;
 }
 
+.tags button.tappable {
+  border-color: var(--candle);
+  animation: tag-pulse 1.2s ease-in-out infinite;
+  min-height: 52px;
+}
+
+@keyframes tag-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(255, 179, 71, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 12px 4px rgba(255, 179, 71, 0.4);
+  }
+}
+
+.tags button.dimmed {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .tags button:hover {
   background: rgba(8, 11, 9, 0.95);
   transform: translateX(-50%) scale(1.05);
 }
 
+.tags button.dimmed:hover {
+  transform: translateX(-50%);
+  background: var(--panel);
+}
+
 .tags button:active {
   transform: translateX(-50%) scale(0.97);
+}
+
+.tags button.dimmed:active {
+  transform: translateX(-50%);
 }
 
 .tags button:focus-visible {
@@ -88,6 +117,17 @@
   to {
     border-color: var(--candle);
     box-shadow: 0 0 12px var(--candle);
+  }
+}
+
+/* Calm mode: no pulse */
+body.calm .tags button.tappable {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tags button.tappable {
+    animation: none;
   }
 }
 

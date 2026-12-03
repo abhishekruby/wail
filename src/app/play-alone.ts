@@ -401,6 +401,16 @@ export class PlayAloneController {
   }
 
   /**
+   * Abstain from voting (timeout). Resolves with -1 so bots decide alone.
+   */
+  abstain(): void {
+    if (this.resolveVote) {
+      this.resolveVote(-1);
+      this.resolveVote = undefined;
+    }
+  }
+
+  /**
    * Skip to vote phase early.
    */
   skipToVote(): void {
@@ -954,13 +964,14 @@ export class PlayAloneController {
       
       if (this.disposed) return 0;
 
-      // Validate human vote: must be alive, not self, not banished.
-      if (alive.has(humanVote) && humanVote !== 0 && !this.state.banished.has(humanVote)) {
+      // Validate human vote: must be alive, not self, not banished. -1 means abstain (timeout).
+      if (humanVote !== -1 && alive.has(humanVote) && humanVote !== 0 && !this.state.banished.has(humanVote)) {
         this.emit('vote-cast', { from: 0, to: humanVote });
         votes.set(humanVote, (votes.get(humanVote) ?? 0) + 1);
         await this.wait(500);
         if (this.disposed) return 0;
       }
+      // If humanVote === -1, human abstained (timeout), so no vote is cast.
     }
 
     // Bots vote.

@@ -609,6 +609,7 @@ export function createTable(options: TableOptions): TableController {
     // Update name tags
     const rect = canvas.getBoundingClientRect();
     const topLimit = 112;
+    const margin = 8;
 
     for (let i = 0; i < players; i++) {
       const seat = seats[i]!;
@@ -628,10 +629,15 @@ export function createTable(options: TableOptions): TableController {
       let x = (screenPos.x * 0.5 + 0.5) * rect.width;
       let y = (-screenPos.y * 0.5 + 0.5) * rect.height;
 
-      // Clamp to viewport
+      // Clamp to viewport with margin
       const tagRect = tags[i]!.getBoundingClientRect();
-      x = Math.max(tagRect.width / 2, Math.min(rect.width - tagRect.width / 2, x));
-      y = Math.max(topLimit, Math.min(rect.height - tagRect.height, y));
+      const minX = margin + tagRect.width / 2;
+      const maxX = rect.width - margin - tagRect.width / 2;
+      const minY = Math.max(topLimit, margin);
+      const maxY = rect.height - margin - tagRect.height;
+      
+      x = Math.max(minX, Math.min(maxX, x));
+      y = Math.max(minY, Math.min(maxY, y));
 
       tags[i]!.style.left = `${x}px`;
       tags[i]!.style.top = `${y}px`;

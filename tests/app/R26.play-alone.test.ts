@@ -724,4 +724,44 @@ describe('R26: Play alone integration', () => {
 
     controller.dispose(); // Safe to call again
   }, 60_000);
+
+  it('abstain() lets the round finish when human does not vote (vote timeout)', async () => {
+    const rng = seededRNG(333);
+    const controller = new PlayAloneController({
+      rng,
+      wait: () => Promise.resolve(),
+      fast: false,
+    });
+
+    autoAck(controller);
+
+    let voteStarted = false;
+    let humanAbstained = false;
+    let roundFinished = false;
+
+    controller.on('challenge-start', () => {
+      setTimeout(() => controller.submitChallenge(true), 10);
+    });
+
+    controller.on('vote-start', () => {
+      voteStarted = true;
+      // Call abstain instead of submitVote to simulate timeout
+      setTimeout(() => {
+        controller.abstain();
+        humanAbstained = true;
+      }, 10);
+    });
+
+    controller.on('reveal', () => {
+      roundFinished = true;
+    });
+
+    await controller.start();
+
+    expect(voteStarted).toBe(true);
+    expect(humanAbstained).toBe(true);
+    expect(roundFinished).toBe(true); // Round should still finish even if human abstained
+
+    controller.dispose();
+  }, 60_000);
 });

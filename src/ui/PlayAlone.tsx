@@ -80,6 +80,8 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
   const [frameStatus, setFrameStatus] = useState<boolean[]>([]); // Task 32-33 fix 1
   const [messageComplete, setMessageComplete] = useState(false); // Task 32-33 fix 1
   const [needsAudioWake, setNeedsAudioWake] = useState(false);
+  const [voteTimeRemaining, setVoteTimeRemaining] = useState(20); // Vote countdown
+  const voteTimerRef = useRef<number | null>(null);
 
   const controllerRef = useRef<PlayAloneController | null>(null);
   const tableRef = useRef<TableController | null>(null);
@@ -108,6 +110,33 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
       tableRef.current?.showTags();
     }
   }, [phase, hushActive]);
+
+  // Apply tappable/dimmed classes to tags during vote phase
+  useEffect(() => {
+    if (phase === 'vote' && picking === 'vote') {
+      // Tappable: alive, not you, not banished
+      // Dimmed: you or banished
+      for (let i = 0; i < 5; i++) {
+        const btn = document.querySelector(`.tags button:nth-child(${i + 1})`) as HTMLButtonElement | null;
+        if (!btn) continue;
+
+        btn.classList.remove('tappable', 'dimmed');
+
+        if (i === 0 || banished.has(i)) {
+          btn.classList.add('dimmed');
+        } else {
+          btn.classList.add('tappable');
+        }
+      }
+    } else {
+      // Clear classes when not voting
+      for (let i = 0; i < 5; i++) {
+        const btn = document.querySelector(`.tags button:nth-child(${i + 1})`) as HTMLButtonElement | null;
+        if (!btn) continue;
+        btn.classList.remove('tappable', 'dimmed');
+      }
+    }
+  }, [phase, picking, banished]);
 
   // onTagTap handler ref (fix bug 2)
   const onTagTapRef = useRef<((seat: number) => void) | null>(null);
@@ -377,6 +406,34 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
         if (!live.banished.has(0)) {
           setPicking('vote');
           showStatus(t.tapNameToVote);
+          
+          // Start 20-second countdown
+          setVoteTimeRemaining(20);
+          
+          // Clear any existing timer
+          if (voteTimerRef.current) {
+            clearInterval(voteTimerRef.current);
+          }
+          
+          // Countdown every second
+          voteTimerRef.current = window.setInterval(() => {
+            setVoteTimeRemaining((prev) => {
+              if (prev <= 1) {
+                // Timeout: abstain
+                if (voteTimerRef.current) {
+                  clearInterval(voteTimerRef.current);
+                  voteTimerRef.current = null;
+                }
+                // Call abstain method
+                if (controllerRef.current) {
+                  controllerRef.current.abstain();
+                }
+                setPicking(null);
+                return 0;
+              }
+              return prev - 1;
+            });
+          }, 1000);
         }
       });
 
@@ -422,6 +479,9 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
       if (tableRef.current) {
         tableRef.current.dispose();
       }
+      if (voteTimerRef.current) {
+        clearInterval(voteTimerRef.current);
+      }
     };
   }, []);
 
@@ -457,6 +517,12 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
         if (seat !== 0 && !live.banished.has(seat)) {
           controllerRef.current.submitVote(seat);
           setPicking(null);
+          
+          // Clear vote timer
+          if (voteTimerRef.current) {
+            clearInterval(voteTimerRef.current);
+            voteTimerRef.current = null;
+          }
         }
       }
     };
@@ -567,6 +633,11 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
             <Chat />
             {phase === 'talk' && alive && (
               <div class="timer-bar" ref={talkTimerRef} />
+            )}
+            {phase === 'vote' && alive && picking === 'vote' && (
+              <div class="vote-countdown-bar">
+                <div class="vote-countdown-fill" style={{ width: `${(voteTimeRemaining / 20) * 100}%` }} />
+              </div>
             )}
             {alive && (
               <Actions
@@ -679,10 +750,30 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
         />
       )}
 
-      {picking === 'vote' && phase === 'vote' && (
-        <div class="pick-overlay">
-          <div class="pick-hint">{t.sayVoteNow}</div>
-        </div>
+      {/* Vote phase UI */}
+      {phase === 'vote' && picking === 'vote' && alive && (
+        <>
+          <div class="vote-hint-banner">{t.tapNameToVote}</div>
+          <div class="vote-bar">
+            {names.map((name, i) => {
+              if (i === 0 || banished.has(i)) return null;
+              return (
+                <button
+                  key={i}
+                  class="vote-btn"
+                  onClick={() => {
+                    if (controllerRef.current) {
+                      controllerRef.current.submitVote(i);
+                      setPicking(null);
+                    }
+                  }}
+                >
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+        </>
       )}
     </>
   );
