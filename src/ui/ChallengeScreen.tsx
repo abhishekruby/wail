@@ -199,7 +199,8 @@ function SongPlay({ data, onDone, onProgress }: { data: SongData; onDone: (won: 
   const [input, setInput] = useState<number[]>([]);
   const [playing, setPlaying] = useState(false);
   const [currentShow, setCurrentShow] = useState(-1);
-  const timeoutRef = useRef<number>(0);
+  const inputRef = useRef<number[]>([]);
+  const finishedRef = useRef(false);
   
   const settings = loadSettings(
     (k) => localStorage.getItem(k),
@@ -210,6 +211,34 @@ function SongPlay({ data, onDone, onProgress }: { data: SongData; onDone: (won: 
   const runes = [MoonIcon, StarIcon, SunIcon, SparkleIcon];
   const runeNames = ['moon', 'star', 'sun', 'sparkle'];
   const freqs = [330, 440, 554, 659]; // E4, A4, C#5, E5
+
+  // Keep inputRef in sync
+  useEffect(() => {
+    inputRef.current = input;
+  }, [input]);
+
+  // 9-second timeout when play phase starts
+  useEffect(() => {
+    if (phase !== 'play' || finishedRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      if (finishedRef.current) return;
+      finishedRef.current = true;
+
+      const currentInput = inputRef.current;
+      if (currentInput.length < data.sequence.length) {
+        // Near-miss: count how many were correct
+        let correct = 0;
+        for (let i = 0; i < currentInput.length; i++) {
+          if (data.sequence[i] === currentInput[i]) correct++;
+        }
+        const nearMiss = correct > 0 ? t.ritualNearMissSong(correct, data.sequence.length) : undefined;
+        onDone(false, nearMiss);
+      }
+    }, 9000);
+
+    return () => clearTimeout(timer);
+  }, [phase, data.sequence, t]);
 
   useEffect(() => {
     playSequence();
@@ -231,24 +260,11 @@ function SongPlay({ data, onDone, onProgress }: { data: SongData; onDone: (won: 
     
     setPlaying(false);
     setPhase('play');
-    onProgress(`${input.length} / ${data.sequence.length}`);
-
-    // Start 9-second timeout
-    timeoutRef.current = window.setTimeout(() => {
-      if (input.length < data.sequence.length) {
-        // Near-miss: count how many were correct
-        let correct = 0;
-        for (let i = 0; i < input.length; i++) {
-          if (data.sequence[i] === input[i]) correct++;
-        }
-        const nearMiss = correct > 0 ? t.ritualNearMissSong(correct, data.sequence.length) : undefined;
-        onDone(false, nearMiss);
-      }
-    }, 9000);
+    onProgress(`0 / ${data.sequence.length}`);
   };
 
   const handleTap = (idx: number) => {
-    if (phase !== 'play' || playing) return;
+    if (phase !== 'play' || playing || finishedRef.current) return;
 
     tone(freqs[idx]!, 200);
     vibrate([30]);
@@ -258,17 +274,20 @@ function SongPlay({ data, onDone, onProgress }: { data: SongData; onDone: (won: 
 
     // Check if correct so far
     if (data.sequence[newInput.length - 1] !== idx) {
+      if (finishedRef.current) return;
+      finishedRef.current = true;
+
       // Near-miss: count how many were correct before this mistake
       const correct = newInput.length - 1; // all before this one were correct
       const nearMiss = correct > 0 ? t.ritualNearMissSong(correct, data.sequence.length) : undefined;
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
       onDone(false, nearMiss);
       return;
     }
 
     // Check if complete
     if (newInput.length === data.sequence.length) {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      if (finishedRef.current) return;
+      finishedRef.current = true;
       vibrate([200]);
       onDone(true);
     }
@@ -365,12 +384,26 @@ function KnocksPlay({ data, onDone, onProgress }: { data: KnocksData; onDone: (w
   const [choices, setChoices] = useState<number[]>([]);
   const [knocking, setKnocking] = useState(false);
   const doorRef = useRef<HTMLDivElement>(null);
+  const finishedRef = useRef(false);
   
   const settings = loadSettings(
     (k) => localStorage.getItem(k),
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
   const calm = settings.calm;
+
+  // 12s timeout after knocks end
+  useEffect(() => {
+    if (playing || finishedRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      if (finishedRef.current) return;
+      finishedRef.current = true;
+      onDone(false); // Lost by timeout
+    }, 12000);
+
+    return () => clearTimeout(timer);
+  }, [playing]);
 
   useEffect(() => {
     playKnocks();
@@ -404,6 +437,8 @@ function KnocksPlay({ data, onDone, onProgress }: { data: KnocksData; onDone: (w
   };
 
   const handleChoice = (n: number) => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
     onDone(n === data.count);
   };
 
@@ -446,8 +481,9 @@ function SpellPlay({ data, night, onDone, onProgress }: { data: SpellData; night
   const [currentShow, setCurrentShow] = useState(0);
   const [input, setInput] = useState<number[]>([]);
   const [glowing, setGlowing] = useState<Set<number>>(new Set());
-  const timeoutRef = useRef<number>(0);
   const boardRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<number[]>([]);
+  const finishedRef = useRef(false);
   
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   const settings = loadSettings(
@@ -472,21 +508,36 @@ function SpellPlay({ data, night, onDone, onProgress }: { data: SpellData; night
     return { x, y };
   };
   
+  // Keep inputRef in sync
+  useEffect(() => {
+    inputRef.current = input;
+  }, [input]);
+
+  // 10s timeout when input phase starts
+  useEffect(() => {
+    if (phase !== 'input' || finishedRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      if (finishedRef.current) return;
+      finishedRef.current = true;
+
+      const currentInput = inputRef.current;
+      if (currentInput.length < data.letters.length) {
+        const correct = currentInput.filter((v, i) => v === data.letters[i]).length;
+        const nearMiss = correct > 0 ? t.ritualNearMissSpell(correct, data.letters.length) : undefined;
+        onDone(false, nearMiss);
+      }
+    }, 10000);
+
+    return () => clearTimeout(timer);
+  }, [phase, data.letters, t]);
+  
   useEffect(() => {
     if (phase === 'show') {
       const showNext = (idx: number) => {
         if (idx >= data.letters.length) {
           setPhase('input');
           onProgress('Your turn');
-          
-          // 10s timeout for input
-          timeoutRef.current = window.setTimeout(() => {
-            if (input.length < data.letters.length) {
-              const correct = input.filter((v, i) => v === data.letters[i]).length;
-              const nearMiss = correct > 0 ? t.ritualNearMissSpell(correct, data.letters.length) : undefined;
-              onDone(false, nearMiss);
-            }
-          }, 10000);
           return;
         }
         
@@ -507,20 +558,16 @@ function SpellPlay({ data, night, onDone, onProgress }: { data: SpellData; night
       onProgress('Watch the planchette');
       showNext(0);
     }
-    
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    };
-  }, [phase, calm, data.letters.length]);
+  }, [phase, calm, data.letters]);
   
   useEffect(() => {
     if (phase === 'input') {
       onProgress(`${input.length} / ${data.letters.length}`);
     }
-  }, [input.length, phase]);
+  }, [input.length, phase, data.letters.length]);
   
   const handleTap = (idx: number, e: MouseEvent | TouchEvent) => {
-    if (phase !== 'input') return;
+    if (phase !== 'input' || finishedRef.current) return;
     
     e.preventDefault();
     e.stopPropagation();
@@ -544,9 +591,11 @@ function SpellPlay({ data, night, onDone, onProgress }: { data: SpellData; night
     
     // Check if correct
     if (data.letters[newInput.length - 1] !== idx) {
+      if (finishedRef.current) return;
+      finishedRef.current = true;
+
       const correct = newInput.length - 1;
       const nearMiss = correct > 0 ? t.ritualNearMissSpell(correct, data.letters.length) : undefined;
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
       
       // Shake board (calm mode off)
       if (!calm && boardRef.current) {
@@ -566,7 +615,8 @@ function SpellPlay({ data, night, onDone, onProgress }: { data: SpellData; night
     
     // Check if complete
     if (newInput.length === data.letters.length) {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      if (finishedRef.current) return;
+      finishedRef.current = true;
       vibrate([200]);
       onDone(true);
     }
@@ -662,15 +712,38 @@ function FlamePlay({ data, night, onDone, onProgress }: { data: FlameData; night
   const startTimeRef = useRef<number>(0);
   const lastUpdateRef = useRef<number>(Date.now());
   const startPosRef = useRef({ x: 40 + Math.random() * 20, y: 40 + Math.random() * 20 });
-  const timeoutRef = useRef<number>(0);
   const pointerPosRef = useRef<{ x: number; y: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const onTimeMsRef = useRef(0);
+  const finishedRef = useRef(false);
   
   const settings = loadSettings(
     (k) => localStorage.getItem(k),
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
   const calm = settings.calm;
+  
+  // Keep onTimeMsRef in sync
+  useEffect(() => {
+    onTimeMsRef.current = onTimeMs;
+  }, [onTimeMs]);
+
+  // 10s timeout
+  useEffect(() => {
+    if (finishedRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      if (finishedRef.current) return;
+      finishedRef.current = true;
+
+      const currentOnTimeMs = onTimeMsRef.current;
+      const seconds = Math.floor(currentOnTimeMs / 1000);
+      const nearMiss = seconds >= 4 ? t.ritualNearMissFlame(seconds) : undefined;
+      onDone(currentOnTimeMs >= 4800, nearMiss);
+    }, 10000);
+
+    return () => clearTimeout(timer);
+  }, [t]);
   
   useEffect(() => {
     let frame: number;
@@ -736,29 +809,21 @@ function FlamePlay({ data, night, onDone, onProgress }: { data: FlameData; night
     frame = requestAnimationFrame(update);
     if (!calm) scheduleGust();
     
-    // 10s timeout
-    timeoutRef.current = window.setTimeout(() => {
-      const seconds = Math.floor(onTimeMs / 1000);
-      const nearMiss = seconds >= 4 ? t.ritualNearMissFlame(seconds) : undefined;
-      onDone(onTimeMs >= 4800, nearMiss);
-    }, 10000);
-    
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(gustTimer);
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
-  }, [data.gusts, calm]);
+  }, [data.gusts, calm, holding, targetPos]);
   
   // Update progress display
   useEffect(() => {
     onProgress(`${(onTimeMs / 1000).toFixed(1)}s / 5.0s`);
-  }, [onTimeMs]);
+  }, [onTimeMs, onProgress]);
   
   // Check win condition
   useEffect(() => {
-    if (onTimeMs >= 5000) {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    if (onTimeMs >= 5000 && !finishedRef.current) {
+      finishedRef.current = true;
       vibrate([200]);
       onDone(true);
     }
@@ -844,8 +909,9 @@ function SigilPlay({ data, night, onDone, onProgress }: { data: SigilData; night
   const [opacity, setOpacity] = useState(1.0);
   const [started, setStarted] = useState(false);
   const startTimeRef = useRef<number>(0);
-  const timeoutRef = useRef<number>(0);
   const svgRef = useRef<SVGSVGElement>(null);
+  const tracedRef = useRef<Array<{ x: number; y: number }>>([]);
+  const finishedRef = useRef(false);
   
   const settings = loadSettings(
     (k) => localStorage.getItem(k),
@@ -853,48 +919,59 @@ function SigilPlay({ data, night, onDone, onProgress }: { data: SigilData; night
   );
   const calm = settings.calm;
   
+  // Keep tracedRef in sync
+  useEffect(() => {
+    tracedRef.current = traced;
+  }, [traced]);
+
   useEffect(() => {
     // Initial hint in feedback line
     onProgress(t.ritualSigilHint || 'Trace from brass to light');
-  }, []);
+  }, [t, onProgress]);
   
+  // 7s timeout on mount (play phase begins)
+  useEffect(() => {
+    if (finishedRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      if (finishedRef.current) return;
+      finishedRef.current = true;
+
+      const currentTraced = tracedRef.current;
+      const percent = checkSigil(currentTraced, data);
+      const won = percent >= 85;
+      const nearMiss = percent >= 70 && percent < 85 ? t.ritualNearMissSigil(percent) : undefined;
+      onDone(won, nearMiss);
+    }, 7000);
+
+    return () => clearTimeout(timer);
+  }, [data, t]);
+  
+  // Fade and progress loop on mount (not gated on started)
   useEffect(() => {
     let frame: number;
     
     const update = () => {
-      if (!started) return;
-      
       const elapsed = (Date.now() - startTimeRef.current) / 1000;
       const newOpacity = Math.max(0, 1.0 - elapsed / 7);
       setOpacity(newOpacity);
       
       // Update progress with time remaining
-      const percent = checkSigil(traced, data);
+      const percent = checkSigil(tracedRef.current, data);
       onProgress(`Traced ${percent}% · ${Math.max(0, Math.floor(7 - elapsed))}s`);
       
-      if (elapsed < 7) {
+      if (elapsed < 7 && !finishedRef.current) {
         frame = requestAnimationFrame(update);
       }
     };
     
-    if (started) {
-      startTimeRef.current = Date.now();
-      frame = requestAnimationFrame(update);
-      
-      // 7s timeout
-      timeoutRef.current = window.setTimeout(() => {
-        const percent = checkSigil(traced, data);
-        const won = percent >= 85;
-        const nearMiss = percent >= 70 && percent < 85 ? t.ritualNearMissSigil(percent) : undefined;
-        onDone(won, nearMiss);
-      }, 7000);
-    }
+    startTimeRef.current = Date.now();
+    frame = requestAnimationFrame(update);
     
     return () => {
       if (frame) cancelAnimationFrame(frame);
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
-  }, [started]);
+  }, [data, onProgress]);
   
   const handlePointerDown = (e: PointerEvent) => {
     if (!started) setStarted(true);
@@ -930,17 +1007,17 @@ function SigilPlay({ data, night, onDone, onProgress }: { data: SigilData; night
         setStarted(true);
       }
     }
-  }, [traced, started]);
+  }, [traced, started, data.path]);
   
   // Auto-complete if reached end marker
   useEffect(() => {
-    if (started && traced.length > 0 && data.path.length > 0) {
+    if (started && traced.length > 0 && data.path.length > 0 && !finishedRef.current) {
       const end = data.path[data.path.length - 1]!;
       const last = traced[traced.length - 1]!;
       const dist = Math.hypot(last.x - end.x, last.y - end.y);
       
       if (dist <= 0.05) { // reached end
-        if (timeoutRef.current) clearTimeout(timeoutRef.current);
+        finishedRef.current = true;
         
         const percent = checkSigil(traced, data);
         const won = percent >= 85;
@@ -950,7 +1027,7 @@ function SigilPlay({ data, night, onDone, onProgress }: { data: SigilData; night
         onDone(won, nearMiss);
       }
     }
-  }, [traced, started]);
+  }, [traced, started, data, t]);
   
   return (
     <div 
@@ -1067,8 +1144,8 @@ function LyingCandlePlay({ data, night, onDone, onProgress }: { data: LyingCandl
   const [tapped, setTapped] = useState<number | null>(null);
   const [result, setResult] = useState<'won' | 'lost' | null>(null);
   const [candleStates, setCandleStates] = useState<boolean[]>(Array(data.count).fill(true)); // true = lit
-  const timeoutRef = useRef<number>(0);
   const flickerTimersRef = useRef<number[]>([]);
+  const finishedRef = useRef(false);
   
   const settings = loadSettings(
     (k) => localStorage.getItem(k),
@@ -1076,6 +1153,23 @@ function LyingCandlePlay({ data, night, onDone, onProgress }: { data: LyingCandl
   );
   const calm = settings.calm;
   
+  // 8s timeout when answer phase starts
+  useEffect(() => {
+    if (phase !== 'answer' || finishedRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      if (finishedRef.current || tapped !== null) return;
+      finishedRef.current = true;
+      
+      flickerTimersRef.current.forEach(clearTimeout);
+      setCandleStates(Array(data.count).fill(true)); // All lit
+      setResult('lost');
+      setTimeout(() => onDone(false), 800);
+    }, 8000);
+
+    return () => clearTimeout(timer);
+  }, [phase, tapped, data.count]);
+
   useEffect(() => {
     // Watch phase: 4 seconds
     onProgress('Watch the rhythm…');
@@ -1124,31 +1218,20 @@ function LyingCandlePlay({ data, night, onDone, onProgress }: { data: LyingCandl
     const watchTimer = window.setTimeout(() => {
       setPhase('answer');
       onProgress('Which candle lies?');
-      
-      // 8s timeout for answer phase
-      timeoutRef.current = window.setTimeout(() => {
-        if (tapped === null) {
-          flickerTimersRef.current.forEach(clearTimeout);
-          setCandleStates(Array(data.count).fill(true)); // All lit
-          setResult('lost');
-          setTimeout(() => onDone(false), 800);
-        }
-      }, 8000);
     }, 4000);
     
     return () => {
       clearTimeout(watchTimer);
       flickerTimersRef.current.forEach(clearTimeout);
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
-  }, [data.count, data.liar, calm]);
+  }, [data.count, data.liar, calm, tapped, onProgress]);
   
   const handleTap = (idx: number) => {
-    if (phase !== 'answer' || tapped !== null) return;
+    if (phase !== 'answer' || tapped !== null || finishedRef.current) return;
     
+    finishedRef.current = true;
     setTapped(idx);
     flickerTimersRef.current.forEach(clearTimeout);
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
     
     const won = idx === data.liar;
     setResult(won ? 'won' : 'lost');
@@ -1253,17 +1336,47 @@ function WispsPlay({ data, night, onDone, onProgress }: { data: WispsData; night
     vy: number;
     tapped: boolean;
   }>>([]);
-  const [ended, setEnded] = useState(false);
   const frameRef = useRef<number>(0);
-  const timeoutRef = useRef<number>(0);
   const spawnedRef = useRef(0);
   const nextSpawnRef = useRef(Date.now() + 400 + Math.random() * 400);
+  const paleTappedRef = useRef(0);
+  const redTappedRef = useRef(0);
+  const finishedRef = useRef(false);
   
   const settings = loadSettings(
     (k) => localStorage.getItem(k),
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
   const calm = settings.calm;
+  
+  // Keep refs in sync
+  useEffect(() => {
+    paleTappedRef.current = paleTapped;
+  }, [paleTapped]);
+
+  useEffect(() => {
+    redTappedRef.current = redTapped;
+  }, [redTapped]);
+
+  // 8s timeout
+  useEffect(() => {
+    if (finishedRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      if (finishedRef.current) return;
+      finishedRef.current = true;
+
+      const currentPale = paleTappedRef.current;
+      const currentRed = redTappedRef.current;
+      const won = currentPale >= data.pale && currentRed === 0;
+      const nearMiss = currentPale >= data.pale - 1 || currentRed > 0 
+        ? t.ritualNearMissWisps(currentPale, data.pale, currentRed) 
+        : undefined;
+      onDone(won, nearMiss);
+    }, 8000);
+
+    return () => clearTimeout(timer);
+  }, [data.pale, t]);
   
   useEffect(() => {
     // Spawn and move wisps
@@ -1330,44 +1443,34 @@ function WispsPlay({ data, night, onDone, onProgress }: { data: WispsData; night
         );
       }
       
-      if (!ended) {
+      if (!finishedRef.current) {
         frameRef.current = requestAnimationFrame(update);
       }
     };
     
     frameRef.current = requestAnimationFrame(update);
     
-    // 8s timeout
-    timeoutRef.current = window.setTimeout(() => {
-      setEnded(true);
-      const won = paleTapped >= data.pale && redTapped === 0;
-      const nearMiss = paleTapped >= data.pale - 1 || redTapped > 0 
-        ? t.ritualNearMissWisps(paleTapped, data.pale, redTapped) 
-        : undefined;
-      onDone(won, nearMiss);
-    }, 8000);
-    
     return () => {
       if (frameRef.current) cancelAnimationFrame(frameRef.current);
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
-  }, [data.pale, data.red, ended, calm]);
+  }, [data.pale, data.red, calm]);
   
   useEffect(() => {
     onProgress(`${paleTapped} / ${data.pale}`);
-  }, [paleTapped, data.pale]);
+  }, [paleTapped, data.pale, onProgress]);
   
   const handleTap = (id: number, isPale: boolean) => {
+    if (finishedRef.current) return;
+
     setWisps((prev) => prev.map((w) => (w.id === id ? { ...w, tapped: true } : w)));
     
     if (isPale) {
       setPaleTapped((prev) => {
         const next = prev + 1;
         // Check win condition
-        if (next >= data.pale && redTapped === 0) {
-          setEnded(true);
+        if (next >= data.pale && redTappedRef.current === 0 && !finishedRef.current) {
+          finishedRef.current = true;
           if (frameRef.current) cancelAnimationFrame(frameRef.current);
-          if (timeoutRef.current) clearTimeout(timeoutRef.current);
           vibrate([200]);
           onDone(true);
         }
@@ -1377,12 +1480,11 @@ function WispsPlay({ data, night, onDone, onProgress }: { data: WispsData; night
       vibrate([20]);
     } else {
       setRedTapped((prev) => prev + 1);
-      setEnded(true);
+      finishedRef.current = true;
       if (frameRef.current) cancelAnimationFrame(frameRef.current);
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
       vibrate([100]);
       // Instant fail
-      const nearMiss = t.ritualNearMissWisps(paleTapped, data.pale, 1);
+      const nearMiss = t.ritualNearMissWisps(paleTappedRef.current, data.pale, 1);
       onDone(false, nearMiss);
     }
   };

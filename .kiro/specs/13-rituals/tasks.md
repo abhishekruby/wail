@@ -1027,3 +1027,27 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 - Trace the Sigil: hint in feedback line (not covering sigil), percentage and time shown while tracing.
 
 **Tests:** Manual check at 390×844: all three rituals match design intent, no overlapping text, clear visual targets.
+
+---
+
+### [x] F7. Fix ritual timeout bug (Part F bug fix)
+
+**Bug:** A ritual can hang forever if the player does not tap. Cause: phase-change effects clear pending timeouts; timeout callbacks read stale closures.
+
+**Fix:** Each ritual uses a dedicated effect for its time-limit timer that starts when the timed phase begins and clears only on unmount or when finished. Use a `finishedRef` to ensure `onDone` is called exactly once. Read latest player input through refs, not closure state. Never clear a pending step's timer from a different effect's cleanup.
+
+**Files:** `src/ui/ChallengeScreen.tsx`
+
+**Changes:**
+
+- **SpellPlay:** 10s timeout after show phase ends. Dedicated effect watches `phase === 'input'`, starts timer, reads `inputRef.current` on timeout, uses `finishedRef` guard.
+- **FlamePlay:** 10s timeout from start. Dedicated effect starts timer once, reads `onTimeMsRef.current` on timeout, uses `finishedRef` guard.
+- **SigilPlay:** 7s timeout after tracing starts. Dedicated effect watches `started`, starts timer, reads `tracedRef.current` on timeout, uses `finishedRef` guard.
+- **LyingCandlePlay:** 8s timeout after watch phase ends. Dedicated effect watches `phase === 'answer'`, starts timer, uses `finishedRef` guard.
+- **KnocksPlay:** 12s timeout after knocks end. Dedicated effect watches `!playing`, starts timer, uses `finishedRef` guard.
+- **SongPlay:** 9s timeout after play phase starts. Dedicated effect watches `phase === 'play'`, starts timer, reads `inputRef.current` on timeout, uses `finishedRef` guard.
+- **WispsPlay:** 8s timeout from start. Dedicated effect starts timer once, reads `paleTappedRef` and `redTappedRef` on timeout, uses `finishedRef` guard.
+
+**Acceptance:** Every ritual ends by its time limit no matter what the player does. Timeout callbacks use the real current state (via refs). `onDone` is called exactly once per ritual.
+
+**Tests:** Manual check: start each ritual, do nothing, see it end after the correct timeout with the correct near-miss line.
