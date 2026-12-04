@@ -203,6 +203,7 @@ export const hi: Strings = {
   sealedBoxOnlyName: (name: string) => `सिर्फ़ ${name} का फ़ोन इसे खोल सकता है`,
   sealedBoxYourClue: "तुम्हारा सुराग: [देखने के लिए दबाएँ रखें]",
 
+  revealYouWere: "तुम…",
   revealHuman: "इंसान",
   revealPossessed: "प्रेतग्रस्त",
 

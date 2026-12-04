@@ -169,6 +169,7 @@ export interface Strings {
   sealedBoxOnlyName: (name: string) => string;
   sealedBoxYourClue: string;
 
+  revealYouWere: string;
   revealHuman: string;
   revealPossessed: string;
 
@@ -485,6 +486,7 @@ export const en: Strings = {
   sealedBoxOnlyName: (name: string) => `Only ${name}'s phone can open this`,
   sealedBoxYourClue: "Your clue: [hold to see]",
 
+  revealYouWere: "You were…",
   revealHuman: "HUMAN",
   revealPossessed: "POSSESSED",
 

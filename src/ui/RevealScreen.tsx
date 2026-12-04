@@ -106,7 +106,7 @@ export function RevealScreen({ seat, name, role, calm, table, onDone }: RevealSc
       {revealed && (
         <div class="verdict-container">
           <div class="verdict-name">
-            {name} was…
+            {seat === 0 ? t.revealYouWere : `${name} was…`}
           </div>
           <div class={`verdict big ${role === 'Living' ? 'human' : 'possessed'}`}>
             {role === 'Living' ? t.revealHuman : t.revealPossessed}
