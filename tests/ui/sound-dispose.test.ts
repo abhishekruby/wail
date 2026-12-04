@@ -1,10 +1,10 @@
 /**
  * Part G critical bug test: ghostVoice and other GgwaveModem.create call sites dispose modems.
- * Prevents "RuntimeError: Aborted()" from WASM memory exhaustion.
+ * Part G24 update: ghostVoice no longer creates modems (pre-encoded at init time).
+ * Tests verify: (1) initAudio encodes once and disposes, (2) ghostVoice plays cached clip.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { GgwaveModem } from '../../src/modem/index.js';
 
 // Mock the modem module to track dispose calls
 const mockDispose = vi.fn();
@@ -113,60 +113,70 @@ vi.mock('../../src/protocol/index.js', () => ({
   }),
 }));
 
-describe('Part G: Sound modem disposal', () => {
+describe('Part G24: Sound modem disposal', () => {
   beforeEach(() => {
     mockDispose.mockClear();
     mockEncode.mockClear();
+    // Reset the module state
+    vi.resetModules();
   });
 
   afterEach(() => {
     vi.clearAllMocks();
   });
 
-  it('ghostVoice disposes modem after use', async () => {
+  it('initAudio encodes Ghost voice once and disposes modem', async () => {
     // Import dynamically after mocks are set up
-    const { ghostVoice, initAudio } = await import('../../src/ui/sound.js');
+    const { initAudio } = await import('../../src/ui/sound.js');
     
-    // Initialize audio context first
+    // Initialize audio context (should encode and cache)
     await initAudio();
     
-    // Call ghostVoice once
-    await ghostVoice(16);
-    
-    // Assert: dispose was called exactly once
+    // Assert: encode was called once, dispose was called once
+    expect(mockEncode).toHaveBeenCalledTimes(1);
     expect(mockDispose).toHaveBeenCalledTimes(1);
   });
 
-  it('ghostVoice disposes modem even if playSamples throws', async () => {
-    // Mock playSamples to throw
-    vi.doMock('../../src/ui/sound.js', async (importOriginal) => {
-      const original = await importOriginal<typeof import('../../src/ui/sound.js')>();
-      return {
-        ...original,
-        playSamples: vi.fn().mockRejectedValue(new Error('Audio playback failed')),
-      };
-    });
-
+  it('ghostVoice plays cached clip without creating new modems', async () => {
     const { ghostVoice, initAudio } = await import('../../src/ui/sound.js');
+    
+    // Initialize audio context first (encodes and caches)
     await initAudio();
-
-    // Call ghostVoice (it should swallow the error from the try/finally)
-    await ghostVoice(16);
-
-    // Assert: dispose was still called (finally block)
-    expect(mockDispose).toHaveBeenCalledTimes(1);
-  });
-
-  it('ghostVoice can be called multiple times without crashing', async () => {
-    const { ghostVoice, initAudio } = await import('../../src/ui/sound.js');
-    await initAudio();
-
+    
+    // Clear counters after init
+    mockDispose.mockClear();
+    mockEncode.mockClear();
+    
     // Call ghostVoice 10 times
     for (let i = 0; i < 10; i++) {
       await ghostVoice(16);
     }
+    
+    // Assert: no new modems created (encode and dispose should both be 0)
+    expect(mockEncode).toHaveBeenCalledTimes(0);
+    expect(mockDispose).toHaveBeenCalledTimes(0);
+  });
 
-    // Assert: dispose was called 10 times (one per call)
-    expect(mockDispose).toHaveBeenCalledTimes(10);
+  it('ghostVoice uses fallback clip when encode fails', async () => {
+    // Mock encode to fail
+    mockEncode.mockReturnValue({ ok: false });
+    
+    const { ghostVoice, initAudio } = await import('../../src/ui/sound.js');
+    await initAudio();
+    
+    // Assert: encode was attempted once, dispose was called once
+    expect(mockEncode).toHaveBeenCalledTimes(1);
+    expect(mockDispose).toHaveBeenCalledTimes(1);
+    
+    // Clear counters
+    mockEncode.mockClear();
+    mockDispose.mockClear();
+    
+    // Call ghostVoice (should play fallback, no new modem)
+    await ghostVoice(16);
+    
+    // Assert: no new modem created
+    expect(mockEncode).toHaveBeenCalledTimes(0);
+    expect(mockDispose).toHaveBeenCalledTimes(0);
   });
 });

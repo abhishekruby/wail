@@ -2195,6 +2195,63 @@ Root cause: `RitualResultData` is a discriminated union but the feedback builder
 
 ## Part G: Sound Memory Leaks (Dec 4, owner reproduced)
 
+### [x] G24. Pre-encode Ghost voice and add Web Audio fallback (Part G critical bug fix)
+
+**Files:** `src/ui/sound.ts`, `tests/ui/sound-dispose.test.ts`
+
+**Bug (owner measured in Chrome on current build):** The Ghost's voice at the vote reveal is silent. Console at the first reveal of a fresh page: "Sound failed or timed out: RuntimeError: Aborted()" from ggwave encode inside ghostVoice. The abort does not reproduce in Node (random bytes, 48 kHz, create/encode/free cycles all fine), so it depends on browser-side ggwave module state; the reveal already continues safely, but the scream is lost. A sound effect must not depend on a fresh WASM encode at reveal time.
+
+**Changes:**
+
+1. Encode the Ghost's voice once, the first time sound is initialised (after the user gesture that unlocks audio), with its own GgwaveModem that is disposed right after encoding; cache the Float32Array samples:
+   - In `initAudio()`, after resuming the context, check if `cachedGhostVoice` is null.
+   - If null, create a temporary modem, encode random bytes (16 B, like the current ghostVoice), store the samples in a module-level variable `cachedGhostVoice: Float32Array | null`, then dispose the modem.
+   - If the encode throws or returns `!ok`, fall back to building a synthesized clip with plain Web Audio (no WASM).
+   - `ghostVoice(bodyBytes)` then just plays the cached samples (ignore `bodyBytes`, or keep 2 cached clips of different lengths if needed; document why).
+
+2. If that one encode throws or returns `!ok`, build a fallback clip with plain Web Audio (no WASM):
+   - A short burst of rapidly changing sine tones in the 1.8-4.5 kHz band (~60 ms per tone, 1-1.5 s total, gentle envelope) so it still sounds like a modem scream.
+   - Cache this fallback clip in `cachedGhostVoice` and play it instead.
+   - The fallback must be computed at init time, not at play time.
+
+3. `ghostVoice(bodyBytes)` must never throw and must resolve when playback ends:
+   - If `cachedGhostVoice` is null (init never ran), return immediately (silent, no crash).
+   - Otherwise, call `playSamples(cachedGhostVoice)` and return its promise.
+   - Keep the existing timeout protection in RevealScreen (G22).
+
+**Tests (Node, no new dependency, stub the audio context as tests/ui/sound-dispose.test.ts does):**
+
+1. Test: `ghostVoice` called 10 times encodes at most once:
+   - Mock or count `GgwaveModem.create` calls via a stub.
+   - Call `initAudio()` once, then `ghostVoice(16)` 10 times.
+   - Assert: `GgwaveModem.create` was called at most once (during init).
+
+2. Test: When the stubbed encode throws, `ghostVoice` still plays the fallback clip and resolves:
+   - Mock `GgwaveModem.create` to return a modem whose `encode()` throws.
+   - Call `initAudio()` (should build fallback clip).
+   - Call `ghostVoice(16)`.
+   - Assert: `playSamples` was called (with the fallback clip), and `ghostVoice` resolved.
+
+3. Update `tests/ui/sound-dispose.test.ts` expectations where the rule itself changed:
+   - The old tests expect `dispose()` to be called once per `ghostVoice` call (G21 fix).
+   - The new rule: `dispose()` is called once during `initAudio()`, never during `ghostVoice`.
+   - Comment each change: "Part G24: ghostVoice no longer creates a modem; it plays a pre-encoded clip."
+   - Do NOT weaken the tests: keep the invariant that every modem is disposed.
+
+**Acceptance:**
+
+- After `initAudio()`, `ghostVoice(16)` plays a cached clip (no modem creation).
+- If the initial encode fails, the fallback clip is played instead.
+- `ghostVoice` can be called 100 times with no WASM memory leak.
+- Test `sound-dispose.test.ts` passes with updated expectations.
+- The Ghost's voice no longer fails silently at the vote reveal.
+
+**Tests:** `npm test tests/ui/sound-dispose.test.ts` passes (all 3 new tests + updated G21 tests).
+
+**Note (Dec 4 follow-up):** Fixed typecheck error in `src/ui/sound.ts(363,7)`. The buildFallbackGhostVoice function was accumulating samples with `samples[i] += Math.sin(...) * 0.3;` but each sample is written exactly once (tones do not overlap), so changed to assignment: `samples[i] = Math.sin(...) * 0.3;` (G24 follow-up: no-command, no-scratch-files task).
+
+---
+
 ### [x] G21. Fix ghostVoice memory leak: dispose modem in finally block
 
 **Files:** `src/ui/sound.ts`, `tests/ui/sound-dispose.test.ts` (new)

@@ -18,7 +18,14 @@ let calmMode = false;
 let vibrateEnabled = true;
 
 /**
+ * Pre-encoded Ghost voice samples (cached after first init).
+ * Part G24: Encode once at init time, play many times, to avoid WASM memory leaks.
+ */
+let cachedGhostVoice: Float32Array | null = null;
+
+/**
  * Initialize Web Audio context and nodes.
+ * Part G24: Pre-encode the Ghost's voice (or build a fallback clip) after audio is unlocked.
  */
 export async function initAudio(): Promise<void> {
   ctx = getAudioContext();
@@ -31,6 +38,11 @@ export async function initAudio(): Promise<void> {
   analyser = ctx.createAnalyser();
   analyser.fftSize = 256;
   analyser.connect(masterGain);
+
+  // Part G24: Pre-encode the Ghost's voice once, cache it
+  if (cachedGhostVoice === null) {
+    cachedGhostVoice = await encodeGhostVoice();
+  }
 }
 
 /**
@@ -262,40 +274,109 @@ export function tick(): void {
 }
 
 /**
- * Play the Ghost's voice: encode random bytes through ggwave.
- * Part G critical fix: dispose modem in finally block to prevent WASM memory leak.
+ * Pre-encode the Ghost's voice at init time.
+ * Part G24: Encode once with a temporary modem, cache the samples.
+ * If encoding fails, build a fallback clip with plain Web Audio.
  */
-export async function ghostVoice(bodyBytes: number): Promise<void> {
-  if (!ctx) return;
+async function encodeGhostVoice(): Promise<Float32Array> {
+  if (!ctx) return new Float32Array(0);
 
-  const bytes = new Uint8Array(bodyBytes);
-  for (let i = 0; i < bodyBytes; i++) {
-    bytes[i] = Math.floor(Math.random() * 256);
-  }
-
-  const frameResult = buildFrame({
-    type: 1,
-    messageId: Math.floor(Math.random() * 65536),
-    seq: 1,
-    body: bytes,
-  });
-
-  if (!frameResult.ok) return;
-
-  const modem = await GgwaveModem.create({
-    sampleRate: ctx.sampleRate,
-    speed: 'normal',
-    volume: 10,
-  });
-
+  // Try to encode random bytes through ggwave
   try {
-    const encoded = modem.encode(frameResult.frame);
-    if (!encoded.ok) return;
+    const bytes = new Uint8Array(16);
+    for (let i = 0; i < 16; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
 
-    await playSamples(encoded.samples);
-  } finally {
-    modem.dispose(); // Always dispose, even if playSamples throws
+    const frameResult = buildFrame({
+      type: 1,
+      messageId: Math.floor(Math.random() * 65536),
+      seq: 1,
+      body: bytes,
+    });
+
+    if (!frameResult.ok) {
+      // Frame build failed, use fallback
+      return buildFallbackGhostVoice();
+    }
+
+    const modem = await GgwaveModem.create({
+      sampleRate: ctx.sampleRate,
+      speed: 'normal',
+      volume: 10,
+    });
+
+    try {
+      const encoded = modem.encode(frameResult.frame);
+      if (!encoded.ok) {
+        // Encode failed, use fallback
+        return buildFallbackGhostVoice();
+      }
+      // Success: cache the encoded samples
+      return new Float32Array(encoded.samples);
+    } finally {
+      modem.dispose();
+    }
+  } catch (err) {
+    // WASM error or any other failure: use fallback
+    console.warn('Ghost voice encode failed, using Web Audio fallback:', err);
+    return buildFallbackGhostVoice();
   }
+}
+
+/**
+ * Build a fallback Ghost voice clip with plain Web Audio (no WASM).
+ * Part G24: A short burst of rapidly changing sine tones in the 1.8-4.5 kHz band.
+ */
+function buildFallbackGhostVoice(): Float32Array {
+  if (!ctx) return new Float32Array(0);
+
+  const duration = 1.2; // seconds
+  const toneLength = 0.06; // 60 ms per tone
+  const minFreq = 1800;
+  const maxFreq = 4500;
+  const sampleRate = ctx.sampleRate;
+  const totalSamples = Math.floor(duration * sampleRate);
+  const samples = new Float32Array(totalSamples);
+
+  let time = 0;
+  while (time < duration) {
+    // Random frequency in the modem band
+    const freq = minFreq + Math.random() * (maxFreq - minFreq);
+    const startSample = Math.floor(time * sampleRate);
+    const endSample = Math.min(
+      Math.floor((time + toneLength) * sampleRate),
+      totalSamples
+    );
+
+    // Gentle envelope: fade in first 20%, fade out last 20%
+    for (let i = startSample; i < endSample; i++) {
+      const t = (i / sampleRate) - time;
+      const phase = 2 * Math.PI * freq * t;
+      let envelope = 1.0;
+      const relT = t / toneLength;
+      if (relT < 0.2) {
+        envelope = relT / 0.2; // fade in
+      } else if (relT > 0.8) {
+        envelope = (1.0 - relT) / 0.2; // fade out
+      }
+      samples[i] = Math.sin(phase) * envelope * 0.3;
+    }
+
+    time += toneLength;
+  }
+
+  return samples;
+}
+
+/**
+ * Play the Ghost's voice: pre-encoded samples cached at init time.
+ * Part G24: No longer creates a modem; just plays the cached clip.
+ * bodyBytes parameter is ignored (kept for backward compatibility).
+ */
+export async function ghostVoice(_bodyBytes: number): Promise<void> {
+  if (!ctx || !cachedGhostVoice) return;
+  await playSamples(cachedGhostVoice);
 }
 
 /**
