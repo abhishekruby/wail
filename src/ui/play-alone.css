@@ -274,31 +274,32 @@
   padding: 8px 0 0 0;
 }
 
-.clue-eerie {
+/* G26 fix: scope journal rules to .clue-panel container */
+.clue-panel .clue-eerie {
   font: 400 italic 20px/1.3 var(--ghost);
   color: var(--spirit);
   margin-bottom: 6px;
 }
 
-.clue-plain {
+.clue-panel .clue-plain {
   font: 500 15px/1.3 var(--font);
   color: var(--muted);
   margin-bottom: 10px;
 }
 
-.cursed {
+.clue-panel .cursed {
   font: 500 17px/1.4 var(--font);
   color: var(--blood);
 }
 
-.name-chips {
+.clue-panel .name-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
 }
 
-.name-chip {
+.clue-panel .name-chip {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -315,21 +316,21 @@
   background: linear-gradient(to bottom, var(--brass-hi), var(--brass));
 }
 
-.name-chip:hover {
+.clue-panel .name-chip:hover {
   background: linear-gradient(to bottom, #e5c478, #c49958);
   transform: translateY(-1px);
 }
 
-.name-chip:active {
+.clue-panel .name-chip:active {
   transform: translateY(1px);
 }
 
-.name-chip:focus-visible {
+.clue-panel .name-chip:focus-visible {
   outline: 2px solid var(--candle);
   outline-offset: 2px;
 }
 
-.name-chip .mark {
+.clue-panel .name-chip .mark {
   position: absolute;
   top: -4px;
   right: -4px;
@@ -344,12 +345,12 @@
   border: 1px solid var(--bg);
 }
 
-.name-chip .mark.trusted {
+.clue-panel .name-chip .mark.trusted {
   background: var(--spirit);
   color: white;
 }
 
-.name-chip .mark.suspect {
+.clue-panel .name-chip .mark.suspect {
   background: var(--blood);
   color: white;
 }

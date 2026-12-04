@@ -2012,7 +2012,7 @@ body.calm .hold-to-see .fate {
 }
 
 .reveal-screen .verdict {
-  font: 400 56px var(--display);
+  font: 400 56px/1 var(--display);
   letter-spacing: 0.08em;
   text-align: center;
   margin: 0;
@@ -2020,7 +2020,11 @@ body.calm .hold-to-see .fate {
 }
 
 .reveal-screen .verdict.big {
-  font-size: 64px;
+  /* G25: Responsive sizing to fit 320-430px phones and desktop */
+  font-size: clamp(40px, 13vw, 140px);
+  letter-spacing: clamp(0.04em, 1vw, 0.1em);
+  white-space: nowrap;
+  max-width: 92vw; /* ensure margins on both sides */
 }
 
 .reveal-screen .verdict.human,
@@ -2495,7 +2499,8 @@ body.calm .subtitle {
   }
 }
 
-.ghost-line {
+/* G26 fix: scope letter-card rules to .letter-card container */
+.letter-card .ghost-line {
   font: 400 italic 24px/1.4 var(--ghost);
   color: var(--ink); /* dark ink for readability on cream */
   text-align: center;
@@ -2503,40 +2508,40 @@ body.calm .subtitle {
   animation: ink-reveal 1.2s steps(40, end) forwards;
 }
 
-.ghost-line.visible {
+.letter-card .ghost-line.visible {
   opacity: 1;
 }
 
-body.calm .ghost-line {
+body.calm .letter-card .ghost-line {
   animation: none;
   opacity: 1;
 }
 
-.clue-entry {
+.letter-card .clue-entry {
   display: flex;
   flex-direction: column;
   gap: 6px;
   align-items: center;
 }
 
-.clue-eerie {
+.letter-card .clue-eerie {
   font: 400 italic 24px/1.4 var(--ghost);
-  color: var(--ink); /* dark ink for readability on cream */
+  color: var(--ink); /* G26: dark ink for readability on cream (contrast 12.8:1) */
   text-align: center;
   opacity: 0;
   animation: ink-reveal 1.2s steps(40, end) forwards;
 }
 
-.clue-eerie.visible {
+.letter-card .clue-eerie.visible {
   opacity: 1;
 }
 
-body.calm .clue-eerie {
+body.calm .letter-card .clue-eerie {
   animation: none;
   opacity: 1;
 }
 
-.clue-plain {
+.letter-card .clue-plain {
   font: 500 17px/1.4 var(--font);
   color: var(--ink);
   text-align: center;
@@ -2544,34 +2549,34 @@ body.calm .clue-eerie {
   animation: word-reveal 0.8s ease-out 0.4s forwards;
 }
 
-.clue-plain.visible {
+.letter-card .clue-plain.visible {
   opacity: 1;
 }
 
-body.calm .clue-plain {
+body.calm .letter-card .clue-plain {
   animation: none;
   opacity: 1;
 }
 
-.clue-eerie .key-name,
-.clue-plain .key-name {
+.letter-card .clue-eerie .key-name,
+.letter-card .clue-plain .key-name {
   font-family: var(--display);
   letter-spacing: 0.05em;
 }
 
-.clue-eerie .key-name.possessed,
-.clue-plain .key-name.possessed {
+.letter-card .clue-eerie .key-name.possessed,
+.letter-card .clue-plain .key-name.possessed {
   color: var(--blood);
 }
 
-.clue-eerie .key-name.player,
-.clue-plain .key-name.player {
+.letter-card .clue-eerie .key-name.player,
+.letter-card .clue-plain .key-name.player {
   color: var(--brass-border); /* dark brass for readability on cream */
 }
 
 /* Cursed line styling */
-.ghost-line.cursed,
-.clue-eerie.cursed {
+.letter-card .ghost-line.cursed,
+.letter-card .clue-eerie.cursed {
   color: var(--blood);
   font-style: italic;
 }
@@ -2823,8 +2828,10 @@ body.calm .flame-icon {
 }
 
 .verdict-name {
-  font: 600 24px var(--font);
+  /* G25: Responsive sizing to match verdict.big */
+  font: 600 clamp(18px, 5vw, 24px)/1.2 var(--font);
   color: var(--brass);
   text-align: center;
   letter-spacing: 0.02em;
+  max-width: 92vw;
 }

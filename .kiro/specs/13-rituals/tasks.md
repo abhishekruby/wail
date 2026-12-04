@@ -1550,9 +1550,84 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
+## Part G: Final UI Bugs (Dec 4, 2026, owner captured at 390×844)
+
+### [x] G25. Fix verdict word overflow on narrow phones (UI bug 1)
+
+**Files:** `src/ui/theme.css`
+
+**Bug:** At 390×844, the verdict "POSSESSED" is wider than the screen and gets cut off ("POSSESSEI"). The `.verdict.big` class (or `.verdict-container` layout) uses a fixed font size that overflows on narrow phones (320-430px wide).
+
+**Changes:**
+
+- Find the `.verdict.big` or `.verdict` CSS rule in `theme.css` that styles the HUMAN/POSSESSED verdict on the reveal screen.
+- Replace fixed `font-size` with a responsive `clamp()` that scales from 40px (320px viewport) to 140px (desktop):
+  ```css
+  .verdict.big {
+    font: 400 clamp(40px, 13vw, 140px)/1 var(--display);
+    letter-spacing: clamp(0.04em, 1vw, 0.1em); /* scale down letter-spacing on narrow screens */
+    white-space: nowrap;
+    max-width: 92vw; /* ensure margins on both sides */
+  }
+  ```
+- Apply the same responsive sizing to `.verdict-name` (the "{name} was…" line above the verdict, added in Part F) so it also fits narrow screens.
+- Test at 320px, 390px, 430px, and 1600px widths: both HUMAN and POSSESSED, in English and Hindi, fit with margins.
+
+**Quoted changes:**
+- `src/ui/theme.css` lines 2127-2135: Changed `.reveal-screen .verdict.big` from `font-size: 64px` to `font-size: clamp(40px, 13vw, 140px); letter-spacing: clamp(0.04em, 1vw, 0.1em); white-space: nowrap; max-width: 92vw;`
+- `src/ui/theme.css` lines 2821-2827: Changed `.verdict-name` from `font: 600 24px var(--font);` to `font: 600 clamp(18px, 5vw, 24px)/1.2 var(--font); max-width: 92vw;`
+
+**Acceptance:**
+
+- At 390×844, "POSSESSED" fits the viewport with margins on both sides (not cut off).
+- At 320px, the verdict still fits (smallest size ~40px).
+- At 1600×900, the verdict uses the max size (140px).
+- Both English ("POSSESSED") and Hindi ("पज़ेस्ड" or equivalent) fit at all widths.
+- Letter-spacing scales down on narrow screens so the text is not too wide.
+
+**Tests:** Manual check at 390×844 (Chrome DevTools): play a game, see the reveal screen, check that "POSSESSED" is fully visible with margins. Check at 320px and 430px. Check Hindi strings.
+
+---
+
+### [x] G26. Fix clue card text contrast: dark ink on cream (UI bug 2)
+
+**Files:** `src/ui/theme.css`, `src/ui/play-alone.css`
+
+**Bug:** The eerie clue line (e.g., "One of two hands holds the knife: Ravi or Sam") on the cream card in `HoldToSee.tsx` is rendered in pale spirit color (`var(--spirit)`) which has low contrast against the cream background. The owner already reported this once; the pale text must be dark for readability.
+
+**Root cause (measured):** `theme.css` line ~2520 defines `.clue-eerie { color: var(--ink); }` (correct: dark ink on cream), but `play-alone.css` line ~277 defines `.clue-eerie { color: var(--spirit); }` (incorrect: pale teal on dark wood) meant for the dark clue journal (CluePanel). Since play-alone.css loads after theme.css, it overrides the card rules.
+
+**Changes:**
+
+1. **Scope theme.css rules to `.letter-card`:**
+   - Changed every rule for `.clue-eerie`, `.clue-plain`, `.clue-entry`, `.key-name`, `.ghost-line`, `.cursed` inside `letter-card` section to `.letter-card .clue-eerie`, `.letter-card .clue-plain`, etc.
+   - This ensures dark ink on the cream card (`color: var(--ink)` for eerie/plain lines, `color: var(--brass-border)` for player names, `color: var(--blood)` for cursed/possessed names).
+
+2. **Scope play-alone.css rules to `.clue-panel`:**
+   - Changed every rule for `.clue-eerie`, `.clue-plain`, `.cursed`, `.name-chips`, `.name-chip` to `.clue-panel .clue-eerie`, `.clue-panel .clue-plain`, etc.
+   - This ensures pale spirit color on the dark journal (`color: var(--spirit)` for eerie lines, `color: var(--muted)` for plain lines).
+
+**Quoted changes:**
+
+- `src/ui/theme.css` lines 2500-2580: Added `.letter-card` scope to every clue, ghost-line, key-name, and cursed rule.
+- `src/ui/play-alone.css` lines 277-360: Added `.clue-panel` scope to every clue-eerie, clue-plain, cursed, name-chips, and name-chip rule.
+
+**Acceptance:**
+
+- At 390×844 and 1600×900, the eerie clue line on the cream card is readable (high contrast, 4.5:1 minimum).
+- The eerie line on the card is in dark ink (`var(--ink)`), not pale spirit.
+- The eerie line in the clue journal is in pale spirit (`var(--spirit)`), not dark ink.
+- Player names on the card are in dark brass (`--brass-border`).
+- Cursed line on the card is in blood (`--blood`), readable.
+- Each container (letter-card, clue-panel) keeps its own colors: light text on dark wood (journal), dark ink on cream (card).
+
+**Tests:** Manual check at 390×844: play a game, win the challenge, tap the seal, see the clue card, check that the eerie line is dark ink (not pale teal). Open the clue journal during talk, check that the eerie line is pale spirit (not dark ink). Check at 1600×900. Check Hindi strings.
+
+---
+
 ## Task Count
 
-44 tasks total:
+46 tasks total:
 
 - **Part A (live bug):** 3 tasks (1-3)
 - **Part B (tricky clues):** 8 tasks (4-11)
@@ -1563,6 +1638,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 - **Part G (playtest polish):** 4 tasks (G1-G4)
 - **Part G (final bugs):** 1 task (G17)
 - **Part G (critical bugs):** 1 task (G18)
+- **Part G (final UI bugs):** 2 tasks (G25-G26)
 
 
 ---
