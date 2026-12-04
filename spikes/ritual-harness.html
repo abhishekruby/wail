@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ritual harness (spike, not product)</title>
+</head>
+<body>
+  <!-- Spike: renders one ritual screen directly so each can be screenshotted.
+       Use ?kind=spell|flame|sigil|lying|wisps|knocks|song&night=1 -->
+  <div id="app"></div>
+  <script type="module">
+    import { render, h } from 'preact';
+    import '../src/ui/theme.css';
+    import '../src/ui/play-alone.css';
+    import { I18nProvider } from '../src/ui/i18n/use-i18n.ts';
+    import { ChallengeScreen } from '../src/ui/ChallengeScreen.tsx';
+    import { generateRitual } from '../src/game/challenges.ts';
+
+    const q = new URLSearchParams(location.search);
+    const kind = q.get('kind') || 'spell';
+    const night = Number(q.get('night') || 1);
+    let s = 7;
+    const rng = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const data = generateRitual(kind, night, rng);
+    window.__result = null;
+    render(
+      h(I18nProvider, null,
+        h(ChallengeScreen, { kind, data, night, onResult: (won) => { window.__result = won; } })),
+      document.getElementById('app'),
+    );
+  </script>
+</body>
+</html>
