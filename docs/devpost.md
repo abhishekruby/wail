@@ -21,8 +21,8 @@ One phone becomes **the Ghost**. Everyone else joins by holding their phone near
 Every round:
 1. **The Ghost's letter.** Each phone gets a sealed envelope. Tap the wax seal three times, the flap opens and an award-style card tells you, privately, whether you are **Human** or **Possessed**.
 2. **A ritual.** A 10 to 15 second brain or skill game decides how sharp your next clue is: the Ghost's Riddle (a quick maths puzzle), What Comes Next (a pattern), Spell the Name (the planchette glides over a spirit board; tap the letters back), Steady the Flame, the Lying Candle, or Count the Knocks. Harder every night; never the same one twice in a row.
-3. **Hush.** The Ghost screams in modem tones. Every phone in the room hears the same sound, yet each one decodes a different sealed message. Win the ritual and your clue is sharp ("One of two hands holds the knife: Mia or Sam"). Lose and it is foggy. The Possessed may get lies, and may secretly **Curse** the Ghost's voice so the players beside them lose their clue.
-4. **The verdict.** Talk, accuse, vote. Every vote is revealed one by one, the table chooses, and the Ghost reveals: "Sam was… HUMAN."
+3. **Hush.** The Ghost screams in modem tones. Every phone in the room hears the same sound, yet each one decodes a different sealed message. Win the ritual and your clue is sharp ("One of two hands holds the knife: Ravi or Sam"). Lose and it is foggy. The Possessed may get lies, and may secretly **Curse** the Ghost's voice so the players beside them lose their clue.
+4. **The verdict.** Talk, accuse, vote. Every vote is revealed one by one, the table chooses, and the Ghost reveals: "Sam was… POSSESSED."
 
 The Ghost remembers you between games ("You came back. Was it luck or wit?"), keeps a Humans-vs-Ghost score and a rank ladder (Skeptic to Exorcist), and **Next night** starts the next game with a new twist (Blackout, Double clue, Silence).
 
@@ -36,7 +36,7 @@ HUSH was built spec-first in **Kiro**: 12 specs, from the modem core and packet 
 - **Steering** (`.kiro/steering/`): protocol facts (never pass ggwave more than 128 bytes, never trust its output without CRCs), DSP notes, product, structure and the spirit-board design system, so every batch followed the same rules.
 - **Hooks** (`.kiro/hooks/`): typecheck on save, protocol tests on save, the full test suite when the agent stops, Hindi string sync, and write-up sync.
 - **Custom agents** (`.kiro/agents/`): `hush-builder` (builds tasks with test and typecheck stop hooks) and `protocol-auditor` (checks every protocol rule; all 9 passed on Dec 3).
-- **Property-based tests** (fast-check): 350+ tests. A property test found that ggwave can return wrong bytes with no error, which is why every frame is whitened and CRC-checked.
+- **Property-based tests** (fast-check): 364 tests. A property test found that ggwave can return wrong bytes with no error, which is why every frame is whitened and CRC-checked.
 
 Details, including every piece of work done outside Kiro: [`docs/kiro-writeup.md`](kiro-writeup.md).
 
@@ -55,7 +55,7 @@ Message → frames of 12 to 128 bytes → each frame salted, whitened and sealed
 
 - A real, private, many-to-many messaging system over sound, in the browser, offline.
 - A party game that works in airplane mode after one load.
-- 350+ tests, including property tests that caught real bugs in the modem layer.
+- 364 tests, including property tests that caught real bugs in the modem layer.
 
 ## What we learned
 
