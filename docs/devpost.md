@@ -6,7 +6,7 @@
 
 **Live demo:** https://abhishekruby.github.io/wail/ (tap **Play alone** on any laptop or phone)
 **Repo:** https://github.com/abhishekruby/wail
-**Video:** [link]
+**Video:** https://youtu.be/OOEtcBhaCdI
 
 ## Inspiration
 
@@ -59,7 +59,10 @@ Message → frames of 12 to 128 bytes → each frame salted, whitened and sealed
 
 ## What we learned
 
-[Fill in: e.g. spec-first work kept a large codebase consistent; playtests mattered more than features; Kiro batches needed precise, measured bug reports to fix the right thing.]
+- **Spec-first scales.** Twelve specs and a handful of steering rules kept a large codebase consistent across dozens of Kiro batches: every batch followed the same protocol facts and design tokens.
+- **"Done" means verified.** An agent can report green tests while the suite is hanging. We ran the typecheck, the tests and a real browser after every batch, and sent Kiro measured bug reports with counterexamples; that fixed root causes instead of symptoms.
+- **Playtests beat features.** The first version worked but felt like a debugger. Real players asked for a tap-three-times letter, readable cards, brain-game rituals and clues that point at the Possessed, and that is what made it fun.
+- **Sound is a hostile channel.** Never trust a decoder without checksums: whitening, a CRC per frame and a CRC per message turned a lossy, sometimes-lying modem into a reliable private channel.
 
 ## What's next
 
