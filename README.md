@@ -21,9 +21,12 @@ Who it is for: friends and families at gatherings, college hostels, school and y
 ## How a night plays
 
 1. One phone or laptop taps **Be the Ghost**. Everyone else taps **Join** and holds their phone near it for 3 seconds. The phone chirps its key, and a candle lights.
-2. **Hush.** The Ghost speaks, and every phone shows your role only while you hold your finger on it: **Human** or **Possessed**.
-3. Each round you play a 10-second challenge (repeat the Ghost's song, count the knocks, or catch the spirit). Win and the Ghost's next scream gives you a clear clue; lose and it is foggy. The Possessed may get lies, and may secretly **Curse** the Ghost's voice by playing ghost tones from their own phone so the players around them miss their clue.
-4. Talk, accuse and point. The Ghost reveals Human or Possessed. After 2 votes, dawn comes: if the Possessed is still at the table, the Ghost wins.
+2. **The Ghost's letter.** Every phone gets a sealed envelope. Tap the wax seal three times and a card tells you, privately: **Human** or **Possessed**.
+3. **A ritual.** A short brain or skill game: the Ghost's Riddle (quick maths), What Comes Next (a pattern), Spell the Name, Steady the Flame, the Lying Candle or Count the Knocks. Harder every night, never the same one twice in a row.
+4. **Hush.** The Ghost screams in modem tones. Win the ritual and your clue is sharp (two names, one of them guilty); lose and it is foggy. The Possessed may get lies, and may secretly **Curse** the Ghost's voice by playing ghost tones from their own phone so the players around them miss their clue.
+5. **The verdict.** Talk, accuse, vote. Every vote is revealed one by one, then the Ghost reveals: "Sam was… HUMAN." After 2 votes, dawn comes: if the Possessed is still at the table, the Ghost wins.
+
+The Ghost remembers you between games, keeps a Humans-vs-Ghost score and a rank ladder, and **Next night** starts a new game with a twist.
 
 **Judges and solo players:** tap **Play alone** on any laptop. You play against 4 bots, and the Ghost's sound still runs through the real modem, in memory.
 
