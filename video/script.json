@@ -1,0 +1,97 @@
+[
+ [
+  "s01",
+  "ghost",
+  "Listen."
+ ],
+ [
+  "s01b",
+  "nar",
+  "That sound is five secret messages. Every phone in the room heard the same scream, and each one read something different."
+ ],
+ [
+  "s02",
+  "nar",
+  "Party games today need Wi-Fi, accounts, and a big screen. Two point two billion people have none of that. So we went to the graveyard of technology, and dug up the dial-up modem."
+ ],
+ [
+  "s03",
+  "nar",
+  "This is HUSH. One phone becomes the Ghost. It talks to every other phone in sound. No internet. No app store. No accounts."
+ ],
+ [
+  "s04",
+  "nar",
+  "Friends gather around the Ghost. Hold your phone close for three seconds. It chirps your secret key, and a candle lights for you."
+ ],
+ [
+  "s05",
+  "nar",
+  "Then the Ghost writes to each of you."
+ ],
+ [
+  "s05b",
+  "ghost",
+  "Tap the seal three times."
+ ],
+ [
+  "s05c",
+  "nar",
+  "Your role is yours alone. Human, or Possessed."
+ ],
+ [
+  "s06",
+  "nar",
+  "Every round, a ritual tests your mind. A riddle. A pattern. A name spelled out on the spirit board. Win, and your next clue is sharp. Lose, and it turns to fog."
+ ],
+ [
+  "s07",
+  "nar",
+  "Then, hush. The Ghost screams. Every phone hears the same sound, but each one decodes its own sealed clue."
+ ],
+ [
+  "s07b",
+  "ghost",
+  "One of two hands holds the knife. Ravi, or Sam."
+ ],
+ [
+  "s08",
+  "nar",
+  "But the Possessed can curse the Ghost's voice, and jam the phones beside them."
+ ],
+ [
+  "s09",
+  "nar",
+  "Talk. Accuse. Vote. Every vote is revealed, one by one. Then the Ghost decides."
+ ],
+ [
+  "s09b",
+  "ghost",
+  "Sam was. Possessed."
+ ],
+ [
+  "s10",
+  "nar",
+  "The Ghost remembers you. It keeps score. And every new night brings a twist."
+ ],
+ [
+  "s11",
+  "nar",
+  "Under the hood, every message is cut into frames, sealed with checksums, and sung as tones by ggwave. Each phone makes its own key, so one public scream carries a private message for every phone."
+ ],
+ [
+  "s12",
+  "nar",
+  "We built it spec first with Kiro. Twelve specs, steering rules, hooks that test every save, custom agents, and more than three hundred and sixty tests. A property test even caught the modem returning wrong bytes, silently."
+ ],
+ [
+  "s13",
+  "nar",
+  "Play alone right now, on any laptop. Then gather four friends, put your phones down, and listen."
+ ],
+ [
+  "s13b",
+  "ghost",
+  "Hush."
+ ]
+]
