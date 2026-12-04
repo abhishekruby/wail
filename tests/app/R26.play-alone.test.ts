@@ -491,21 +491,25 @@ describe('R26: Play alone integration', () => {
 
     autoAck(controller);
 
-    const frameHeardEvents: Array<{ pass: number; index: number; total: number; ok: boolean }> = [];
+    // Part G defect 3 fix: Track frames per broadcast.
+    // The game may have multiple rounds, each with a hush-start and frame-heard events.
+    // We need to verify the count for each broadcast separately, not accumulate across the whole game.
+    const broadcastBuckets: Array<{ framesPerPass: number; events: Array<{ pass: number; index: number; total: number; ok: boolean }> }> = [];
     let clueReadyTime: number | null = null;
     let lastFrameTime: number | null = null;
     let messageCompleteEmitted = false;
     let messageCompleteTime: number | null = null;
-    let hushStartTotalFrames = 0;
-    let hushStartFramesPerPass = 0;
 
     controller.on('hush-start', (e) => {
-      hushStartTotalFrames = e.totalFrames;
-      hushStartFramesPerPass = e.framesPerPass;
+      // Push a new bucket for this broadcast
+      broadcastBuckets.push({ framesPerPass: e.framesPerPass, events: [] });
     });
 
     controller.on('frame-heard', (e) => {
-      frameHeardEvents.push(e);
+      // Push the frame-heard event to the current broadcast bucket
+      if (broadcastBuckets.length > 0) {
+        broadcastBuckets[broadcastBuckets.length - 1]!.events.push(e);
+      }
       lastFrameTime = Date.now();
     });
 
@@ -528,20 +532,36 @@ describe('R26: Play alone integration', () => {
 
     await controller.start();
 
-    // Assert: frame-heard events arrived.
-    expect(frameHeardEvents.length).toBeGreaterThan(0);
+    // Assert: at least one broadcast happened
+    expect(broadcastBuckets.length).toBeGreaterThan(0);
+
+    // For each broadcast, verify frame counts and ordering
+    for (const bucket of broadcastBuckets) {
+      const { framesPerPass, events } = bucket;
+
+      // Assert: frame-heard events arrived for this broadcast
+      expect(events.length).toBeGreaterThan(0);
+
+      // Part E: Assert number of passes played is between 1 and 3
+      const maxPass = Math.max(...events.map((e) => e.pass));
+      const passesPlayed = maxPass + 1; // passes are 0-indexed
+      expect(passesPlayed).toBeGreaterThanOrEqual(1);
+      expect(passesPlayed).toBeLessThanOrEqual(3);
+
+      // Part E + Part G defect 3 fix: Assert frame-heard count equals framesPerPass × passesPlayed for this broadcast
+      expect(events.length).toBe(framesPerPass * passesPlayed);
+
+      // Part E: Assert frames arrive in order (pass 0, then pass 1, then pass 2)
+      for (let i = 1; i < events.length; i += 1) {
+        const prev = events[i - 1]!;
+        const curr = events[i]!;
+        // Pass should not decrease (0, 0, 0, 1, 1, 1, 2, 2, 2 is valid)
+        expect(curr.pass).toBeGreaterThanOrEqual(prev.pass);
+      }
+    }
 
     // Assert: message-complete was emitted
     expect(messageCompleteEmitted).toBe(true);
-
-    // Part E: Assert number of passes played is between 1 and 3
-    const maxPass = Math.max(...frameHeardEvents.map((e) => e.pass));
-    const passesPlayed = maxPass + 1; // passes are 0-indexed
-    expect(passesPlayed).toBeGreaterThanOrEqual(1);
-    expect(passesPlayed).toBeLessThanOrEqual(3);
-
-    // Part E: Assert frame-heard count equals framesPerPass × passesPlayed
-    expect(frameHeardEvents.length).toBe(hushStartFramesPerPass * passesPlayed);
 
     // Assert: message-complete arrives before clue-ready
     if (messageCompleteTime !== null && clueReadyTime !== null) {

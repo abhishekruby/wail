@@ -103,8 +103,10 @@ export type BanishResult =
  * - 'wisps': banish the pale wisps only
  * - 'knocks': count the knocks
  * - 'song': repeat the Ghost's melody
+ * - 'riddle': solve the Ghost's arithmetic riddle (R44.3)
+ * - 'sequence': find the next item in the pattern (R44.3)
  */
-export type ChallengeType = 'spell' | 'flame' | 'sigil' | 'lying' | 'wisps' | 'knocks' | 'song';
+export type ChallengeType = 'spell' | 'flame' | 'sigil' | 'lying' | 'wisps' | 'knocks' | 'song' | 'riddle' | 'sequence';
 
 /**
  * Random event that affects a round (R31).

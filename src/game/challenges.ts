@@ -69,9 +69,31 @@ export type WispsData = {
 };
 
 /**
+ * Data for the riddle ritual (R44.3).
+ * The question is an eerie arithmetic word problem.
+ * The choices are 4 numbers (shuffled), answer is the index (0-3) of the correct choice.
+ */
+export type RiddleData = {
+  question: string;
+  choices: number[];
+  answer: number;
+};
+
+/**
+ * Data for the sequence ritual (R44.3).
+ * The items are 4-5 elements showing a pattern (numbers or letters).
+ * The choices are 4 possible next items (shuffled), answer is the value (not index).
+ */
+export type SequenceData = {
+  items: Array<number | string>;
+  choices: Array<number | string>;
+  answer: number | string;
+};
+
+/**
  * Union of all challenge data types.
  */
-export type ChallengeData = SongData | KnocksData | SpellData | FlameData | SigilData | LyingCandleData | WispsData;
+export type ChallengeData = SongData | KnocksData | SpellData | FlameData | SigilData | LyingCandleData | WispsData | RiddleData | SequenceData;
 
 /**
  * Generate a song challenge: 4 random rune indices (0-3).
@@ -148,8 +170,8 @@ export function checkKnocks(data: KnocksData, input: number): boolean {
 }
 
 /**
- * Pick a ritual for the current round (R42.3, Part F).
- * Rotation is spell, flame, sigil, lying, knocks (wisps and song excluded).
+ * Pick a ritual for the current round (R42.3, Part F, R44.2, R44.3).
+ * Rotation is riddle, sequence, spell, flame, lying, knocks (wisps, song, and sigil excluded).
  * Never repeats the same ritual within the last two: exclude both entries of lastTwo
  * when at least 3 rituals remain available.
  *
@@ -160,12 +182,12 @@ export function checkKnocks(data: KnocksData, input: number): boolean {
  *
  * @example
  * const rng = seededRNG(42);
- * const ritual = pickRitual(1, ['spell', 'flame'], rng);
- * // ritual !== 'spell' and ritual !== 'flame'
+ * const ritual = pickRitual(1, ['riddle', 'spell'], rng);
+ * // ritual !== 'riddle' and ritual !== 'spell'
  */
 export function pickRitual(night: number, lastTwo: ChallengeType[], rng: RNG): ChallengeType {
-  // Part F: exclude 'wisps' and 'song' from rotation
-  const rotation: ChallengeType[] = ['spell', 'flame', 'sigil', 'lying', 'knocks'];
+  // R44.3: add riddle and sequence to rotation
+  const rotation: ChallengeType[] = ['riddle', 'sequence', 'spell', 'flame', 'lying', 'knocks'];
   
   const excludeSet = new Set(lastTwo);
   const available = rotation.filter((c) => !excludeSet.has(c));
@@ -181,6 +203,243 @@ export function pickRitual(night: number, lastTwo: ChallengeType[], rng: RNG): C
  * Word pool for spell ritual.
  */
 const SPELL_WORDS = ['VEIL', 'MIST', 'BONE', 'HUSH', 'OMEN', 'GRAVE', 'DUSK', 'ECHO', 'LOST', 'WAIL'];
+
+/**
+ * Riddle templates for brain-game ritual (R44.3.1).
+ * Placeholders: {a}, {b}, {c} for numbers.
+ */
+const RIDDLE_TEMPLATES = {
+  oneStep: [
+    '{a} candles burn. The Ghost snuffs {b}. How many burn now?',
+    '{a} spirits gather. {b} depart through the veil. How many remain?',
+    'The table holds {a} bones. The Ghost removes {b}. How many are left?',
+    '{a} wisps appear. The Ghost banishes {b}. How many linger?',
+    'Midnight strikes {a} times. The Ghost counts back {b}. What hour remains?',
+  ],
+  twoStep: [
+    '{a} candles burn. The Ghost snuffs {b}, then lights {c} more. How many burn now?',
+    '{a} spirits gather. {b} depart, then {c} more arrive. How many stand at the table?',
+    'The séance has {a} participants. {b} leave, then {c} join. How many now?',
+    '{a} runes glow. The Ghost dims {b}, then brightens {c}. How many shine?',
+    'The clock shows {a}. It loses {b} hours, then gains {c}. What time now?',
+  ],
+  twoStepMult: [
+    '{a} candles burn. The Ghost snuffs {b}, then {m} what remains. How many burn now?',
+    '{a} spirits gather. {b} depart, then the Ghost {m} what remains. How many stand now?',
+    'The table has {a} skulls. The Ghost takes {b}, then {m} what is left. How many skulls now?',
+    '{a} wisps drift. The Ghost banishes {b}, then {m} the rest. How many wisps?',
+    'The Ghost counts {a} heartbeats. After {b} stop, the Ghost {m} the rest. How many beats now?',
+  ],
+};
+
+/**
+ * Generate a riddle ritual: arithmetic word problem with 4 answer choices (R44.3.1).
+ *
+ * @param night - the night number (1-based)
+ * @param rng - injected RNG function
+ * @returns RiddleData with question, choices, and answer index
+ *
+ * @example
+ * const rng = seededRNG(42);
+ * const data = generateRiddle(1, rng);
+ * // data: { question: "Seven candles burn. The Ghost snuffs 3. How many burn now?", choices: [4, 3, 5, 10], answer: 1 }
+ */
+export function generateRiddle(night: number, rng: RNG): RiddleData {
+  let template: string;
+  let correctAnswer: number;
+  let wrongOrderResult: number;
+
+  if (night === 1) {
+    // One step: simple subtraction, small numbers 5-12
+    // G3: Ensure b <= a - 1 so that a - b >= 1 (at least 1 remains)
+    const a = 5 + Math.floor(rng() * 8); // 5-12
+    const b = 2 + Math.floor(rng() * Math.min(a - 1 - 2 + 1, 6)); // 2 to min(a-1, 7), ensuring a - b >= 1
+    correctAnswer = a - b;
+    wrongOrderResult = b; // common mistake: just the subtracted number
+    const templates = RIDDLE_TEMPLATES.oneStep;
+    template = templates[Math.floor(rng() * templates.length)]!
+      .replace('{a}', String(a))
+      .replace('{b}', String(b));
+  } else if (night <= 3) {
+    // Two step: subtract then add, numbers 3-10
+    // G3: Ensure b <= a - 1 so that a - b >= 1 before adding c
+    const a = 5 + Math.floor(rng() * 6); // 5-10
+    const b = 2 + Math.floor(rng() * Math.min(a - 1 - 2 + 1, 4)); // 2 to min(a-1, 5), ensuring a - b >= 1
+    const c = 2 + Math.floor(rng() * 5); // 2-6
+    correctAnswer = a - b + c;
+    wrongOrderResult = a + b + c; // common mistake: add all three
+    const templates = RIDDLE_TEMPLATES.twoStep;
+    template = templates[Math.floor(rng() * templates.length)]!
+      .replace('{a}', String(a))
+      .replace('{b}', String(b))
+      .replace('{c}', String(c));
+  } else {
+    // Two step with multiplication: subtract then multiply, numbers 3-8
+    // G3: Ensure a - b >= 2 so that (a - b) * 2 >= 4
+    const a = 5 + Math.floor(rng() * 4); // 5-8
+    const b = 2 + Math.floor(rng() * Math.min(a - 2 - 2 + 1, 3)); // 2 to min(a-2, 4), ensuring a - b >= 2
+    const mult = 2 + Math.floor(rng() * 2); // 2 or 3
+    correctAnswer = (a - b) * mult;
+    wrongOrderResult = a - b; // common mistake: forget to multiply
+    
+    // Use only unambiguous multiplier words: 'doubles' (multiply by 2) or 'triples' (multiply by 3)
+    const multWord = mult === 2 ? 'doubles' : 'triples';
+    
+    const templates = RIDDLE_TEMPLATES.twoStepMult;
+    template = templates[Math.floor(rng() * templates.length)]!
+      .replace('{a}', String(a))
+      .replace('{b}', String(b))
+      .replace('{m}', multWord);
+  }
+
+  // Generate 4 distinct choices deterministically (no loop that depends on rng)
+  // Candidates: [answer, decoy, answer+1, answer-1, answer+2, answer-2, answer+3, answer+4, ...]
+  const candidates = [
+    correctAnswer,
+    wrongOrderResult,
+    correctAnswer + 1,
+    Math.max(0, correctAnswer - 1),
+    correctAnswer + 2,
+    Math.max(0, correctAnswer - 2),
+    correctAnswer + 3,
+    correctAnswer + 4
+  ];
+  
+  // Dedupe and take first 4
+  const distinctCandidates = Array.from(new Set(candidates));
+  let choices = distinctCandidates.slice(0, 4);
+
+  // Shuffle choices
+  for (let i = choices.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [choices[i], choices[j]] = [choices[j]!, choices[i]!];
+  }
+
+  const answer = choices.indexOf(correctAnswer);
+  return { question: template, choices, answer };
+}
+
+/**
+ * Check if the player chose the correct riddle answer (R44.3).
+ *
+ * @param data - the Ghost's riddle data
+ * @param input - the index (0-3) of the choice the player tapped
+ * @returns true if input === answer, false otherwise
+ */
+export function checkRiddle(data: RiddleData, input: number): boolean {
+  return input === data.answer;
+}
+
+/**
+ * Generate a sequence ritual: find the next item in a pattern (R44.3.2).
+ *
+ * @param night - the night number (1-based)
+ * @param rng - injected RNG function
+ * @returns SequenceData with items, choices, and answer value
+ *
+ * @example
+ * const rng = seededRNG(42);
+ * const data = generateSequence(1, rng);
+ * // data: { items: [2, 4, 6, 8], choices: [10, 9, 11, 7], answer: 10 }
+ */
+export function generateSequence(night: number, rng: RNG): SequenceData {
+  const patternType = Math.floor(rng() * 3);
+  let items: Array<number | string>;
+  let answer: number | string;
+  let wrongPattern: number | string;
+
+  if (night === 1) {
+    // Simple steps: +k
+    const start = 1 + Math.floor(rng() * 5); // 1-5
+    const step = 1 + Math.floor(rng() * 3); // 1-3
+    items = [start, start + step, start + step * 2, start + step * 3];
+    answer = start + step * 4;
+    wrongPattern = start + step * 3 + 1; // off by one
+  } else {
+    if (patternType === 0) {
+      // Alternating steps: +a, -b, +a, -b
+      const start = 2 + Math.floor(rng() * 4); // 2-5
+      const stepA = 2 + Math.floor(rng() * 2); // 2-3
+      const stepB = 1;
+      items = [start, start + stepA, start + stepA - stepB, start + stepA - stepB + stepA, start + stepA - stepB + stepA - stepB];
+      answer = (items[items.length - 1] as number) + stepA;
+      wrongPattern = (items[items.length - 1] as number) + 1;
+    } else if (patternType === 1) {
+      // Doubling: *2
+      const start = 2 + Math.floor(rng() * 2); // 2-3
+      items = [start, start * 2, start * 4, start * 8];
+      answer = start * 16;
+      wrongPattern = (items[items.length - 1] as number) + start * 2; // wrong: add instead of multiply
+    } else {
+      // Letters skipping: A, C, E, G (every 2nd letter)
+      const skip = 1 + Math.floor(rng() * 2); // 1-2
+      const startChar = 65 + Math.floor(rng() * 10); // A-J
+      items = [
+        String.fromCharCode(startChar),
+        String.fromCharCode(startChar + skip + 1),
+        String.fromCharCode(startChar + (skip + 1) * 2),
+        String.fromCharCode(startChar + (skip + 1) * 3),
+      ];
+      answer = String.fromCharCode(startChar + (skip + 1) * 4);
+      wrongPattern = String.fromCharCode(startChar + (skip + 1) * 3 + 1); // wrong: next letter with no skip
+    }
+  }
+
+  // Generate 4 distinct choices deterministically (no loop that depends on rng)
+  const prevItem = items[items.length - 1]!;
+  let choices: Array<number | string>;
+
+  if (typeof answer === 'number') {
+    // Candidates: [answer, prevItem, wrongPattern, answer+1, answer-1, answer+2, answer-2, ...]
+    const candidates = [
+      answer,
+      prevItem as number,
+      wrongPattern as number,
+      (answer as number) + 1,
+      Math.max(0, (answer as number) - 1),
+      (answer as number) + 2,
+      Math.max(0, (answer as number) - 2),
+      (answer as number) + 3
+    ];
+    // Dedupe and take first 4
+    const distinctCandidates = Array.from(new Set(candidates));
+    choices = distinctCandidates.slice(0, 4);
+  } else {
+    // Letters: [answer, prevItem, wrongPattern, answer+1, answer-1, answer+2, answer-2, ...]
+    const candidates = [
+      answer,
+      prevItem as string,
+      wrongPattern as string,
+      String.fromCharCode((answer as string).charCodeAt(0) + 1),
+      String.fromCharCode((answer as string).charCodeAt(0) - 1),
+      String.fromCharCode((answer as string).charCodeAt(0) + 2),
+      String.fromCharCode((answer as string).charCodeAt(0) - 2),
+      String.fromCharCode((answer as string).charCodeAt(0) + 3)
+    ].filter(c => typeof c === 'string' && c.charCodeAt(0) >= 65 && c.charCodeAt(0) <= 90);
+    // Dedupe and take first 4
+    const distinctCandidates = Array.from(new Set(candidates));
+    choices = distinctCandidates.slice(0, 4);
+  }
+
+  // Shuffle choices
+  for (let i = choices.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [choices[i], choices[j]] = [choices[j]!, choices[i]!];
+  }
+
+  return { items, choices, answer };
+}
+
+/**
+ * Check if the player chose the correct sequence answer (R44.3).
+ *
+ * @param data - the Ghost's sequence data
+ * @param input - the value (number or string) the player tapped
+ * @returns true if input === answer, false otherwise
+ */
+export function checkSequence(data: SequenceData, input: number | string): boolean {
+  return input === data.answer;
+}
 
 /**
  * Generate a spell ritual: 3-5 letters from an eerie word (R42.1, R42.2).
@@ -444,7 +703,7 @@ export function checkSongNearMiss(data: SongData, input: number[]): number {
 }
 
 /**
- * Generate challenge data for a given ritual kind (R42).
+ * Generate challenge data for a given ritual kind (R42, R44.3).
  * This is a unified entry point used by both play-alone and multiplayer modes.
  *
  * @param kind - the ritual type
@@ -470,8 +729,12 @@ export function generateRitual(kind: ChallengeType, night: number, rng: RNG): Ch
     return generateSigil(night, rng);
   } else if (kind === 'lying') {
     return generateLyingCandle(night, rng);
-  } else {
-    // kind === 'wisps'
+  } else if (kind === 'wisps') {
     return generateWisps(night, rng);
+  } else if (kind === 'riddle') {
+    return generateRiddle(night, rng);
+  } else {
+    // kind === 'sequence'
+    return generateSequence(night, rng);
   }
 }

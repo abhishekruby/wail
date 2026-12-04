@@ -104,3 +104,19 @@ export function updateMemory(
     lastGreeting: greeting,
   };
 }
+
+/**
+ * Calculate end-of-night memory update (G17 test extraction).
+ * Pure function used by EndScreen.tsx in a useMemo to prevent double-counting.
+ * Returns updated memory without side effects.
+ */
+export function endOfNightMemory(
+  loadedMemory: Memory,
+  winner: 'living' | 'possessed',
+  myRole: 'Living' | 'Possessed',
+  myVote: number | null,
+  possessedSeat: number,
+  greeting: string
+): Memory {
+  return updateMemory(loadedMemory, winner, myRole, myVote, possessedSeat, greeting);
+}

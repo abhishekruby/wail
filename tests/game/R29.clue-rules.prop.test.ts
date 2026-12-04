@@ -62,6 +62,10 @@ const gameStateArb = fc
   });
 
 describe('R29: Clue rules (HUSH clue engine)', () => {
+  // Note (R44.4): Clear clues for Living receivers are now sharper:
+  // - 70% chance: 2-seat one-of containing Possessed + one other Living seat
+  // - 30% chance: human clue clearing one Living seat
+  // The property tests below still hold because both clue types are always true for Living receivers.
   it('Property 1: Never names the receiver', () => {
     fc.assert(
       fc.property(gameStateArb, fc.integer({ min: 1, max: 1000000 }), (state, seed) => {
@@ -262,6 +266,60 @@ describe('R29: Clue rules (HUSH clue engine)', () => {
             if (foggy.a >= foggy.b) {
               return false;
             }
+          }
+        }
+
+        return true;
+      }),
+      { numRuns: 300 }
+    );
+  });
+
+  // R44.4: Living receivers get sharper clear clues (2-seat one-of or human).
+  // When clear clue is a 2-seat one-of, it must contain the Possessed.
+  // Late-game fallback: if no 2-seat pointer or human clue is possible, any true clue is acceptable.
+  it('Property 5: Living receivers get sharp clear clues (R44.4)', () => {
+    fc.assert(
+      fc.property(gameStateArb, fc.integer({ min: 1, max: 1000000 }), (state, seed) => {
+        const rng = seededRandom(seed);
+
+        // Test for each Living receiver.
+        for (let receiver = 0; receiver < state.playerCount; receiver += 1) {
+          if (state.banished.has(receiver)) {
+            continue;
+          }
+
+          if (state.roles[receiver] !== 'Living') {
+            continue;
+          }
+
+          const { clear } = makeClues(state, receiver, rng);
+
+          // Clear clue must be true (always, no exceptions).
+          if (!isTrue(clear, state)) {
+            return false;
+          }
+
+          // Preferred shapes: 'human' or 2-seat 'one-of' containing Possessed.
+          // Late-game edge case: when no 2-seat pointer or human clue is possible
+          // (all other Living banished, or two Possessed alive), any true clue is acceptable.
+          if (clear.kind === 'human') {
+            // Human clue must be true (already checked above, but verify explicitly).
+            if (state.roles[clear.a] !== 'Living') {
+              return false;
+            }
+          } else if (clear.kind === 'one-of' && clear.ids.length === 2) {
+            // 2-seat one-of must contain at least one Possessed (and it must be true).
+            const containsPossessed = clear.ids.some(
+              (i) => state.roles[i] === 'Possessed' && !state.banished.has(i)
+            );
+            if (!containsPossessed) {
+              return false;
+            }
+          } else {
+            // Late-game fallback: any other clue shape is acceptable IF it's true.
+            // This happens when no 2-seat pointer, no 2-seat one-of with Possessed, and no human clue exists.
+            // Verify it's true (already checked above, so this branch is just documenting the edge case).
           }
         }
 

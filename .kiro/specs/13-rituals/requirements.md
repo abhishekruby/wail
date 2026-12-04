@@ -91,6 +91,30 @@ The owner playtested Play alone on a laptop (1600×900) and found three issues:
 
 **R42.7** WHEN a ritual ends, THE ChallengeScreen SHALL show the result card for 1.5 s, then call `onResult(won)` where `won` is determined by the ritual's checker.
 
+### Part G: Playtest Feedback (R44)
+
+**R44** ON the cream card in HoldToSee, ALL text SHALL use dark ink (`--bg` or dark brass/muted) at high contrast (WCAG AA, 4.5:1 minimum) for readability, with POSSESSED and cursed lines in `--blood`. NO text-shadow or glow SHALL appear on the cream card.
+
+**R44.1** AFTER every ritual ends, THE result card SHALL show three parts: headline ("The seal breaks!" or "The Ghost laughs"), feedback line (what the player did versus what was needed, e.g., "You traced 42%. The Ghost needed 85%."), and reward line ("Your clue will be sharp." or "Your clue will be foggy."). THEN 'Continue' button.
+
+**R44.2** THE 'sigil' ritual SHALL be excluded from the pickRitual rotation (keep code for re-enable later), so only 'spell', 'flame', 'lying', and 'knocks' are picked.
+
+**R44.3 (Part G2):** TWO brain-game rituals SHALL be added: 'riddle' (The Ghost's Riddle) and 'sequence' (What Comes Next?). BOTH SHALL use a shared ritual stage with 4 large brass answer plates arranged in a 2×2 grid in the play area, 15 s time limit, and work with mouse and touch. THE pickRitual rotation SHALL become: riddle, sequence, spell, flame, lying, knocks (6 rituals, no sigil or wisps).
+
+**R44.3.1 (riddle):** THE riddle ritual SHALL generate a short eerie arithmetic word problem from templates with numbers chosen by RNG and difficulty by night. Night 1: one step, small numbers (e.g., "Seven candles burn. The Ghost snuffs three. How many burn now?"). Night 2-3: two steps (e.g., "Seven candles burn. The Ghost snuffs three, then lights four more. How many burn now?"). Night 4+: two steps with multiplication (e.g., "Seven candles burn. The Ghost snuffs three, then lights twice as many as remain. How many burn now?"). THE answer choices SHALL be: the right answer, off-by-one higher, off-by-one lower, and a common wrong-order result (e.g., 3+4 instead of 7-3+4), all shuffled. THE feedback line SHALL read "You chose N; the answer was M." (failure) or "You chose the right answer." (success).
+
+**R44.3.2 (sequence):** THE sequence ritual SHALL generate a number or letter pattern of 4-5 items and ask for the next item. Night 1: simple steps (e.g., 2, 4, 6, 8, ?). Night 2+: alternating steps (e.g., 1, 3, 2, 4, 3, ?), doubling (e.g., 2, 4, 8, 16, ?), or letters skipping (e.g., A, C, E, G, ?). THE answer choices SHALL be: the right answer, off-by-one, the previous item, and a common wrong pattern (e.g., next letter with no skip). THE feedback line SHALL read "The sequence was N; the answer was M." (failure) or "You found the pattern." (success).
+
+**R44.3.3 (purity):** THE generators `generateRiddle(night, rng)` and `generateSequence(night, rng)` SHALL be pure functions in `src/game/challenges.ts` returning `{ question: string; choices: number[]; answer: number }` (riddle) and `{ items: Array<number | string>; choices: Array<number | string>; answer: number | string }` (sequence). THE checkers `checkRiddle(data, input)` and `checkSequence(data, input)` SHALL return boolean. THE property tests SHALL verify: the answer is always among the 4 choices, exactly one choice is correct, all choices are distinct, numbers stay small (<100), sequences have 4-5 items and 4 choices.
+
+**R44.3.4 (harness):** THE harness at `spikes/ritual-harness.html` SHALL be able to show riddle and sequence rituals via `?kind=riddle` and `?kind=sequence`, calling `generateRitual` from the same export used by ChallengeScreen.
+
+**R44.4 (Part G3, sharper clues):** THE CLEAR clue (the reward for winning the ritual) for a Living receiver SHALL become a sharp pointer: with probability 0.7 a 'one-of' with exactly 2 seats, one of which is the Possessed and the other a random Living seat other than the receiver (eerie phrasing: "One of two hands holds the knife: Mia or Sam", "The Ghost whispers two names: Mia… or Sam", "Between Mia and Sam, one belongs to me"); otherwise a 'human' clue clearing one other seat. THE clue MUST always be true for Living receivers (keep that rule). THE FOGGY clue (after losing) SHALL stay vague (one-of with 3 seats, same-side, next-to, far-from, apart) and true for Living receivers. POSSESSED receivers SHALL keep the existing lie rate. BOTS SHALL treat 2-seat one-of clues as sharp accusations (full weight for both names, not weight / seats.length).
+
+**R44.4 (Part G3, sharper clues):** THE CLEAR clue (the reward for winning the ritual) for a Living receiver SHALL become a sharp pointer: with probability 0.7 a 'one-of' with exactly 2 seats, one of which is the Possessed and the other a random Living seat other than the receiver (eerie phrasing: "One of two hands holds the knife: Mia or Sam", "The Ghost whispers two names: Mia… or Sam", "Between Mia and Sam, one belongs to me"); otherwise a 'human' clue clearing one other seat. THE clue MUST always be true for Living receivers (keep that rule). THE FOGGY clue (after losing) SHALL stay vague (one-of with 3 seats, same-side, next-to, far-from, apart) and true for Living receivers. POSSESSED receivers SHALL keep the existing lie rate. BOTS SHALL treat 2-seat one-of clues as sharp accusations (full weight for both names, not weight / seats.length).
+
+---
+
 ### Part D: The Verdict (R43)
 
 **R43** AFTER everyone has voted, THE table SHALL display a vote tally that reveals each vote one by one (~0.9 s per vote) as a brass arrow from voter to target plus a line in a tally list (e.g., "Mia → Sam"), with running counts displayed on each name plate. AFTER all votes are shown, THE tally SHALL hold for 1.5 s on a final line: "The table has chosen… Sam" with a drumroll or heartbeat sound. WHEN votes are tied, THE Ghost breaks the tie and shows "The Ghost breaks the tie" before the final line. THE tally SHALL stay visible until the reveal starts.

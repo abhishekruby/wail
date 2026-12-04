@@ -169,8 +169,38 @@ export const hi: Strings = {
   ritualLyingRule: "वह मोमबत्ती ढूँढो जो झूठ बोलती है।",
   ritualWispsTitle: "भूत-प्रेतों को भगाओ",
   ritualWispsRule: "सिर्फ़ पीले भूतों को भगाओ।",
+  
+  // R44.3: Brain-game rituals
+  ritualRiddleTitle: "भूत की पहेली",
+  ritualRiddleRule: "ध्यान से सोचो…",
+  ritualSequenceTitle: "अगली संख्या क्या है?",
+  ritualSequenceRule: "पैटर्न ढूँढो…",
+  
   ritualSuccess: "मुहर टूट गई!",
   ritualFailure: "भूत हँस रहा है",
+  
+  // R44.1: Ritual feedback lines (what the player did vs. what was needed)
+  ritualFeedbackSpellWon: "तुमने शब्द सही लिखा।",
+  ritualFeedbackSpellLost: (input: string, word: string) => `तुमने ${input} लिखा; शब्द ${word} था।`,
+  ritualFeedbackFlameWon: "तुमने लौ को स्थिर रखा।",
+  ritualFeedbackFlameLost: (seconds: string, target: string) => `तुमने लौ ${target} में से ${seconds} सेकंड रखी।`,
+  ritualFeedbackSigilWon: "तुमने निशान खींचा।",
+  ritualFeedbackSigilLost: (percent: number) => `तुमने ${percent}% खींचा। भूत को 85% चाहिए था।`,
+  ritualFeedbackLyingWon: "तुमने झूठे को ढूँढा।",
+  ritualFeedbackLyingLost: (picked: number, liar: number) => `तुमने ${picked}वीं मोमबत्ती चुनी; झूठी ${liar}वीं थी।`,
+  ritualFeedbackKnocksWon: "तुमने सही गिना।",
+  ritualFeedbackKnocksLost: (count: number, actual: number) => `तुमने ${count} गिने; ${actual} दस्तकें थीं।`,
+  
+  // R44.3: Brain-game feedback
+  ritualFeedbackRiddleWon: "तुमने सही जवाब चुना।",
+  ritualFeedbackRiddleLost: (input: number, answer: number) => `तुमने ${input} चुना; जवाब ${answer} था।`,
+  ritualFeedbackSequenceWon: "तुमने पैटर्न ढूँढा।",
+  ritualFeedbackSequenceLost: (items: string, answer: string) => `अनुक्रम ${items} था; जवाब ${answer} था।`,
+  
+  // Reward lines
+  ritualRewardSharp: "तुम्हारा सुराग साफ़ होगा।",
+  ritualRewardFoggy: "तुम्हारा सुराग धुंधला होगा।",
+  
   ritualNearMissSpell: (correct, total) => `बस थोड़ा और: ${total} में से ${correct} सही`,
   ritualNearMissFlame: (seconds) => `बस थोड़ा और: 5 में से ${seconds} सेकंड`,
   ritualNearMissSigil: (percent) => `बस थोड़ा और: ${percent}% खींचा`,

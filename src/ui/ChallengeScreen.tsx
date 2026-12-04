@@ -20,9 +20,26 @@ import type {
   FlameData, 
   SigilData, 
   LyingCandleData, 
-  WispsData, 
+  WispsData,
+  RiddleData,
+  SequenceData,
   ChallengeData 
 } from '../game/challenges.js';
+
+/**
+ * G4: Type-safe ritual result data for feedback.
+ * Each ritual returns its specific data shape for the result card.
+ */
+type RitualResultData =
+  | { kind: 'spell'; input: number[]; word: string }
+  | { kind: 'flame'; onTimeMs: number }
+  | { kind: 'sigil'; percent: number }
+  | { kind: 'lying'; tapped: number; liar: number }
+  | { kind: 'wisps'; paleTapped: number; redTapped: number }
+  | { kind: 'knocks'; input: number; count: number }
+  | { kind: 'song'; input: number[]; sequence: number[] }
+  | { kind: 'riddle'; input: number; answer: number }
+  | { kind: 'sequence'; input: number | string; answer: number | string };
 
 interface ChallengeScreenProps {
   kind: ChallengeType;
@@ -40,6 +57,7 @@ export function ChallengeScreen({ kind, data, night, onResult }: ChallengeScreen
   const [nearMiss, setNearMiss] = useState<string | null>(null);
   const [showContinue, setShowContinue] = useState(false);
   const [progress, setProgress] = useState<string>('');
+  const [feedbackData, setFeedbackData] = useState<RitualResultData | null>(null); // G4: typed, not any
   const settings = loadSettings(
     (k) => localStorage.getItem(k),
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -69,9 +87,10 @@ export function ChallengeScreen({ kind, data, night, onResult }: ChallengeScreen
     setState('play');
   };
 
-  const handleDone = (result: boolean, nearMissMsg?: string) => {
+  const handleDone = (result: boolean, nearMissMsg?: string, extraData?: RitualResultData) => {
     setWon(result);
     setNearMiss(nearMissMsg ?? null);
+    setFeedbackData(extraData ?? null); // G4: typed parameter
     setState('result');
 
     // R43.1: Show Continue button after 2s
@@ -92,6 +111,8 @@ export function ChallengeScreen({ kind, data, night, onResult }: ChallengeScreen
     wisps: t.ritualWispsTitle,
     knocks: t.challengeKnocksTitle,
     song: t.challengeSongTitle,
+    riddle: t.ritualRiddleTitle,
+    sequence: t.ritualSequenceTitle,
   }[kind];
 
   const rule = {
@@ -102,7 +123,54 @@ export function ChallengeScreen({ kind, data, night, onResult }: ChallengeScreen
     wisps: t.ritualWispsRule,
     knocks: t.challengeKnocksRule,
     song: t.challengeSongRule,
+    riddle: t.ritualRiddleRule,
+    sequence: t.ritualSequenceRule,
   }[kind];
+  
+  // R44.1: Compute feedback line from feedbackData
+  // Part G defect 1 fix: narrow on feedbackData.kind so TypeScript knows the exact type of each field
+  const getFeedbackLine = () => {
+    if (!feedbackData) return null;
+    
+    if (feedbackData.kind === 'spell') {
+      // TypeScript now knows feedbackData is { kind: 'spell'; input: number[]; word: string }
+      const inputStr = feedbackData.input.map((n) => String.fromCharCode(65 + n)).join('');
+      return won ? t.ritualFeedbackSpellWon : t.ritualFeedbackSpellLost(inputStr, feedbackData.word);
+    }
+    if (feedbackData.kind === 'flame') {
+      // TypeScript now knows feedbackData is { kind: 'flame'; onTimeMs: number }
+      const seconds = (feedbackData.onTimeMs / 1000).toFixed(1);
+      const target = '5.0';
+      return won ? t.ritualFeedbackFlameWon : t.ritualFeedbackFlameLost(seconds, target);
+    }
+    if (feedbackData.kind === 'sigil') {
+      // TypeScript now knows feedbackData is { kind: 'sigil'; percent: number }
+      return won ? t.ritualFeedbackSigilWon : t.ritualFeedbackSigilLost(feedbackData.percent);
+    }
+    if (feedbackData.kind === 'lying') {
+      // TypeScript now knows feedbackData is { kind: 'lying'; tapped: number; liar: number }
+      return won ? t.ritualFeedbackLyingWon : t.ritualFeedbackLyingLost(feedbackData.tapped + 1, feedbackData.liar + 1); // 1-indexed
+    }
+    if (feedbackData.kind === 'knocks') {
+      // TypeScript now knows feedbackData is { kind: 'knocks'; input: number; count: number }
+      return won ? t.ritualFeedbackKnocksWon : t.ritualFeedbackKnocksLost(feedbackData.input, feedbackData.count);
+    }
+    if (feedbackData.kind === 'riddle') {
+      // TypeScript now knows feedbackData is { kind: 'riddle'; input: number; answer: number }
+      return won ? t.ritualFeedbackRiddleWon : t.ritualFeedbackRiddleLost(feedbackData.input, feedbackData.answer);
+    }
+    if (feedbackData.kind === 'sequence') {
+      // TypeScript now knows feedbackData is { kind: 'sequence'; input: number | string; answer: number | string }
+      const itemsStr = String(feedbackData.input);
+      const answerStr = String(feedbackData.answer);
+      return won ? t.ritualFeedbackSequenceWon : t.ritualFeedbackSequenceLost(itemsStr, answerStr);
+    }
+    
+    return null;
+  };
+  
+  const feedbackLine = getFeedbackLine();
+  const rewardLine = won ? t.ritualRewardSharp : t.ritualRewardFoggy;
 
   // Shared ritual stage wrapper
   const renderPlayPhase = () => {
@@ -113,6 +181,8 @@ export function ChallengeScreen({ kind, data, night, onResult }: ChallengeScreen
     if (kind === 'wisps') return <WispsPlay data={data as WispsData} night={night} onDone={handleDone} onProgress={setProgress} />;
     if (kind === 'knocks') return <KnocksPlay data={data as KnocksData} onDone={handleDone} onProgress={setProgress} />;
     if (kind === 'song') return <SongPlay data={data as SongData} onDone={handleDone} onProgress={setProgress} />;
+    if (kind === 'riddle') return <RiddlePlay data={data as RiddleData} onDone={handleDone} onProgress={setProgress} />;
+    if (kind === 'sequence') return <SequencePlay data={data as SequenceData} onDone={handleDone} onProgress={setProgress} />;
     return null;
   };
 
@@ -129,6 +199,8 @@ export function ChallengeScreen({ kind, data, night, onResult }: ChallengeScreen
             {kind === 'sigil' && '☯️'}
             {kind === 'lying' && '🕯️🕯️🕯️'}
             {kind === 'wisps' && '👻'}
+            {kind === 'riddle' && '🧮'}
+            {kind === 'sequence' && '🔢'}
           </div>
           <h2 class="ritual-title">{title}</h2>
           <p class="ritual-rule">{rule}</p>
@@ -172,12 +244,19 @@ export function ChallengeScreen({ kind, data, night, onResult }: ChallengeScreen
       {/* R42: Result card with Continue button (R43.1) */}
       {state === 'result' && (
         <div class={`ritual-result ${won ? 'won' : 'lost'} ${calm ? '' : 'fade-in'}`}>
+          {/* R44.1: Headline */}
           <div class="result-message">
             {won ? t.ritualSuccess : t.ritualFailure}
           </div>
-          {nearMiss && (
-            <div class="result-near-miss">{nearMiss}</div>
+          
+          {/* R44.1: Feedback line */}
+          {feedbackLine && (
+            <div class="result-feedback">{feedbackLine}</div>
           )}
+          
+          {/* R44.1: Reward line */}
+          <div class="result-reward">{rewardLine}</div>
+          
           {showContinue && (
             <button class="btn" onClick={handleContinue}>
               {t.continueBtnLabel}
@@ -475,7 +554,7 @@ function KnocksPlay({ data, onDone, onProgress }: { data: KnocksData; onDone: (w
  * SpellPlay: show letters with planchette, player taps them in order (R42.1, Task 16, Part F).
  * Design: BoardHeader arc, planchette glides to each letter, invisible circular hit targets.
  */
-function SpellPlay({ data, night, onDone, onProgress }: { data: SpellData; night: number; onDone: (won: boolean, nearMiss?: string) => void; onProgress: (s: string) => void }) {
+function SpellPlay({ data, night, onDone, onProgress }: { data: SpellData; night: number; onDone: (won: boolean, nearMiss?: string, extraData?: any) => void; onProgress: (s: string) => void }) {
   const { t } = useI18n();
   const [phase, setPhase] = useState<'show' | 'input'>('show');
   const [currentShow, setCurrentShow] = useState(0);
@@ -525,12 +604,16 @@ function SpellPlay({ data, night, onDone, onProgress }: { data: SpellData; night
       if (currentInput.length < data.letters.length) {
         const correct = currentInput.filter((v, i) => v === data.letters[i]).length;
         const nearMiss = correct > 0 ? t.ritualNearMissSpell(correct, data.letters.length) : undefined;
-        onDone(false, nearMiss);
+        
+        // R44.1: Pass feedback data (input as letters, word as letters)
+        const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+        const inputWord = currentInput.map((i) => letters[i]).join('');
+        onDone(false, nearMiss, { input: inputWord, word: data.word });
       }
     }, 10000);
 
     return () => clearTimeout(timer);
-  }, [phase, data.letters, t]);
+  }, [phase, data.letters, data.word, t]);
   
   useEffect(() => {
     if (phase === 'show') {
@@ -597,6 +680,10 @@ function SpellPlay({ data, night, onDone, onProgress }: { data: SpellData; night
       const correct = newInput.length - 1;
       const nearMiss = correct > 0 ? t.ritualNearMissSpell(correct, data.letters.length) : undefined;
       
+      // R44.1: Pass feedback data
+      const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+      const inputWord = newInput.map((i) => letters[i]).join('');
+      
       // Shake board (calm mode off)
       if (!calm && boardRef.current) {
         boardRef.current.classList.add('shake');
@@ -609,7 +696,7 @@ function SpellPlay({ data, night, onDone, onProgress }: { data: SpellData; night
         }, 400);
       }
       
-      onDone(false, nearMiss);
+      onDone(false, nearMiss, { input: inputWord, word: data.word });
       return;
     }
     
@@ -618,7 +705,7 @@ function SpellPlay({ data, night, onDone, onProgress }: { data: SpellData; night
       if (finishedRef.current) return;
       finishedRef.current = true;
       vibrate([200]);
-      onDone(true);
+      onDone(true, undefined, { input: data.word, word: data.word });
     }
   };
   
@@ -1519,6 +1606,168 @@ function WispsPlay({ data, night, onDone, onProgress }: { data: WispsData; night
           </button>
         )
       )}
+    </div>
+  );
+}
+
+/**
+ * RiddlePlay: solve the Ghost's arithmetic riddle (R44.3.1, G5).
+ * Design: question text at top, 4 brass answer plates in 2×2 grid, 15 s timeout.
+ */
+function RiddlePlay({ data, onDone, onProgress }: { 
+  data: RiddleData; 
+  onDone: (won: boolean, nearMiss?: string, extraData?: RitualResultData) => void; 
+  onProgress: (s: string) => void 
+}) {
+  const { t } = useI18n();
+  const [tapped, setTapped] = useState<number | null>(null);
+  const finishedRef = useRef(false);
+
+  useEffect(() => {
+    onProgress(t.ritualRiddleRule);
+  }, [onProgress, t]);
+
+  // 15 s timeout
+  useEffect(() => {
+    if (finishedRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      if (finishedRef.current) return;
+      finishedRef.current = true;
+
+      const won = false;
+      const correctAnswer = data.choices[data.answer]!;
+      // G4: typed extraData with kind
+      onDone(won, undefined, { kind: 'riddle', input: -1, answer: correctAnswer });
+    }, 15000);
+
+    return () => clearTimeout(timer);
+  }, [data]);
+
+  const handleTap = (choiceIdx: number) => {
+    if (tapped !== null || finishedRef.current) return;
+
+    finishedRef.current = true;
+    setTapped(choiceIdx);
+
+    const won = choiceIdx === data.answer;
+    const tappedValue = data.choices[choiceIdx]!;
+    const correctAnswer = data.choices[data.answer]!;
+
+    // Visual feedback
+    if (won) {
+      vibrate([200]);
+    } else {
+      vibrate([100]);
+    }
+
+    setTimeout(() => {
+      // G4: typed extraData with kind
+      onDone(won, undefined, { kind: 'riddle', input: tappedValue, answer: correctAnswer });
+    }, 800);
+  };
+
+  return (
+    <div class="riddle-play">
+      <div class="riddle-question">{data.question}</div>
+      
+      <div class="answer-grid">
+        {data.choices.map((choice, idx) => (
+          <button
+            key={idx}
+            class={`answer-plate ${tapped === idx ? (idx === data.answer ? 'correct' : 'wrong') : ''}`}
+            onClick={() => handleTap(idx)}
+            disabled={tapped !== null}
+          >
+            {choice}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * SequencePlay: find the next item in a pattern (R44.3.2, G5).
+ * Design: sequence items at top, 4 brass answer plates in 2×2 grid, 15 s timeout.
+ */
+function SequencePlay({ data, onDone, onProgress }: { 
+  data: SequenceData; 
+  onDone: (won: boolean, nearMiss?: string, extraData?: RitualResultData) => void; 
+  onProgress: (s: string) => void 
+}) {
+  const { t } = useI18n();
+  const [tapped, setTapped] = useState<number | string | null>(null);
+  const finishedRef = useRef(false);
+
+  useEffect(() => {
+    onProgress(t.ritualSequenceRule);
+  }, [onProgress, t]);
+
+  // 15 s timeout
+  useEffect(() => {
+    if (finishedRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      if (finishedRef.current) return;
+      finishedRef.current = true;
+
+      const won = false;
+      // G4: typed extraData with kind
+      onDone(won, undefined, { 
+        kind: 'sequence', 
+        input: typeof data.answer === 'number' ? -1 : '?', 
+        answer: data.answer 
+      });
+    }, 15000);
+
+    return () => clearTimeout(timer);
+  }, [data]);
+
+  const handleTap = (choice: number | string) => {
+    if (tapped !== null || finishedRef.current) return;
+
+    finishedRef.current = true;
+    setTapped(choice);
+
+    const won = choice === data.answer;
+
+    // Visual feedback
+    if (won) {
+      vibrate([200]);
+    } else {
+      vibrate([100]);
+    }
+
+    setTimeout(() => {
+      // G4: typed extraData with kind
+      onDone(won, undefined, { kind: 'sequence', input: choice, answer: data.answer });
+    }, 800);
+  };
+
+  return (
+    <div class="sequence-play">
+      <div class="sequence-items">
+        {data.items.map((item, idx) => (
+          <span key={idx}>
+            {item}
+            {idx < data.items.length - 1 && <span class="sequence-dot"> • </span>}
+          </span>
+        ))}
+      </div>
+      
+      <div class="answer-grid">
+        {data.choices.map((choice, idx) => (
+          <button
+            key={idx}
+            class={`answer-plate ${tapped === choice ? (choice === data.answer ? 'correct' : 'wrong') : ''}`}
+            onClick={() => handleTap(choice)}
+            disabled={tapped !== null}
+          >
+            {choice}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

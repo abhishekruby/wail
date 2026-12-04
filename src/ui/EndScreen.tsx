@@ -4,14 +4,14 @@
  */
 
 import { h } from 'preact';
-import { useState, useEffect, useRef } from 'preact/hooks';
+import { useState, useEffect, useRef, useMemo } from 'preact/hooks';
 import { useI18n } from './i18n/use-i18n.js';
 import type { Role, GameResult, HushClue } from '../game/types.js';
 import type { Strings } from './i18n/en.js';
 import { clueTextForSeat } from './clue-text.js';
 import { isClueTrue } from '../game/clues.js';
 import { nearMiss } from '../game/near-miss.js';
-import { loadMemory, saveMemory, updateMemory } from '../game/memory.js';
+import { loadMemory, saveMemory, endOfNightMemory } from '../game/memory.js';
 import { rankName, rankProgress } from '../game/ranks.js';
 
 interface RoundClueRecord {
@@ -90,15 +90,19 @@ export function EndScreen({
   // Task 15: Find possessed seat
   const possessedSeat = roles.findIndex((r) => r === 'Possessed');
 
-  // Bug 4 fix: Calculate updated memory immediately so scoreLine uses it
-  const updatedMemory = possessedSeat !== -1 ? updateMemory(
-    memory,
-    winner,
-    myRole,
-    myVote ?? null,
-    possessedSeat,
-    greeting
-  ) : memory;
+  // G17 fix: Compute updated memory exactly once using useMemo over the initial memory value
+  // This prevents double-counting: even if the component re-renders after setMemory(updatedMemory),
+  // useMemo ensures endOfNightMemory is called only once with the memory from mount.
+  const updatedMemory = useMemo(() => {
+    return possessedSeat !== -1 ? endOfNightMemory(
+      memory,
+      winner,
+      myRole,
+      myVote ?? null,
+      possessedSeat,
+      greeting
+    ) : memory;
+  }, []); // Empty deps: compute once at mount, never recompute
 
   useEffect(() => {
     // Update progress

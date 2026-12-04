@@ -22,8 +22,9 @@ type PhrasePools = {
 };
 
 /**
- * English phrase pools (R40).
+ * English phrase pools (R40, R44.4).
  * Each phrase has {name} placeholders for player names.
+ * 2-seat one-of phrasings are accusatory (R44.4).
  */
 const PHRASE_POOLS_EN: PhrasePools = {
   human: [
@@ -34,11 +35,11 @@ const PHRASE_POOLS_EN: PhrasePools = {
     'The Ghost whispers: {name} is not mine',
   ],
   'one-of-2': [
-    'One of {a} and {b} belongs to me',
-    'Either {a} or {b} is mine',
-    'Among {a}, {b}: one heart beats for me',
-    'One shadow falls: {a} or {b}',
-    'The darkness claims one: {a}, {b}',
+    'One of two hands holds the knife: {a} or {b}',
+    'The Ghost whispers two names: {a}… or {b}',
+    'Between {a} and {b}, one belongs to me',
+    'The Ghost accuses: {a} or {b}',
+    'Two faces. One lies. {a} or {b}',
   ],
   'one-of-3': [
     'One of {a}, {b} and {c} is mine',
@@ -78,8 +79,9 @@ const PHRASE_POOLS_EN: PhrasePools = {
 };
 
 /**
- * Hindi phrase pools (R40, R37).
+ * Hindi phrase pools (R40, R37, R44.4).
  * Parallel translations of the English pools.
+ * 2-seat one-of phrasings are accusatory (R44.4).
  */
 const PHRASE_POOLS_HI: PhrasePools = {
   human: [
@@ -90,11 +92,11 @@ const PHRASE_POOLS_HI: PhrasePools = {
     'भूत फुसफुसाता है: {name} मेरा नहीं है',
   ],
   'one-of-2': [
-    '{a} और {b} में से एक मेरा है',
-    'या तो {a} या {b} मेरा है',
-    '{a}, {b} में से: एक दिल मेरे लिए धड़कता है',
-    'एक परछाई गिरती है: {a} या {b}',
-    'अंधेरा एक को दावा करता है: {a}, {b}',
+    'दो हाथों में से एक में चाकू है: {a} या {b}',
+    'भूत दो नाम फुसफुसाता है: {a}… या {b}',
+    '{a} और {b} में से, एक मेरा है',
+    'भूत आरोप लगाता है: {a} या {b}',
+    'दो चेहरे। एक झूठ। {a} या {b}',
   ],
   'one-of-3': [
     '{a}, {b} और {c} में से एक मेरा है',

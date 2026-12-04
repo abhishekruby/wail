@@ -50,6 +50,23 @@
   min-height: 24px;
 }
 
+/* Result card feedback and reward lines (R44.1) */
+.result-feedback {
+  font: 500 20px var(--font);
+  color: var(--muted);
+  text-align: center;
+  margin: 12px 0;
+  max-width: 36ch;
+  line-height: 1.4;
+}
+
+.result-reward {
+  font: 600 18px var(--font);
+  color: var(--brass);
+  text-align: center;
+  margin: 8px 0 16px;
+}
+
 /* Spell the Name */
 .spell-play-container {
   display: flex;
@@ -429,5 +446,138 @@ body.calm .knock-number-plate:hover {
   
   .ritual-rule-small {
     font-size: 17px;
+  }
+}
+
+/* Riddle and Sequence Rituals (R44.3, G1: no fixed heights, panels grow with content) */
+.riddle-play,
+.sequence-play {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  min-height: 100%; /* Allow growth, don't force 100% if content is taller */
+  padding: 24px;
+}
+
+.riddle-question {
+  font: 400 italic 20px var(--ghost);
+  color: var(--cream);
+  text-align: center;
+  max-width: 36ch;
+  line-height: 1.5;
+  white-space: normal; /* G1: allow wrapping */
+  font-variant-numeric: lining-nums tabular-nums; /* G2: lining figures for numbers */
+}
+
+.sequence-items {
+  font: 600 32px var(--font);
+  color: var(--cream);
+  text-align: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-variant-numeric: lining-nums tabular-nums; /* G2: lining figures */
+}
+
+.sequence-dot {
+  color: var(--brass);
+  font-size: 24px;
+}
+
+.answer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto; /* G1: auto rows, not 1fr, so grid grows with content */
+  gap: 16px;
+  width: 100%;
+  max-width: 400px;
+  align-items: center;
+}
+
+.answer-plate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100px; /* G1: reduced from 120px, allows shrink on small screens */
+  width: 100%;
+  background: linear-gradient(to bottom, var(--brass-hi), var(--brass));
+  border: 1px solid #8b6f3a;
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 8px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.2s;
+  
+  font: 700 48px var(--font);
+  color: var(--ink);
+  text-align: center;
+  font-variant-numeric: lining-nums tabular-nums; /* G2: lining figures for answer numbers */
+}
+
+.answer-plate:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.answer-plate:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+.answer-plate:disabled {
+  cursor: not-allowed;
+}
+
+.answer-plate.correct {
+  animation: glow-spirit 0.4s ease-out;
+  box-shadow: 0 0 24px var(--spirit), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.answer-plate.wrong {
+  animation: flash-blood 0.4s ease-out;
+  box-shadow: 0 0 16px var(--blood), inset 0 1px 0 rgba(0, 0, 0, 0.3);
+  opacity: 0.6;
+}
+
+@keyframes glow-spirit {
+  0% {
+    box-shadow: 0 0 0 var(--spirit), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 32px var(--spirit), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+  100% {
+    box-shadow: 0 0 24px var(--spirit), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+}
+
+@keyframes flash-blood {
+  0% {
+    box-shadow: 0 0 0 var(--blood), inset 0 1px 0 rgba(0, 0, 0, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 24px var(--blood), inset 0 1px 0 rgba(0, 0, 0, 0.3);
+  }
+  100% {
+    box-shadow: 0 0 16px var(--blood), inset 0 1px 0 rgba(0, 0, 0, 0.3);
+  }
+}
+
+/* Responsive: smaller answer plates on small screens (G1: reduced to 64px minimum) */
+@media (max-width: 450px) {
+  .answer-plate {
+    min-height: 64px; /* G1: allow plates to shrink to 64px on small screens */
+    font-size: 36px;
+  }
+  
+  .riddle-question {
+    font-size: 18px;
+  }
+  
+  .sequence-items {
+    font-size: 28px;
   }
 }

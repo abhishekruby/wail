@@ -150,10 +150,13 @@ function pick(list: HushClue[], rng: RNG): HushClue | null {
 }
 
 /**
- * Generate a clear clue and a foggy clue for a player (R29).
+ * Generate a clear clue and a foggy clue for a player (R29, R44.4).
  *
- * Clear clues: 'human', 'one-of' (2 IDs), 'next-to'.
- * Foggy clues: 'one-of' (3 IDs), 'same-side'.
+ * Clear clues (R44.4 sharper): For Living receivers, with probability 0.7 a 2-seat 'one-of'
+ * containing the Possessed and one other Living seat (not the receiver); otherwise a 'human' clue.
+ * For Possessed receivers, the existing lie rate (55%) applies.
+ *
+ * Foggy clues: 'one-of' (3 IDs), 'same-side', 'next-to', 'far-from', 'apart'.
  *
  * Rules:
  * - Living players always receive true clues (both clear and foggy).
@@ -169,7 +172,8 @@ function pick(list: HushClue[], rng: RNG): HushClue | null {
  * @example
  * const state = { roles: ['Living', 'Possessed', 'Living', 'Living', 'Living'], banished: new Set(), playerCount: 5 };
  * const clues = makeClues(state, 0, Math.random);
- * // clues.clear might be { kind: 'human', a: 2 }
+ * // clues.clear might be { kind: 'one-of', ids: [1, 2] } where 1 is Possessed, 2 is Living
+ * // or { kind: 'human', a: 2 }
  * // clues.foggy might be { kind: 'same-side', a: 2, b: 3 }
  * // Both are factually true (receiver 0 is Living).
  */
@@ -181,13 +185,8 @@ export function makeClues(
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
   const receiverRole = state.roles[receiver]!;
 
-  // Generate candidate clues for clear and foggy shapes.
-  const clearCandidates = candidates(receiver, state, false);
+  // Generate candidate clues for foggy shapes (unchanged).
   const foggyCandidates = candidates(receiver, state, true);
-
-  // Split each set into truths and lies.
-  const clearTruths = clearCandidates.filter((c) => isTrue(c, state));
-  const clearLies = clearCandidates.filter((c) => !isTrue(c, state));
   const foggyTruths = foggyCandidates.filter((c) => isTrue(c, state));
   const foggyLies = foggyCandidates.filter((c) => !isTrue(c, state));
 
@@ -196,10 +195,45 @@ export function makeClues(
 
   if (receiverRole === 'Living') {
     // Living players always get true clues.
-    clear = pick(clearTruths, rng);
+    // Clear clue (R44.4): 70% chance of a sharp 2-seat one-of, 30% chance of human.
+    // Late-game fallback: when no 2-seat pointer exists (all other Living banished, or two Possessed alive),
+    // try any 2-seat one-of containing a Possessed, then human, then any true clue.
+    if (rng() < 0.7) {
+      // Build a sharp 2-seat one-of: Possessed + one other Living seat (not receiver).
+      clear = makeTwoSeatPointer(receiver, state, rng);
+      
+      // Fallback 1: If 2-seat pointer failed, try any 2-seat one-of containing at least one Possessed.
+      if (clear === null) {
+        const twoSeatCandidates = candidates(receiver, state, false).filter(
+          (c) => c.kind === 'one-of' && c.ids.length === 2
+        );
+        const twoSeatWithPossessed = twoSeatCandidates.filter((c) => isTrue(c, state));
+        clear = pick(twoSeatWithPossessed, rng);
+      }
+    }
+    
+    // If 2-seat pointer failed or we're in the 30%, use human.
+    if (clear === null) {
+      const humanCandidates = candidates(receiver, state, false).filter(
+        (c) => c.kind === 'human'
+      );
+      const humanTruths = humanCandidates.filter((c) => isTrue(c, state));
+      clear = pick(humanTruths, rng);
+    }
+    
+    // Fallback 2: Late game edge case - if no human clue, use any true clue from foggy pool.
+    if (clear === null) {
+      clear = pick(foggyTruths, rng);
+    }
+
     foggy = pick(foggyTruths, rng);
   } else {
     // Possessed players get false clues 55% of the time (independently for each clue).
+    // Clear clue: use the old logic (pick from all candidates).
+    const clearCandidates = candidates(receiver, state, false);
+    const clearTruths = clearCandidates.filter((c) => isTrue(c, state));
+    const clearLies = clearCandidates.filter((c) => !isTrue(c, state));
+
     if (clearLies.length > 0 && rng() < 0.55) {
       clear = pick(clearLies, rng);
     } else {
@@ -215,12 +249,16 @@ export function makeClues(
 
   // Fallback: if a clue could not be generated, use a true clue from the other category.
   if (clear === null) {
+    const clearCandidates = candidates(receiver, state, false);
+    const clearTruths = clearCandidates.filter((c) => isTrue(c, state));
     clear =
       pick(clearTruths, rng) ??
       pick(foggyTruths, rng) ??
       ({ kind: 'human', a: (receiver + 1) % state.playerCount } as HushClue);
   }
   if (foggy === null) {
+    const clearCandidates = candidates(receiver, state, false);
+    const clearTruths = clearCandidates.filter((c) => isTrue(c, state));
     foggy =
       pick(foggyTruths, rng) ??
       pick(clearTruths, rng) ??
@@ -228,6 +266,66 @@ export function makeClues(
   }
 
   return { clear, foggy };
+}
+
+/**
+ * Build a sharp 2-seat one-of clue for a Living receiver (R44.4).
+ * Returns a clue with exactly 2 seats: one is the Possessed, the other is a random Living seat (not the receiver).
+ * Returns null if no such clue can be built (e.g., not enough players).
+ *
+ * @param receiver - candle index of the receiving player
+ * @param state - current game state
+ * @param rng - injected RNG function
+ * @returns a 2-seat one-of clue, or null if impossible
+ *
+ * @internal
+ */
+function makeTwoSeatPointer(
+  receiver: number,
+  state: GameState,
+  rng: RNG
+): HushClue | null {
+  // Find all alive Possessed seats.
+  const possessedSeats: number[] = [];
+  for (let i = 0; i < state.playerCount; i += 1) {
+    if (
+      i !== receiver &&
+      !state.banished.has(i) &&
+      state.roles[i] === 'Possessed'
+    ) {
+      possessedSeats.push(i);
+    }
+  }
+
+  // Find all alive Living seats (not the receiver).
+  const livingSeats: number[] = [];
+  for (let i = 0; i < state.playerCount; i += 1) {
+    if (
+      i !== receiver &&
+      !state.banished.has(i) &&
+      state.roles[i] === 'Living'
+    ) {
+      livingSeats.push(i);
+    }
+  }
+
+  // If we don't have at least 1 Possessed and 1 Living, we can't build a 2-seat pointer.
+  if (possessedSeats.length === 0 || livingSeats.length === 0) {
+    return null;
+  }
+
+  // Pick a random Possessed seat.
+  const possessedIdx = Math.floor(rng() * possessedSeats.length);
+  const possessed = possessedSeats[possessedIdx]!; // eslint-disable-line @typescript-eslint/no-non-null-assertion
+
+  // Pick a random Living seat (not the receiver).
+  const livingIdx = Math.floor(rng() * livingSeats.length);
+  const living = livingSeats[livingIdx]!; // eslint-disable-line @typescript-eslint/no-non-null-assertion
+
+  // Return a 2-seat one-of with IDs in ascending order.
+  return possessed < living
+    ? { kind: 'one-of', ids: [possessed, living] }
+    : { kind: 'one-of', ids: [living, possessed] };
 }
 
 /**

@@ -91,9 +91,9 @@ describe('R28: challenge validation', () => {
     );
   });
 
-  it('pickRitual avoids both entries in lastTwo when 3+ remain (Part F: rotation)', () => {
-    // Part F: rotation is spell, flame, sigil, lying, knocks (wisps and song excluded)
-    const rotation = ['spell', 'flame', 'sigil', 'lying', 'knocks'] as const;
+  it('pickRitual avoids both entries in lastTwo when 3+ remain (Part F, R44.2, R44.3: rotation)', () => {
+    // R44.3: rotation is riddle, sequence, spell, flame, lying, knocks (wisps, song, and sigil excluded)
+    const rotation = ['riddle', 'sequence', 'spell', 'flame', 'lying', 'knocks'] as const;
     
     fc.assert(
       fc.property(

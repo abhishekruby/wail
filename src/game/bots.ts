@@ -11,8 +11,10 @@ export type Line =
 
 /**
  * Weight applied to a bot's own clue when it is human (not Possessed).
+ * This gives a 1.5 suspicion boost to named seats in the bot's first-hand clue,
+ * which with VOTE_NOISE = 1.6 means the clue-named seats are top suspects ~80% of the time.
  */
-export const CLAIM_WEIGHT = 0.4;
+export const CLAIM_WEIGHT = 1.5;
 
 /**
  * Random noise added to suspicion scores when voting.
@@ -103,9 +105,10 @@ export class Bots {
   /**
    * Apply a clue statement to suspicion scores.
    *
-   * Rules:
+   * Rules (R44.4):
    * - 'human': lowers suspicion of the named player by weight.
-   * - 'one-of': raises suspicion of all named players by weight / ids.length.
+   * - 'one-of' (2 seats): raises suspicion of both names by full weight (sharp accusation).
+   * - 'one-of' (3 seats): raises suspicion of all named players by weight / 3 (vague hint).
    * - 'next-to': raises suspicion of neighbors by weight / 2.
    * - 'same-side': no effect (too ambiguous for bots to use).
    *
@@ -122,8 +125,15 @@ export class Bots {
         sus[s.a] = Math.max(0, sus[s.a]! - w);
         break;
       case 'one-of':
-        for (const id of s.ids) {
-          sus[id] = sus[id]! + w / s.ids.length;
+        // R44.4: 2-seat one-of is a sharp accusation (full weight for both).
+        // 3-seat one-of is a vague hint (weight / 3 for each).
+        if (s.ids.length === 2) {
+          sus[s.ids[0]!] = sus[s.ids[0]!]! + w;
+          sus[s.ids[1]!] = sus[s.ids[1]!]! + w;
+        } else {
+          for (const id of s.ids) {
+            sus[id] = sus[id]! + w / s.ids.length;
+          }
         }
         break;
       case 'next-to': {

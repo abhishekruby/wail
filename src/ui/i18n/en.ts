@@ -135,8 +135,38 @@ export interface Strings {
   ritualLyingRule: string;
   ritualWispsTitle: string;
   ritualWispsRule: string;
+  
+  // R44.3: Brain-game rituals
+  ritualRiddleTitle: string;
+  ritualRiddleRule: string;
+  ritualSequenceTitle: string;
+  ritualSequenceRule: string;
+  
   ritualSuccess: string;
   ritualFailure: string;
+  
+  // R44.1: Ritual feedback lines
+  ritualFeedbackSpellWon: string;
+  ritualFeedbackSpellLost: (input: string, word: string) => string;
+  ritualFeedbackFlameWon: string;
+  ritualFeedbackFlameLost: (seconds: string, target: string) => string;
+  ritualFeedbackSigilWon: string;
+  ritualFeedbackSigilLost: (percent: number) => string;
+  ritualFeedbackLyingWon: string;
+  ritualFeedbackLyingLost: (picked: number, liar: number) => string;
+  ritualFeedbackKnocksWon: string;
+  ritualFeedbackKnocksLost: (count: number, actual: number) => string;
+  
+  // R44.3: Brain-game feedback
+  ritualFeedbackRiddleWon: string;
+  ritualFeedbackRiddleLost: (input: number, answer: number) => string;
+  ritualFeedbackSequenceWon: string;
+  ritualFeedbackSequenceLost: (items: string, answer: string) => string;
+  
+  // Reward lines
+  ritualRewardSharp: string;
+  ritualRewardFoggy: string;
+  
   ritualNearMissSpell: (correct: number, total: number) => string;
   ritualNearMissFlame: (seconds: number) => string;
   ritualNearMissSigil: (percent: number) => string;
@@ -452,8 +482,38 @@ export const en: Strings = {
   ritualLyingRule: "Find the candle that lies.",
   ritualWispsTitle: "Banish the Wisps",
   ritualWispsRule: "Banish the pale wisps only.",
+  
+  // R44.3: Brain-game rituals
+  ritualRiddleTitle: "The Ghost's Riddle",
+  ritualRiddleRule: "Think carefully…",
+  ritualSequenceTitle: "What Comes Next?",
+  ritualSequenceRule: "Find the pattern…",
+  
   ritualSuccess: "The seal breaks!",
   ritualFailure: "The Ghost laughs",
+  
+  // R44.1: Ritual feedback lines (what the player did vs. what was needed)
+  ritualFeedbackSpellWon: "You spelled the word correctly.",
+  ritualFeedbackSpellLost: (input: string, word: string) => `You spelled ${input}; the word was ${word}.`,
+  ritualFeedbackFlameWon: "You held the flame steady.",
+  ritualFeedbackFlameLost: (seconds: string, target: string) => `You held the flame ${seconds} s of ${target} s.`,
+  ritualFeedbackSigilWon: "You traced the sigil.",
+  ritualFeedbackSigilLost: (percent: number) => `You traced ${percent}%. The Ghost needed 85%.`,
+  ritualFeedbackLyingWon: "You found the liar.",
+  ritualFeedbackLyingLost: (picked: number, liar: number) => `You picked the ${picked} candle; the liar was the ${liar}.`,
+  ritualFeedbackKnocksWon: "You counted correctly.",
+  ritualFeedbackKnocksLost: (count: number, actual: number) => `You counted ${count}; there were ${actual} knocks.`,
+  
+  // R44.3: Brain-game feedback
+  ritualFeedbackRiddleWon: "You chose the right answer.",
+  ritualFeedbackRiddleLost: (input: number, answer: number) => `You chose ${input}; the answer was ${answer}.`,
+  ritualFeedbackSequenceWon: "You found the pattern.",
+  ritualFeedbackSequenceLost: (items: string, answer: string) => `The sequence was ${items}; the answer was ${answer}.`,
+  
+  // Reward lines
+  ritualRewardSharp: "Your clue will be sharp.",
+  ritualRewardFoggy: "Your clue will be foggy.",
+  
   ritualNearMissSpell: (correct, total) => `So close: ${correct} of ${total} correct`,
   ritualNearMissFlame: (seconds) => `So close: ${seconds} of 5 seconds`,
   ritualNearMissSigil: (percent) => `So close: ${percent}% traced`,

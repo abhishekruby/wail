@@ -2450,7 +2450,7 @@ body.calm .letter-card {
 }
 
 .role-text.human {
-  color: var(--brass);
+  color: var(--brass-border); /* dark brass for readability on cream */
 }
 
 .role-text.possessed {
@@ -2497,7 +2497,7 @@ body.calm .subtitle {
 
 .ghost-line {
   font: 400 italic 24px/1.4 var(--ghost);
-  color: var(--spirit);
+  color: var(--ink); /* dark ink for readability on cream */
   text-align: center;
   opacity: 0;
   animation: ink-reveal 1.2s steps(40, end) forwards;
@@ -2512,34 +2512,68 @@ body.calm .ghost-line {
   opacity: 1;
 }
 
-.clue-text {
+.clue-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+
+.clue-eerie {
   font: 400 italic 24px/1.4 var(--ghost);
-  color: var(--spirit);
+  color: var(--ink); /* dark ink for readability on cream */
   text-align: center;
   opacity: 0;
   animation: ink-reveal 1.2s steps(40, end) forwards;
 }
 
-.clue-text.visible {
+.clue-eerie.visible {
   opacity: 1;
 }
 
-body.calm .clue-text {
+body.calm .clue-eerie {
   animation: none;
   opacity: 1;
 }
 
-.clue-text .key-name {
+.clue-plain {
+  font: 500 17px/1.4 var(--font);
+  color: var(--ink);
+  text-align: center;
+  opacity: 0;
+  animation: word-reveal 0.8s ease-out 0.4s forwards;
+}
+
+.clue-plain.visible {
+  opacity: 1;
+}
+
+body.calm .clue-plain {
+  animation: none;
+  opacity: 1;
+}
+
+.clue-eerie .key-name,
+.clue-plain .key-name {
   font-family: var(--display);
   letter-spacing: 0.05em;
 }
 
-.clue-text .key-name.possessed {
+.clue-eerie .key-name.possessed,
+.clue-plain .key-name.possessed {
   color: var(--blood);
 }
 
-.clue-text .key-name.player {
-  color: var(--brass);
+.clue-eerie .key-name.player,
+.clue-plain .key-name.player {
+  color: var(--brass-border); /* dark brass for readability on cream */
+}
+
+/* Cursed line styling */
+.ghost-line.cursed,
+.clue-eerie.cursed {
+  color: var(--blood);
+  font-style: italic;
 }
 
 .dismiss-btn {
