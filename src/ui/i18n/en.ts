@@ -160,8 +160,11 @@ export interface Strings {
   // R44.3: Brain-game feedback
   ritualFeedbackRiddleWon: string;
   ritualFeedbackRiddleLost: (input: number, answer: number) => string;
+  ritualFeedbackRiddleTimeout: (answer: number) => string; // G20: Timeout case
   ritualFeedbackSequenceWon: string;
   ritualFeedbackSequenceLost: (items: string, answer: string) => string;
+  ritualFeedbackSequenceChose: (input: string) => string; // G19: Show what player chose
+  ritualFeedbackSequenceTimeout: (items: string, answer: string) => string; // G19: Timeout case
   
   // Reward lines
   ritualRewardSharp: string;
@@ -507,8 +510,11 @@ export const en: Strings = {
   // R44.3: Brain-game feedback
   ritualFeedbackRiddleWon: "You chose the right answer.",
   ritualFeedbackRiddleLost: (input: number, answer: number) => `You chose ${input}; the answer was ${answer}.`,
+  ritualFeedbackRiddleTimeout: (answer: number) => `Time ran out. The answer was ${answer}.`, // G20
   ritualFeedbackSequenceWon: "You found the pattern.",
   ritualFeedbackSequenceLost: (items: string, answer: string) => `The sequence was ${items}; the answer was ${answer}.`,
+  ritualFeedbackSequenceChose: (input: string) => `You chose ${input}.`, // G19
+  ritualFeedbackSequenceTimeout: (items: string, answer: string) => `Time ran out. The sequence was ${items}; the answer was ${answer}.`, // G19
   
   // Reward lines
   ritualRewardSharp: "Your clue will be sharp.",

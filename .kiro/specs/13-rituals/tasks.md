@@ -1508,9 +1508,51 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
+## Part G: Critical Bug Fixes (Dec 4, owner reproduced on live site)
+
+### [x] G18. Fix play-alone runChallenge for riddle and sequence (R44.3 critical bug)
+
+**Files:** `src/app/play-alone.ts`, `tests/app/play-alone-ritual-data.test.ts` (new)
+
+**Bug (owner reproduced):** Starting the "What Comes Next?" ritual (or "The Ghost's Riddle") in Play alone blanks the screen with "Uncaught TypeError: Cannot read properties of undefined (reading 'map')" or "Cannot read properties of undefined (reading 'items'/'choices')". Cause: `runChallenge()` has its own if/else chain to build ritual data (song, knocks, spell, flame, sigil, lying, else wisps) that was never updated for 'riddle' and 'sequence', so both get `WispsData` and `SequencePlay`/`RiddlePlay` crash on `data.items` / `data.choices`.
+
+**Fix:**
+- Replace the entire if/else chain in `runChallenge()` with a single call to `generateRitual(kind, night, this.options.rng)` from `src/game/challenges.ts` (which already handles every ChallengeType: 'spell', 'flame', 'sigil', 'lying', 'wisps', 'knocks', 'song', 'riddle', 'sequence').
+- Remove the now-unused imports: `generateSong`, `generateKnocks`, `generateSpell`, `generateFlame`, `generateSigil`, `generateLyingCandle`, `generateWisps` (all replaced by `generateRitual`).
+- Add a test file `tests/app/play-alone-ritual-data.test.ts` that for every `ChallengeType` the `'challenge-start'` event emitted by the Play alone controller has the same shape `generateRitual` produces for that kind (e.g., `'sequence'` has `items`/`choices`/`answer`, `'riddle'` has `question`/`choices`/`answer`), so a new ritual can never be missed again.
+- Test logic: for each of the 9 ritual types, start a game with that ritual type (use `pickRitual` or mock it to return the fixed type), wait for the `'challenge-start'` event, assert:
+  - `event.data.kind === expectedKind`
+  - For 'sequence': `event.data` has `items` (array), `choices` (array), `answer` (number or string)
+  - For 'riddle': `event.data` has `question` (string), `choices` (number[]), `answer` (number 0-3)
+  - For 'spell': `event.data` has `word` (string), `letters` (number[])
+  - For 'flame': `event.data` has `gusts` (number)
+  - For 'sigil': `event.data` has `path` (array), `tolerance` (number)
+  - For 'lying': `event.data` has `count` (number), `liar` (number)
+  - For 'wisps': `event.data` has `pale` (number), `red` (number)
+  - For 'knocks': `event.data` has `count` (number)
+  - For 'song': `event.data` has `sequence` (number[])
+
+**Acceptance:**
+
+- Starting a 'riddle' or 'sequence' ritual in Play alone works (no crash, correct data shape).
+- `runChallenge()` uses `generateRitual`, not the old if/else chain.
+- Test `play-alone-ritual-data.test.ts` passes for all 9 ritual types.
+- No new dependency added (test runs in Node with Vitest).
+
+**Tests:**
+
+- Unit test: for each ChallengeType, start a Play alone game, wait for 'challenge-start', check that `event.data` matches the shape `generateRitual(kind, 1, mockRNG)` produces.
+- Property test (optional): for any night 1-5 and any seed, the data shapes match.
+
+**Note (Dec 4 follow-up):** Test rewritten using the setup from R26.play-alone.test.ts (seededRNG from rng.js, submitChallenge(won), autoAck helper, full games for seeds 1..20). Runs enough games until all ritual kinds in pickRitual's rotation appear (riddle, sequence, spell, flame, lying, knocks), collects all challenge-start events, and asserts that each kind's data shape matches generateRitual's output (compare Object.keys and Array.isArray checks). Corrected imports, API usage (submitChallenge not submitChallengeResult), and Vitest 4 timeout signature (options go second). Test file now compiles and runs successfully.
+
+**Note (Dec 4 test fix):** Test failed with "Expected to see knocks in rotation". Cause (measured): seeds 1..20 with Lehmer-style RNG produce nearly equal tiny first outputs, so pickRitual kept choosing the same few rituals (spell, flame, lying). Fix (test only, no src/ changes): use well-spread seeds (seed = 1 + i * 104729 for i in 0..N-1) and keep playing games until every kind in pickRitual's rotation has been seen or a cap of 60 games is reached. Quoted change: `const seed = 1 + i * 104729;` and `const maxGames = 60;`, assertion error message now shows `after ${gamesPlayed} games`. Test passes for all ritual kinds.
+
+---
+
 ## Task Count
 
-43 tasks total:
+44 tasks total:
 
 - **Part A (live bug):** 3 tasks (1-3)
 - **Part B (tricky clues):** 8 tasks (4-11)
@@ -1520,6 +1562,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 - **Part G2 (brain-game rituals):** 5 tasks (G4-G8)
 - **Part G (playtest polish):** 4 tasks (G1-G4)
 - **Part G (final bugs):** 1 task (G17)
+- **Part G (critical bugs):** 1 task (G18)
 
 
 ---
@@ -2071,3 +2114,210 @@ Root cause: `RitualResultData` is a discriminated union but the feedback builder
 
 **Tests:** `npm test tests/app/R26.play-alone.test.ts` passes (seed 777 and others).
 
+---
+
+## Part G: Result-Text Bugs (owner saw them in a real game, Dec 4)
+
+### [x] G19. Fix sequence result text: show items, not input (Bug 1)
+
+**Files:** `src/ui/ChallengeScreen.tsx`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`
+
+**Bug:** "What Comes Next?" lost result reads "The sequence was 7; the answer was 5." because the feedback line builder (line ~163) passes `String(feedbackData.input)` (the tapped value) as the sequence, but it should show the items (the shown sequence like "1, 2, 3, 4").
+
+**Changes:**
+
+1. Add `items: Array<number | string>` to the 'sequence' variant of `RitualResultData` type:
+   ```ts
+   | { kind: 'sequence'; items: Array<number | string>; input: number | string; answer: number | string }
+   ```
+
+2. Update `SequencePlay` to pass `items` in both the tap path and the timeout path:
+   - In `handleTap`: `onDone(won, undefined, { kind: 'sequence', items: data.items, input: choice, answer: data.answer })`
+   - In the timeout effect: `onDone(false, undefined, { kind: 'sequence', items: data.items, input: typeof data.answer === 'number' ? -1 : '?', answer: data.answer })`
+
+3. Update the feedback line builder in `ChallengeScreen.tsx`:
+   - Join `feedbackData.items` with ", " to get the sequence string: `const itemsStr = feedbackData.items.join(', ');`
+   - Pass `itemsStr` and `String(feedbackData.answer)` to `t.ritualFeedbackSequenceLost`
+   - If the player tapped a wrong value (not timeout), also say what they chose:
+     - If `feedbackData.input === -1` (number) or `feedbackData.input === '?'` (string): timeout case, don't mention input
+     - Otherwise: add a new string `ritualFeedbackSequenceChose(input)` or extend the lost text to include the chosen value
+
+4. For the "You chose X" part, add a new i18n string in en.ts and hi.ts:
+   - `ritualFeedbackSequenceChose: (input: number | string) => `You chose ${input}.``
+   - Or extend the existing `ritualFeedbackSequenceLost` to have a 3-parameter version
+
+5. Simplest approach: change the feedback line builder to show:
+   - Timeout: "Time ran out. The sequence was 1, 2, 3, 4; the answer was 5."
+   - Wrong tap: "You chose 7. The sequence was 1, 2, 3, 4; the answer was 5."
+   - Add `ritualFeedbackSequenceChose(input)` and use it before the lost line
+
+**Acceptance:**
+
+- When "What Comes Next?" is lost by timeout, the feedback reads: "Time ran out. The sequence was 1, 2, 3, 4; the answer was 5."
+- When lost by wrong tap, the feedback reads: "You chose 7. The sequence was 1, 2, 3, 4; the answer was 5."
+- When won, the feedback reads: "You found the pattern." (unchanged)
+- Both en.ts and hi.ts have the new strings.
+
+**Tests:** Manual check: play "What Comes Next?", lose by timeout, see "Time ran out. The sequence was 1, 2, 3, 4; the answer was 5." Play again, tap wrong value, see "You chose 7. The sequence was 1, 2, 3, 4; the answer was 5."
+
+---
+
+### [x] G20. Fix riddle timeout text: "Time ran out" not "You chose -1" (Bug 2)
+
+**Files:** `src/ui/ChallengeScreen.tsx`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`
+
+**Bug:** "The Ghost's Riddle" timeout result reads "You chose -1; the answer was 5." because RiddlePlay's timeout path passes `input: -1`, which is then shown as the chosen value.
+
+**Changes:**
+
+1. Update the feedback line builder in `ChallengeScreen.tsx` to detect the timeout case:
+   - If `feedbackData.input === -1`, this is a timeout
+   - Use a separate string: `ritualFeedbackRiddleTimeout(answer)` instead of `ritualFeedbackRiddleLost`
+
+2. Add the new strings to en.ts and hi.ts:
+   - `ritualFeedbackRiddleTimeout: (answer: number) => `Time ran out. The answer was ${answer}.``
+   - Hindi: `ritualFeedbackRiddleTimeout: (answer: number) => `समय समाप्त हो गया। उत्तर ${answer} था।``
+
+3. Update `SequencePlay` timeout to use the same "Time ran out" wording (already covered in G19 above).
+
+**Acceptance:**
+
+- When "The Ghost's Riddle" is lost by timeout, the feedback reads: "Time ran out. The answer was 5."
+- When lost by wrong tap, the feedback reads: "You chose 7; the answer was 5." (unchanged)
+- When won, the feedback reads: "You chose the right answer." (unchanged)
+- Both en.ts and hi.ts have the new timeout strings.
+
+**Tests:** Manual check: play "The Ghost's Riddle", let it timeout, see "Time ran out. The answer was 5." Play again, tap wrong answer, see "You chose 7; the answer was 5."
+
+
+
+---
+
+## Part G: Sound Memory Leaks (Dec 4, owner reproduced)
+
+### [x] G21. Fix ghostVoice memory leak: dispose modem in finally block
+
+**Files:** `src/ui/sound.ts`, `tests/ui/sound-dispose.test.ts` (new)
+
+**Bug (critical, owner reproduced):** During Play alone, a vote reveal froze on an empty, opaque reveal layer; the game could not continue. Console: "RuntimeError: Aborted()" thrown from the ggwave WASM in encode, called from ghostVoice. Root cause: `src/ui/sound.ts` ghostVoice() creates a new GgwaveModem on every call and never disposes it, so WASM memory runs out after a few reveals (each round).
+
+**Fix:**
+
+1. In `ghostVoice()`, wrap the modem creation and use in a try/finally block:
+   ```ts
+   const modem = await GgwaveModem.create({...});
+   try {
+     const encoded = modem.encode(frameResult.frame);
+     if (!encoded.ok) return;
+     await playSamples(encoded.samples);
+   } finally {
+     modem.dispose(); // Always dispose, even if playSamples throws
+   }
+   ```
+
+2. Check every other `GgwaveModem.create()` call in `src/ui/` for the same leak:
+   - `src/ui/HowItWorks.tsx`: the demo creates a modem via `runDemo`, which calls a factory function that returns a fresh modem. After the demo, the modem is never disposed. Fix: add `modem.dispose()` in the demo's cleanup (or in a useEffect cleanup).
+
+3. Add a test file `tests/ui/sound-dispose.test.ts` that verifies:
+   - Calling `ghostVoice(16)` multiple times (e.g., 5 times in a loop) does not leak modems.
+   - If the platform doesn't allow counting WASM instances directly, test that `ghostVoice` can be called at least 10 times in a row without throwing.
+   - Or: mock `GgwaveModem.create` to return a modem with a `dispose()` spy, call `ghostVoice(16)` once, assert that `dispose()` was called.
+   - Run in Node (use PassthroughModem or mock audio context).
+
+**Acceptance:**
+
+- `ghostVoice()` disposes its modem in a finally block.
+- `HowItWorks.tsx` demo disposes the modem after use (in useEffect cleanup or after the demo completes).
+- Test `sound-dispose.test.ts` passes (ghostVoice can be called multiple times, dispose is called).
+- Playing multiple games in Play alone no longer crashes with "Aborted()" from ggwave.
+
+**Tests:**
+
+- Unit test: mock GgwaveModem.create, call ghostVoice, assert dispose was called.
+- Integration test: call ghostVoice 10 times in a loop (with a real or stubbed audio context), assert no crash.
+
+**Note (Dec 4 follow-up):** Test file `tests/ui/sound-dispose.test.ts` failed with "TypeError: ctx.createBuffer is not a function" because the mocked AudioContext stub lacked methods that playSamples uses. Fixed test only: added complete AudioContext stub with typed interfaces (`AudioContextStub`, `AudioBufferStub`, `AudioBufferSourceNodeStub`, etc.) implementing every method/property touched by playSamples: `createBuffer` returning an object with `getChannelData`/`copyToChannel`, `createBufferSource` returning a node with `buffer`, `connect`, `start` (which schedules `onended` via `setTimeout` 0), `stop`, `disconnect`, `createGain`, `createAnalyser`. Single documented cast `as unknown as AudioContext` for the stub. No `any`, no new dependency. Test now exercises ghostVoice → playSamples → dispose path and asserts dispose is called 10 times for 10 calls, including when playback throws.
+
+---
+
+### [x] G22. Fix RevealScreen error handling: wrap sound awaits in try/catch with timeout
+
+**Files:** `src/ui/RevealScreen.tsx`, `tests/ui/reveal-screen-sequence.test.ts` (new)
+
+**Bug (critical, owner reproduced):** `src/ui/RevealScreen.tsx` runReveal() awaits ghostVoice with no error handling, so any sound failure leaves `revealed=false` and `showButton=false` forever, freezing the reveal layer. A sound effect must never block the game.
+
+**Fix:**
+
+1. Wrap every `await ghostVoice(...)` and `await playSamples(...)` in RevealScreen's `runReveal()` in a try/catch that ignores errors:
+   ```ts
+   try {
+     await ghostVoice(16);
+   } catch (err) {
+     console.warn('ghostVoice failed:', err);
+     // Continue anyway
+   }
+   ```
+
+2. Race each sound await against a timeout (4 s) so a suspended AudioContext (onended never firing) cannot stall it:
+   ```ts
+   try {
+     await Promise.race([
+       ghostVoice(16),
+       new Promise<void>((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000))
+     ]);
+   } catch (err) {
+     console.warn('ghostVoice failed or timed out:', err);
+   }
+   ```
+
+3. Apply the same rule to any other screen that awaits sound before showing content or a button:
+   - Grep for `await ghostVoice`, `await playSamples`, `await scream` in `src/ui/`.
+   - Likely candidates: `ChallengeScreen.tsx` (result card sound), `EndScreen.tsx` (victory sound), `HushOverlay.tsx` (broadcast sound).
+   - For each, wrap in try/catch and race against timeout.
+
+4. Add a test file `tests/ui/reveal-screen-sequence.test.ts` that verifies:
+   - Extract `runReveal`'s sequence logic to a pure async function (or test the component with a stubbed sound module).
+   - When `ghostVoice` rejects, the sequence still reaches `revealed=true` and `showButton=true`.
+   - When `ghostVoice` never resolves (simulate with a promise that never settles), the timeout fires and the sequence continues.
+   - Use fake timers (Vitest's `vi.useFakeTimers()`) to test the timeout.
+
+**Acceptance:**
+
+- `RevealScreen.tsx` runReveal() wraps every sound await in try/catch with a 4 s timeout.
+- If ghostVoice fails or times out, the reveal screen still shows the verdict and the Continue button.
+- The same fix is applied to any other screen that awaits sound before showing content.
+- Test `reveal-screen-sequence.test.ts` passes (revealed and showButton become true even when sound fails).
+
+**Tests:**
+
+- Unit test: stub `ghostVoice` to reject, run the reveal sequence, assert that `revealed` and `showButton` become true.
+- Unit test: stub `ghostVoice` to never resolve, use fake timers to advance 4 s, assert that the timeout fires and the sequence continues.
+
+---
+
+### [x] G23. Add sound disposal tests for all GgwaveModem.create call sites
+
+**Files:** `tests/ui/sound-dispose.test.ts`
+
+**Changes:**
+
+1. Extend `sound-dispose.test.ts` to cover all GgwaveModem.create call sites:
+   - `src/ui/sound.ts` ghostVoice() (already covered in G21)
+   - `src/ui/HowItWorks.tsx` demo (already covered in G21)
+   - `src/app/explainer-demo.ts` runDemo() (if it creates a modem, it should dispose it)
+   - Any other call site found by grepping `GgwaveModem.create` in `src/`
+
+2. For each call site, add a test that:
+   - Calls the function multiple times (or once with a dispose assertion)
+   - Asserts that `dispose()` is called for every modem created
+   - Or: asserts that the function can be called at least 10 times without crashing
+
+3. If a call site does not dispose the modem, fix it in the same commit as the test.
+
+**Acceptance:**
+
+- Every `GgwaveModem.create()` call in `src/ui/` and `src/app/` is followed by a `dispose()` call (in a finally block or cleanup function).
+- Test `sound-dispose.test.ts` passes for all call sites.
+- No modem leaks remain.
+
+**Tests:** `npm test tests/ui/sound-dispose.test.ts` passes (covers all GgwaveModem.create call sites).

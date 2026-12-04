@@ -194,8 +194,11 @@ export const hi: Strings = {
   // R44.3: Brain-game feedback
   ritualFeedbackRiddleWon: "तुमने सही जवाब चुना।",
   ritualFeedbackRiddleLost: (input: number, answer: number) => `तुमने ${input} चुना; जवाब ${answer} था।`,
+  ritualFeedbackRiddleTimeout: (answer: number) => `समय समाप्त हो गया। जवाब ${answer} था।`, // G20
   ritualFeedbackSequenceWon: "तुमने पैटर्न ढूँढा।",
   ritualFeedbackSequenceLost: (items: string, answer: string) => `अनुक्रम ${items} था; जवाब ${answer} था।`,
+  ritualFeedbackSequenceChose: (input: string) => `तुमने ${input} चुना।`, // G19
+  ritualFeedbackSequenceTimeout: (items: string, answer: string) => `समय समाप्त हो गया। अनुक्रम ${items} था; जवाब ${answer} था।`, // G19
   
   // Reward lines
   ritualRewardSharp: "तुम्हारा सुराग साफ़ होगा।",

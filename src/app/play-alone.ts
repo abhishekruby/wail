@@ -5,13 +5,7 @@ import { assignRoles, winner, banish } from '../game/rules.js';
 import { makeClues } from '../game/clues.js';
 import { Bots, BOT_NAMES } from '../game/bots.js';
 import { 
-  generateSong, 
-  generateKnocks, 
-  generateSpell, 
-  generateFlame, 
-  generateSigil, 
-  generateLyingCandle, 
-  generateWisps,
+  generateRitual,
   pickRitual,
 } from '../game/challenges.js';
 import { pickEvent, nightToEvent } from '../game/events.js';
@@ -553,27 +547,11 @@ export class PlayAloneController {
 
   /**
    * Run a challenge and wait for the human's submission.
-   * Updated for R42.4 to support all 7 ritual types.
+   * Updated for R44.3 (Part G) to use generateRitual for all ritual types including riddle and sequence.
    */
   private async runChallenge(kind: ChallengeType, night: number): Promise<boolean> {
-    let data: ChallengeData;
-
-    if (kind === 'song') {
-      data = generateSong(this.options.rng);
-    } else if (kind === 'knocks') {
-      data = generateKnocks(this.options.rng);
-    } else if (kind === 'spell') {
-      data = generateSpell(night, this.options.rng);
-    } else if (kind === 'flame') {
-      data = generateFlame(night, this.options.rng);
-    } else if (kind === 'sigil') {
-      data = generateSigil(night, this.options.rng);
-    } else if (kind === 'lying') {
-      data = generateLyingCandle(night, this.options.rng);
-    } else {
-      // kind === 'wisps'
-      data = generateWisps(night, this.options.rng);
-    }
+    // Fix (Part G): Replace if/else chain with generateRitual, which handles all 9 ritual types
+    const data = generateRitual(kind, night, this.options.rng);
 
     this.emit('challenge-start', { kind, data });
 

@@ -39,7 +39,7 @@ type RitualResultData =
   | { kind: 'knocks'; input: number; count: number }
   | { kind: 'song'; input: number[]; sequence: number[] }
   | { kind: 'riddle'; input: number; answer: number }
-  | { kind: 'sequence'; input: number | string; answer: number | string };
+  | { kind: 'sequence'; items: Array<number | string>; input: number | string; answer: number | string };
 
 interface ChallengeScreenProps {
   kind: ChallengeType;
@@ -157,13 +157,30 @@ export function ChallengeScreen({ kind, data, night, onResult }: ChallengeScreen
     }
     if (feedbackData.kind === 'riddle') {
       // TypeScript now knows feedbackData is { kind: 'riddle'; input: number; answer: number }
+      // G20: Detect timeout (input === -1) and use separate string
+      if (!won && feedbackData.input === -1) {
+        return t.ritualFeedbackRiddleTimeout(feedbackData.answer);
+      }
       return won ? t.ritualFeedbackRiddleWon : t.ritualFeedbackRiddleLost(feedbackData.input, feedbackData.answer);
     }
     if (feedbackData.kind === 'sequence') {
-      // TypeScript now knows feedbackData is { kind: 'sequence'; input: number | string; answer: number | string }
-      const itemsStr = String(feedbackData.input);
+      // G19: TypeScript now knows feedbackData is { kind: 'sequence'; items: Array<number | string>; input: number | string; answer: number | string }
+      const itemsStr = feedbackData.items.join(', ');
       const answerStr = String(feedbackData.answer);
-      return won ? t.ritualFeedbackSequenceWon : t.ritualFeedbackSequenceLost(itemsStr, answerStr);
+      
+      if (!won) {
+        // G19: Detect timeout (input === -1 for numbers, '?' for strings) and show appropriate message
+        const isTimeout = (typeof feedbackData.input === 'number' && feedbackData.input === -1) || feedbackData.input === '?';
+        if (isTimeout) {
+          return t.ritualFeedbackSequenceTimeout(itemsStr, answerStr);
+        } else {
+          // G19: Show what the player chose, then the sequence and answer
+          const inputStr = String(feedbackData.input);
+          return t.ritualFeedbackSequenceChose(inputStr) + ' ' + t.ritualFeedbackSequenceLost(itemsStr, answerStr);
+        }
+      }
+      
+      return t.ritualFeedbackSequenceWon;
     }
     
     return null;
@@ -1713,9 +1730,10 @@ function SequencePlay({ data, onDone, onProgress }: {
       finishedRef.current = true;
 
       const won = false;
-      // G4: typed extraData with kind
+      // G19: Pass items array for feedback
       onDone(won, undefined, { 
-        kind: 'sequence', 
+        kind: 'sequence',
+        items: data.items,
         input: typeof data.answer === 'number' ? -1 : '?', 
         answer: data.answer 
       });
@@ -1740,8 +1758,8 @@ function SequencePlay({ data, onDone, onProgress }: {
     }
 
     setTimeout(() => {
-      // G4: typed extraData with kind
-      onDone(won, undefined, { kind: 'sequence', input: choice, answer: data.answer });
+      // G19: Pass items array for feedback
+      onDone(won, undefined, { kind: 'sequence', items: data.items, input: choice, answer: data.answer });
     }, 800);
   };
 

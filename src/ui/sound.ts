@@ -263,6 +263,7 @@ export function tick(): void {
 
 /**
  * Play the Ghost's voice: encode random bytes through ggwave.
+ * Part G critical fix: dispose modem in finally block to prevent WASM memory leak.
  */
 export async function ghostVoice(bodyBytes: number): Promise<void> {
   if (!ctx) return;
@@ -287,10 +288,14 @@ export async function ghostVoice(bodyBytes: number): Promise<void> {
     volume: 10,
   });
 
-  const encoded = modem.encode(frameResult.frame);
-  if (!encoded.ok) return;
+  try {
+    const encoded = modem.encode(frameResult.frame);
+    if (!encoded.ok) return;
 
-  await playSamples(encoded.samples);
+    await playSamples(encoded.samples);
+  } finally {
+    modem.dispose(); // Always dispose, even if playSamples throws
+  }
 }
 
 /**

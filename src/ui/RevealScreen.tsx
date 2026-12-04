@@ -38,6 +38,19 @@ export function RevealScreen({ seat, name, role, calm, table, onDone }: RevealSc
     const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const skipCinematic = calm || prefersReducedMotion;
 
+    // Part G critical fix: helper to race sound against timeout (4s) and swallow errors
+    const safeSound = async (fn: () => Promise<void>) => {
+      try {
+        await Promise.race([
+          fn(),
+          new Promise<void>((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000))
+        ]);
+      } catch (err) {
+        console.warn('Sound failed or timed out:', err);
+        // Continue anyway - sound must never block the game
+      }
+    };
+
     if (skipCinematic) {
       // Task 22: Calm mode - 1s wait, single vibration, show verdict
       await sleep(1000);
@@ -65,8 +78,8 @@ export function RevealScreen({ seat, name, role, calm, table, onDone }: RevealSc
       // Wait for heartbeat to finish
       await sleep(2500);
       
-      // Ghost voice
-      await ghostVoice(16);
+      // Ghost voice - wrapped with timeout and error handling
+      await safeSound(() => ghostVoice(16));
       await sleep(300);
 
       // Reveal verdict
