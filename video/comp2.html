@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>HUSH video v2</title>
+<style>
+@font-face { font-family: 'Fell SC'; src: url('/node_modules/@fontsource/im-fell-english-sc/files/im-fell-english-sc-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Corm'; src: url('/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Corm'; src: url('/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-italic.woff2') format('woff2'); font-style: italic; }
+:root { --bg:#120b07; --brass:#b08a4a; --brasshi:#e2bf7a; --cream:#f1e4c6; --muted:#a8957a; --blood:#c0392b; --spirit:#a8dcc8; --ink:#2a1a10; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); color: var(--cream); font-family: 'Corm', serif; }
+#stage { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(ellipse at 50% 55%, #2c1b10 0%, var(--bg) 72%); }
+#flash { position: absolute; inset: 0; background: #fff3d6; opacity: 0; pointer-events: none; }
+.vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,.8) 100%); }
+.scene { position: absolute; inset: 0; display: none; }
+.abs { position: absolute; }
+.t { font-family: 'Fell SC', serif; color: var(--cream); text-shadow: 0 0 40px rgba(226,191,122,.35); letter-spacing: .03em; white-space: nowrap; }
+.cap { font-family: 'Corm', serif; font-style: italic; }
+.mid { left: 0; right: 0; text-align: center; }
+.phone { position: absolute; width: 440px; height: 952px; border-radius: 62px; background: #0b0705; padding: 15px; box-shadow: 0 40px 120px rgba(0,0,0,.75), 0 0 0 2px #3b2a1c, 0 0 80px rgba(226,191,122,.15); }
+.phone img { width: 100%; height: 100%; border-radius: 50px; object-fit: cover; display: block; }
+.tag { position: absolute; right: 44px; bottom: 34px; font-family: 'Corm'; font-style: italic; font-size: 24px; color: var(--muted); }
+.chip { display: inline-block; padding: 12px 30px; border: 2px solid var(--brass); border-radius: 999px; font-family: 'Fell SC'; font-size: 40px; background: rgba(176,138,74,.1); margin: 0 12px; }
+.code { font-family: 'DejaVu Sans Mono', monospace; font-size: 24px; line-height: 1.5; color: #d9cbb0; background: rgba(10,6,4,.9); border: 1px solid #4a3522; border-radius: 14px; padding: 26px 32px; white-space: pre; }
+.node { position: absolute; width: 230px; height: 120px; border: 2px solid var(--brass); border-radius: 16px; background: rgba(30,19,12,.92); display: flex; align-items: center; justify-content: center; text-align: center; font-family: 'Fell SC'; font-size: 32px; line-height: 1.1; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="vignette"></div>
+<div id="flash"></div>
+<script>
+const stage = document.getElementById('stage'), flash = document.getElementById('flash');
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const eout = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const eback = (x) => { x = clamp(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const on = (lt, a, b = 1e9) => lt >= a && lt < b;
+const S = [];
+function scene(start, end, html, update) {
+  const el = document.createElement('div'); el.className = 'scene'; el.innerHTML = html; stage.appendChild(el);
+  const q = (k) => el.querySelector(`[data-k="${k}"]`);
+  S.push({ start, end, el, update: (lt) => update(lt, q, el) });
+}
+const st = (e, o) => { if (e) for (const k in o) e.style[k] = o[k]; };
+// slam: word punches in at `at` (scale 1.5→1, blur→0), optional out at `b`
+function slam(e, lt, at, b = 1e9, base = '') {
+  const d = e.dataset.d || (e.dataset.d = (e.classList.contains('node') || /display:\s*flex/.test(e.getAttribute('style') || '')) ? 'flex' : 'block');
+  const p = eout((lt - at) / .22);
+  st(e, { display: on(lt, at, b) ? d : 'none', opacity: p, transform: `${base} scale(${1.5 - .5 * eback((lt - at) / .3)})`, filter: `blur(${(1 - p) * 10}px)` });
+}
+// phone shot: hard cut in at `at`, punch-in then slow drift; out at b
+function shot(e, lt, at, b, x = 0, y = 0) {
+  const k = lt - at;
+  st(e, { display: on(lt, at, b) ? 'block' : 'none', transform: `translate(${x - 3 * k}px, ${y}px) scale(${1.0 + .12 * (1 - eout(k / .35)) + .012 * k})` });
+}
+const phone = (src) => `<div class="phone"><img src="assets/${src}.jpg"></div>`;
+const wave = (n, w, h) => { let s = ''; for (let i = 0; i < n; i++) s += `<div class="abs bar" style="left:${i * (w / n)}px;width:${w / n * .55}px;border-radius:5px;background:var(--spirit);box-shadow:0 0 14px var(--spirit)"></div>`; return `<div class="abs" data-k="wave" style="width:${w}px;height:${h}px">${s}</div>`; };
+function animWave(el, lt, amp, h) { [...el.querySelectorAll('.bar')].forEach((b, i) => { const v = amp * (0.15 + 0.85 * Math.abs(Math.sin(lt * 9 + i * .55) * Math.sin(lt * 4.3 + i * .21))); const hh = 6 + v * h; st(b, { height: hh + 'px', top: (h / 2 - hh / 2) + 'px' }); }); }
+
+// ---------- table characters (dramatisation) ----------
+const NAMES = ['Mia', 'Ravi', 'You', 'Sam', 'Lena'], COLORS = ['#6b3f5e', '#3f5a6b', '#5e5a3a', '#6b3a32', '#3f6b52'];
+function table(id) {
+  let s = `<svg viewBox="0 0 1920 1080" width="1920" height="1080" class="abs" style="inset:0"><defs><radialGradient id="tg${id}" cx="50%" cy="40%"><stop offset="0" stop-color="#5a3b22"/><stop offset="1" stop-color="#24160c"/></radialGradient><radialGradient id="gl${id}"><stop offset="0" stop-color="#ffd890" stop-opacity=".9"/><stop offset="1" stop-color="#ffd890" stop-opacity="0"/></radialGradient><radialGradient id="sp${id}"><stop offset="0" stop-color="#a8dcc8" stop-opacity=".9"/><stop offset="1" stop-color="#a8dcc8" stop-opacity="0"/></radialGradient></defs>`;
+  const pos = [[430, 560], [700, 430], [960, 400], [1220, 430], [1490, 560]];
+  pos.forEach(([x, y], i) => { s += `<g transform="translate(${x},${y})"><path d="M-120,260 C-120,120 -70,90 0,90 C70,90 120,120 120,260 Z" fill="${COLORS[i]}"/><circle cx="0" cy="30" r="62" fill="#2b1d14"/><circle data-k="face${i}" cx="0" cy="34" r="56" fill="#c9a27a" opacity=".25"/><circle data-k="eL${i}" cx="-20" cy="28" r="6" fill="#120b07"/><circle data-k="eR${i}" cx="20" cy="28" r="6" fill="#120b07"/><text y="330" text-anchor="middle" font-family="Fell SC" font-size="34" fill="#f1e4c6">${NAMES[i]}</text></g>`; });
+  s += `<ellipse cx="960" cy="860" rx="760" ry="230" fill="url(#tg${id})" stroke="#7a5a35" stroke-width="4"/>`;
+  pos.forEach(([x], i) => { const cx = 960 + (x - 960) * .78, cy = 800; s += `<g transform="translate(${cx},${cy})"><rect x="-12" y="-10" width="24" height="70" rx="6" fill="#efe2c4"/><circle data-k="halo${i}" cx="0" cy="-30" r="80" fill="url(#gl${id})" opacity="0"/><path data-k="fl${i}" d="M0,-48 C14,-28 10,-12 0,-8 C-10,-12 -14,-28 0,-48 Z" fill="#ffcf6a" opacity="0"/></g><g transform="translate(${cx + (i < 2 ? 70 : i > 2 ? -70 : 0)},${cy + 70})"><rect x="-26" y="-44" width="52" height="88" rx="10" fill="#0b0705" stroke="#4a3522" stroke-width="3"/><rect data-k="scr${i}" x="-20" y="-37" width="40" height="74" rx="6" fill="#a8dcc8" opacity=".15"/></g>`; });
+  s += `<g transform="translate(960,905)"><circle r="170" fill="url(#sp${id})" opacity=".55"/><rect x="-46" y="-80" width="92" height="160" rx="16" fill="#0b0705" stroke="#a8dcc8" stroke-width="3"/><text y="10" text-anchor="middle" font-family="Fell SC" font-size="26" fill="#a8dcc8">GHOST</text></g>`;
+  for (let r = 0; r < 5; r++) s += `<ellipse data-k="ring${r}" cx="960" cy="905" rx="100" ry="40" fill="none" stroke="#a8dcc8" stroke-width="4" opacity="0"/>`;
+  return s + '</svg>';
+}
+function rings(q, lt, color, speed = 1.2) { for (let i = 0; i < 5; i++) { const r = q('ring' + i), p = (lt * .6 * speed + i / 5) % 1; r.setAttribute('rx', 100 + p * 860); r.setAttribute('ry', 40 + p * 340); r.setAttribute('opacity', (1 - p) * .8); r.setAttribute('stroke', color); } }
+
+// ================= TIMELINE (seconds; matches mix2.py) =================
+// 1. Cold open 0–6.1
+scene(0, 6.1, `<div class="abs" style="left:210px;top:330px">${wave(110, 1500, 420)}</div>
+  <div class="abs t mid" data-k="t1" style="top:120px;font-size:96px">This sound is a secret.</div>
+  <div class="abs" data-k="ph" style="left:0;right:0;top:250px;height:600px"></div>`,
+(lt, q) => {
+  animWave(q('wave'), lt, lt < 1.9 ? 1 : Math.max(0, 1 - (lt - 1.9) * 2), 420);
+  st(q('wave').parentElement, { display: lt < 2.6 ? 'block' : 'none' });
+  slam(q('t1'), lt, .25, 2.6);
+  const P = q('ph');
+  if (!P.childElementCount) ['HUMAN', 'Ravi or Sam?', 'POSSESSED', 'Lena is human', 'Cursed'].forEach((m, i) => P.insertAdjacentHTML('beforeend', `<div class="abs" style="left:${150 + i * 330}px;top:40px;width:260px;height:520px;border-radius:40px;background:#0b0705;box-shadow:0 0 0 2px #3b2a1c,0 30px 80px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center"><div style="background:linear-gradient(#f3e6c8,#e8d6ae);border-radius:12px;padding:24px 12px;width:220px;text-align:center;font-family:'Fell SC';font-size:${m.length > 9 ? 26 : m.length > 7 ? 30 : 40}px;color:${/POSS|Curs/.test(m) ? 'var(--blood)' : 'var(--ink)'}">${m}</div></div>`));
+  [...P.children].forEach((c, i) => slam(c, lt, 2.7 + i * .5, 99));
+});
+// 2. No Wi-Fi / no app / no accounts 6.1–9.9
+scene(6.1, 9.9, `<div class="abs t mid" data-k="a" style="top:220px;font-size:120px">No Wi-Fi.</div><div class="abs t mid" data-k="b" style="top:400px;font-size:120px">No app.</div><div class="abs t mid" data-k="c" style="top:580px;font-size:120px">No accounts.</div><div class="abs t mid" data-k="d" style="top:400px;font-size:150px;color:var(--spirit)">Just sound.</div>`,
+(lt, q) => { slam(q('a'), lt, .05, 2.5); slam(q('b'), lt, .75, 2.5); slam(q('c'), lt, 1.45, 2.5); slam(q('d'), lt, 2.55); });
+// 3. Grave → resurrected 9.9–12.5
+scene(9.9, 12.5, `<svg data-k="g" class="abs" style="left:760px;top:170px" width="400" height="560" viewBox="0 0 400 560"><path d="M40,560 L40,170 C40,60 120,20 200,20 C280,20 360,60 360,170 L360,560 Z" fill="#3a3530" stroke="#5f574d" stroke-width="6"/><text x="200" y="170" text-anchor="middle" font-family="Fell SC" font-size="40" fill="#c9bfae">HERE LIES</text><text x="200" y="250" text-anchor="middle" font-family="Fell SC" font-size="46" fill="#e8dcc6">THE DIAL-UP</text><text x="200" y="305" text-anchor="middle" font-family="Fell SC" font-size="46" fill="#e8dcc6">MODEM</text><text x="200" y="380" text-anchor="middle" font-family="Corm" font-size="34" font-style="italic" fill="#a79c8a">1962 – 2006</text></svg>
+  <div class="abs t mid" data-k="r" style="top:800px;font-size:110px;color:var(--spirit)">Resurrected.</div>`,
+(lt, q) => { st(q('g'), { transform: `translateY(${(1 - eout(lt / .4)) * 120}px) rotate(${Math.sin(lt * 30) * (lt > 1.2 && lt < 1.6 ? 3 : 0)}deg)` }); slam(q('r'), lt, 1.25); st(q('r'), { textShadow: `0 0 ${40 + 30 * Math.sin(lt * 8)}px rgba(168,220,200,.8)` }); });
+// 4. HUSH title 12.5–15.1
+scene(12.5, 15.1, `<svg class="abs" data-k="b" style="left:460px;top:60px" width="1000" height="360" viewBox="0 0 1000 360"></svg><div class="abs t mid" data-k="h" style="top:390px;font-size:300px;letter-spacing:.14em">HUSH</div><div class="abs mid" data-k="sub" style="top:760px;font-family:'Fell SC';color:var(--brass);letter-spacing:.35em;font-size:36px">THE GHOST IS LISTENING</div>`,
+(lt, q) => {
+  const b = q('b'); if (!b.childElementCount) { let s = ''; [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].forEach((c, i) => { const a = Math.PI * (1.08 - i / 25 * 1.16); s += `<text x="${500 + Math.cos(a) * 440}" y="${340 - Math.sin(a) * 290}" text-anchor="middle" font-family="Fell SC" font-size="44" fill="#b08a4a">${c}</text>`; }); b.innerHTML = s; }
+  slam(q('h'), lt, .1); st(q('h'), { textShadow: `0 0 ${60 + 40 * Math.sin(lt * 5)}px rgba(226,191,122,.55)` });
+  st(b, { opacity: eout((lt - .3) / .5) }); st(q('sub'), { opacity: eout((lt - .7) / .4) });
+});
+// 5. Join 15.1–19.4 (dramatisation)
+scene(15.1, 19.4, table('a') + `<div class="abs t mid" data-k="c" style="top:60px;font-size:70px">One phone is the Ghost.</div><div class="tag">Dramatisation</div>`,
+(lt, q) => { slam(q('c'), lt, .05); rings(q, lt, '#a8dcc8'); for (let i = 0; i < 5; i++) { const o = lt > 1.4 + i * .5 ? 1 : 0; q('fl' + i).setAttribute('opacity', o); q('halo' + i).setAttribute('opacity', o * .8); q('scr' + i).setAttribute('opacity', .15 + .75 * o); q('face' + i).setAttribute('opacity', .25 + .35 * o); } });
+// 6. Letter 19.4–24.3 (real footage): envelope, tap, tap, crack, card
+scene(19.4, 24.3, `<div class="abs" data-k="e0" style="left:740px;top:64px">${phone('envelope')}</div><div class="abs" data-k="e1" style="left:740px;top:64px">${phone('seal1')}</div><div class="abs" data-k="e2" style="left:740px;top:64px">${phone('seal2')}</div><div class="abs" data-k="e3" style="left:740px;top:64px">${phone('seal')}</div><div class="abs" data-k="c" style="left:740px;top:64px">${phone('card')}</div>
+  <div class="abs t" data-k="n1" style="left:300px;top:420px;font-size:150px;color:var(--brasshi)">1</div><div class="abs t" data-k="n2" style="left:300px;top:420px;font-size:150px;color:var(--brasshi)">2</div><div class="abs t" data-k="n3" style="left:300px;top:420px;font-size:150px;color:var(--brasshi)">3</div>
+  <div class="abs t" data-k="h" style="left:1260px;top:330px;font-size:110px">HUMAN</div><div class="abs t" data-k="p" style="left:1220px;top:520px;font-size:96px;color:var(--blood)">POSSESSED</div><div class="tag">Real app footage</div>`,
+(lt, q) => { shot(q('e0'), lt, 0, 1.0); shot(q('e1'), lt, 1.0, 1.5); shot(q('e2'), lt, 1.5, 2.0); shot(q('e3'), lt, 2.0, 2.4); shot(q('c'), lt, 2.4, 9);
+  slam(q('n1'), lt, 1.0, 1.5); slam(q('n2'), lt, 1.5, 2.0); slam(q('n3'), lt, 2.0, 2.4);
+  slam(q('h'), lt, 2.55); slam(q('p'), lt, 3.75); st(q('p'), { textShadow: `0 0 ${30 + 25 * Math.sin(lt * 9)}px rgba(192,57,43,.9)` }); });
+// 7. Rituals 24.3–28.5 (real footage montage)
+scene(24.3, 28.5, `<div class="abs" data-k="r0" style="left:740px;top:64px">${phone('riddle')}</div><div class="abs" data-k="r1" style="left:740px;top:64px">${phone('sequence')}</div><div class="abs" data-k="r2" style="left:740px;top:64px">${phone('spell')}</div><div class="abs" data-k="r3" style="left:740px;top:64px">${phone('knocks')}</div>
+  <div class="abs t" data-k="l0" style="left:150px;top:440px;font-size:96px">A riddle</div><div class="abs t" data-k="l1" style="left:150px;top:440px;font-size:96px">A pattern</div><div class="abs t" data-k="l2" style="left:150px;top:440px;font-size:96px">A spirit board</div><div class="abs t" data-k="l3" style="left:150px;top:440px;font-size:96px">A count</div>
+  <div class="abs t" data-k="w" style="left:1260px;top:380px;font-size:90px;color:var(--spirit)">Win →<br>sharp clue</div><div class="tag">Real app footage</div>`,
+(lt, q) => { for (let i = 0; i < 4; i++) { shot(q('r' + i), lt, i * 1.0, i < 3 ? (i + 1) * 1.0 : 9); slam(q('l' + i), lt, i * 1.0, i < 3 ? (i + 1) * 1.0 : 9); } slam(q('w'), lt, 1.0); });
+// 8. The hush 28.5–32.6
+scene(28.5, 32.6, `<div class="abs" data-k="p" style="left:200px;top:64px">${phone('hush')}</div><div class="abs t" data-k="h" style="left:780px;top:230px;font-size:230px;letter-spacing:.2em">HUSH</div><div class="abs" style="left:790px;top:560px">${wave(70, 940, 260)}</div><div class="abs cap" data-k="c" style="left:800px;top:860px;font-size:50px">One scream. A different clue on every phone.</div><div class="tag">Real app footage</div>`,
+(lt, q) => { shot(q('p'), lt, 0, 9); slam(q('h'), lt, .1); animWave(q('wave'), lt, lt > 1.3 && lt < 3.3 ? 1 : .2, 260); st(q('h'), { transform: `translate(${lt > 1.3 && lt < 3.3 ? Math.sin(lt * 70) * 5 : 0}px,0)` }); slam(q('c'), lt, 2.0); });
+// 9. Clue card 32.6–37.4
+scene(32.6, 37.4, `<div class="abs" data-k="p" style="left:1240px;top:64px">${phone('clue')}</div><div class="abs t" data-k="q1" style="left:140px;top:300px;font-size:84px">“One of two hands</div><div class="abs t" data-k="q2" style="left:140px;top:410px;font-size:84px">holds the knife:</div><div class="abs t" data-k="q3" style="left:140px;top:540px;font-size:120px;color:var(--brasshi)">Ravi… or Sam.”</div><div class="tag">Real app footage</div>`,
+(lt, q) => { shot(q('p'), lt, 0, 9); slam(q('q1'), lt, .3); slam(q('q2'), lt, 1.2); slam(q('q3'), lt, 2.3); });
+// 10. Curse 37.4–39.5 (dramatisation)
+scene(37.4, 39.5, table('b') + `<div class="abs t mid" data-k="c" style="top:60px;font-size:84px;color:var(--blood)">The Possessed can jam it.</div><div class="tag">Dramatisation</div>`,
+(lt, q) => { slam(q('c'), lt, .05); rings(q, lt, '#c0392b', 2.2); for (let i = 0; i < 5; i++) { q('fl' + i).setAttribute('opacity', i === 3 ? 0 : 1); q('halo' + i).setAttribute('opacity', i === 3 ? 0 : .7); } q('eL3').setAttribute('fill', '#ff3b2f'); q('eR3').setAttribute('fill', '#ff3b2f'); [2, 4].forEach((i) => { q('scr' + i).setAttribute('fill', '#c0392b'); q('scr' + i).setAttribute('opacity', Math.sin(lt * 40 + i) > 0 ? .95 : .1); }); });
+// 11. Verdict 39.5–47.5: Talk / Accuse / Vote + tally, heartbeat blackout, reveal
+scene(39.5, 47.5, `<div class="abs" data-k="p" style="left:1200px;top:64px">${phone('tally')}</div><div class="abs t" data-k="a" style="left:220px;top:250px;font-size:140px">Talk.</div><div class="abs t" data-k="b" style="left:220px;top:420px;font-size:140px">Accuse.</div><div class="abs t" data-k="c" style="left:220px;top:590px;font-size:140px;color:var(--brasshi)">Vote.</div>
+  <div class="abs" data-k="black" style="inset:0;background:#000"></div><div class="abs" data-k="r" style="left:740px;top:64px">${phone('reveal')}</div><div class="tag">Real app footage</div>`,
+(lt, q) => { shot(q('p'), lt, .1, 3.4); slam(q('a'), lt, .1, 3.4); slam(q('b'), lt, .95, 3.4); slam(q('c'), lt, 1.9, 3.4);
+  const beat = Math.pow(Math.abs(Math.sin((lt - 3.4) * Math.PI / .62)), 6);
+  st(q('black'), { display: on(lt, 3.4, 5.6) ? 'block' : 'none', background: `rgba(${Math.round(70 * beat)},0,0,1)` });
+  shot(q('r'), lt, 5.6, 99); });
+// 12. Replay hooks 47.5–50.9
+scene(47.5, 50.9, `<div class="abs" data-k="g" style="left:150px;top:64px">${phone('greeting')}</div><div class="abs" data-k="e" style="left:1330px;top:64px">${phone('end')}</div><div class="abs t mid" data-k="c" style="top:470px;font-size:64px;color:var(--spirit)">It remembers you.</div><div class="tag">Real app footage</div>`,
+(lt, q) => { shot(q('g'), lt, 0, 9, 0); shot(q('e'), lt, .9, 9); slam(q('c'), lt, 1.6); });
+// 13. Tech + Kiro 50.9–59.5
+scene(50.9, 59.5, `<div data-k="n"></div><div class="abs code" data-k="tree" style="left:120px;top:500px;width:560px">.kiro/
+├─ <span style="color:var(--brasshi)">specs/</span>     12 specs
+├─ <span style="color:var(--brasshi)">steering/</span>  protocol, design
+├─ <span style="color:var(--brasshi)">hooks/</span>     test on every save
+└─ <span style="color:var(--brasshi)">agents/</span>    builder, auditor</div>
+  <div class="abs t" data-k="kiro" style="left:760px;top:520px;font-size:68px">Built spec-first<br>with <span style="color:var(--spirit)">Kiro</span></div>
+  <div class="abs t" data-k="num" style="left:1380px;top:440px;font-size:200px;color:var(--brasshi)">364</div><div class="abs cap" data-k="numc" style="left:1400px;top:680px;font-size:56px">tests, all green</div>`,
+(lt, q) => { const N = q('n'); const L = ['Frames', 'CRC-16', 'ggwave', 'AES-GCM', 'CRC-32 ✓'];
+  if (!N.childElementCount) L.forEach((t, i) => N.insertAdjacentHTML('beforeend', `<div class="node" style="left:${190 + i * 320}px;top:200px">${t}</div>`));
+  [...N.children].forEach((e, i) => slam(e, lt, .1 + i * .45, 9));
+  slam(q('tree'), lt, 3.6); slam(q('kiro'), lt, 4.2);
+  q('num').textContent = String(Math.max(0, Math.round(364 * eout((lt - 6.0) / 1.4)))); slam(q('num'), lt, 6.0); slam(q('numc'), lt, 6.6); });
+// 14. CTA 59.5–68.0
+scene(59.5, 68.0, `<div class="abs mid" data-k="k" style="top:200px;font-family:'Fell SC';color:var(--brass);letter-spacing:.3em;font-size:36px">PLAY ALONE · RIGHT NOW · ANY LAPTOP</div><div class="abs t mid" data-k="u" style="top:280px;font-size:100px;color:var(--brasshi)">abhishekruby.github.io/wail</div><div class="abs cap mid" data-k="l" style="top:500px;font-size:64px">Gather your friends. Put your phones down.</div><div class="abs t mid" data-k="h" style="top:620px;font-size:240px;letter-spacing:.2em">HUSH</div><div class="abs cap mid" data-k="f" style="bottom:50px;font-size:30px;color:var(--muted)">Kiroween 2026 · Resurrection · built with Kiro</div>`,
+(lt, q) => { slam(q('k'), lt, .1); slam(q('u'), lt, .5); slam(q('l'), lt, 2.6); slam(q('h'), lt, 5.5); st(q('h'), { textShadow: `0 0 ${60 + 40 * Math.sin(lt * 4)}px rgba(226,191,122,.6)` }); slam(q('f'), lt, 6.2);
+  const fade = clamp((lt - 7.6) / .4); st(stage, { opacity: 1 - fade }); });
+
+// flashes on the big cuts
+const FLASH = [6.1, 9.9, 12.5, 15.1, 19.4, 24.3, 28.5, 32.6, 39.5, 45.1, 47.5, 50.9, 59.5];
+window.DURATION = 68.0;
+window.seek = (t) => {
+  st(stage, { opacity: 1 });
+  for (const s of S) { const vis = t >= s.start && t < s.end; s.el.style.display = vis ? 'block' : 'none'; if (vis) s.update(t - s.start); }
+  let f = 0; for (const c of FLASH) { const d = t - c; if (d >= 0 && d < .18) f = Math.max(f, (1 - d / .18) * .55); }
+  flash.style.opacity = f;
+};
+window.ready = document.fonts.ready.then(() => Promise.all([...document.images].map((i) => i.complete ? 1 : new Promise((r) => (i.onload = i.onerror = r))))).then(() => 'ok');
+window.seek(0);
+</script>
+</body>
+</html>

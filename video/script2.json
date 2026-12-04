@@ -1,0 +1,19 @@
+[
+ ["a1","nar","Every phone in this room just heard the same sound. Each one read a different secret."],
+ ["a2","nar","No Wi-Fi. No app. No accounts. Just sound."],
+ ["a3","nar","We brought the dial-up modem back from the dead."],
+ ["a4","nar","This is HUSH."],
+ ["a5","nar","One phone becomes the Ghost. Everyone else joins with a three-second chirp."],
+ ["a6","nar","The Ghost sends each of you a sealed letter."],
+ ["a6b","ghost","Human. Or Possessed."],
+ ["a7","nar","Beat a quick brain ritual to earn a sharp clue."],
+ ["a8","nar","Then the Ghost screams, and every phone decodes its own secret clue."],
+ ["a8b","ghost","One of two hands holds the knife. Ravi, or Sam."],
+ ["a9","nar","But the Possessed can jam the signal."],
+ ["a10","nar","Talk. Accuse. Vote."],
+ ["a10b","ghost","Sam was. Possessed."],
+ ["a11","nar","The Ghost remembers you, and every night brings a new twist."],
+ ["a12","nar","Under the hood: checksummed frames and per-phone encryption, sung by ggwave. Built spec-first with Kiro, and backed by three hundred and sixty-four tests."],
+ ["a13","nar","Play alone, right now. Then gather your friends, put your phones down, and listen."],
+ ["a13b","ghost","Hush."]
+]

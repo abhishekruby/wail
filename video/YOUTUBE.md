@@ -1,6 +1,6 @@
 # YouTube upload: HUSH demo video
 
-**File:** `video/out/hush-demo.mp4` (1920×1080, 30 fps, 2:59)
+**File:** `video/out/hush-demo-v2.mp4` (1920×1080, 30 fps, 1:08). Thumbnail: `video/out/thumbnail.jpg`.
 **Visibility:** Public (Devpost needs a public YouTube or Vimeo link)
 
 ## Title
@@ -25,15 +25,14 @@ Disclosure: the scenes with drawn characters around a table are a dramatisation.
 ## Chapters
 
 0:00 This sound is a secret
-0:15 Why: party games need Wi-Fi, accounts, a screen
-0:29 HUSH
-0:44 Join with sound
-0:54 The Ghost's letter
-1:07 Rituals: riddle, pattern, spirit board
-1:24 Hush: one scream, a different clue per phone
-1:41 The Curse
-1:48 The verdict
-2:03 The Ghost remembers you
-2:12 How the Ghost talks
-2:27 Built with Kiro
-2:44 Play now
+0:06 No Wi-Fi. No app. No accounts.
+0:12 HUSH
+0:15 Join with sound
+0:19 The Ghost's letter
+0:24 Rituals
+0:28 The hush: one scream, a clue per phone
+0:37 The Curse
+0:39 Talk. Accuse. Vote.
+0:47 The Ghost remembers you
+0:51 How it works, built with Kiro
+0:59 Play now
