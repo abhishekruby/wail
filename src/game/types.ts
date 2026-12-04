@@ -36,7 +36,7 @@ export type Clue =
   | { kind: 'same-side'; a: number; b: number };
 
 /**
- * HUSH clue types only (R29).
+ * HUSH clue types only (R29, R40.2).
  * Used by makeClues to return only the new clue shapes.
  */
 export type HushClue =
@@ -95,12 +95,16 @@ export type BanishResult =
   | GameError;
 
 /**
- * Type of challenge presented to players.
- * - 'song': repeat the Ghost's melody
+ * Type of challenge presented to players (R42).
+ * - 'spell': spell the name the Ghost showed
+ * - 'flame': hold the flame steady for 5 seconds
+ * - 'sigil': trace the sigil before it fades
+ * - 'lying': find the candle that lies
+ * - 'wisps': banish the pale wisps only
  * - 'knocks': count the knocks
- * - 'catch': catch the spirit at the right moment
+ * - 'song': repeat the Ghost's melody
  */
-export type ChallengeType = 'song' | 'knocks' | 'catch';
+export type ChallengeType = 'spell' | 'flame' | 'sigil' | 'lying' | 'wisps' | 'knocks' | 'song';
 
 /**
  * Random event that affects a round (R31).

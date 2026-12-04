@@ -1,10 +1,19 @@
 import type { GameState, Role, HushClue, RNG, ChallengeType, Event, GameResult } from '../game/types.js';
-import type { ChallengeData, SongData, KnocksData, CatchData } from '../game/challenges.js';
+import type { ChallengeData, SongData, KnocksData, SpellData, FlameData, SigilData, LyingCandleData, WispsData } from '../game/challenges.js';
 import type { Line } from '../game/bots.js';
 import { assignRoles, winner, banish } from '../game/rules.js';
 import { makeClues } from '../game/clues.js';
 import { Bots, BOT_NAMES } from '../game/bots.js';
-import { generateSong, generateKnocks, generateCatch, CHALLENGES } from '../game/challenges.js';
+import { 
+  generateSong, 
+  generateKnocks, 
+  generateSpell, 
+  generateFlame, 
+  generateSigil, 
+  generateLyingCandle, 
+  generateWisps,
+  pickRitual,
+} from '../game/challenges.js';
 import { pickEvent, nightToEvent } from '../game/events.js';
 import { ghostGreeting } from '../game/greeting.js';
 import { loadMemory, defaultMemory } from '../game/memory.js';
@@ -69,6 +78,7 @@ export interface PlayAloneEvents {
   'bot-line': { bot: number; line: Line };
   'vote-start': Record<string, never>;
   'vote-cast': { from: number; to: number };
+  'votes-tally': { votes: Array<{ from: number; to: number }>; chosen: number; tied: number[] }; // Bug 2 fix: add chosen and tied
   'tie': { seats: number[] };
   'reveal': { seat: number; role: Role };
   'round-start': { round: number }; // Fix bug 5: emitted at start of each round
@@ -129,6 +139,8 @@ export class PlayAloneController {
   // R43: Track human's vote and final votes
   private myVote: number | null = null;
   private lastVotes: Map<number, number> = new Map();
+  // R42.3: Track last two ritual types to avoid repeats
+  private lastTwo: ChallengeType[] = [];
   private disposed: boolean = false;
 
   constructor(options: PlayAloneOptions) {
@@ -310,15 +322,24 @@ export class PlayAloneController {
         // No challenge, no clue, no vote for banished human. Bots still play.
       } else {
         // Challenge phase.
-        const challengeKind = CHALLENGES[Math.floor(this.options.rng() * CHALLENGES.length)]!;
-        const won = await this.runChallenge(challengeKind);
+        const night = this.options.night ?? 1;
+        const challengeKind = pickRitual(night, this.lastTwo, this.options.rng);
+        // Update lastTwo: push new kind, keep only last 2
+        this.lastTwo.push(challengeKind);
+        if (this.lastTwo.length > 2) {
+          this.lastTwo.shift();
+        }
+        
+        const won = await this.runChallenge(challengeKind, night);
         if (won) {
           this.challengesWon += 1;
         }
 
-        // Bug 3 fix: Emit challenge-result and wait 2s (respecting ?fast)
+        // Bug 3 fix: Emit challenge-result and wait for UI acknowledgement (R43.1)
         this.emit('challenge-result', { won });
-        await this.wait(2000);
+        await new Promise<void>((resolve) => {
+          this.resolveAcknowledge = resolve;
+        });
         
         if (this.disposed) return;
 
@@ -532,16 +553,26 @@ export class PlayAloneController {
 
   /**
    * Run a challenge and wait for the human's submission.
+   * Updated for R42.4 to support all 7 ritual types.
    */
-  private async runChallenge(kind: ChallengeType): Promise<boolean> {
+  private async runChallenge(kind: ChallengeType, night: number): Promise<boolean> {
     let data: ChallengeData;
 
     if (kind === 'song') {
       data = generateSong(this.options.rng);
     } else if (kind === 'knocks') {
       data = generateKnocks(this.options.rng);
+    } else if (kind === 'spell') {
+      data = generateSpell(night, this.options.rng);
+    } else if (kind === 'flame') {
+      data = generateFlame(night, this.options.rng);
+    } else if (kind === 'sigil') {
+      data = generateSigil(night, this.options.rng);
+    } else if (kind === 'lying') {
+      data = generateLyingCandle(night, this.options.rng);
     } else {
-      data = generateCatch(this.options.rng);
+      // kind === 'wisps'
+      data = generateWisps(night, this.options.rng);
     }
 
     this.emit('challenge-start', { kind, data });
@@ -679,12 +710,17 @@ export class PlayAloneController {
     const humanIsCursed = cursedSeats.includes(0);
     let decoderAudio = humanIsCursed ? finalAudio.slice() : cleanAudio.slice();
 
-    // Progressive decode
+    // Progressive decode with early exit (Part E: spec 13)
     const reassembler = createReassembler();
     let decoded: Uint8Array | null = null;
     let sliceIndex = 0;
+    let messageComplete = false;
+    let passesPlayed = 0;
+    let actualFramesPlayed = 0;
 
     for (let pass = 0; pass < 3; pass++) {
+      passesPlayed = pass + 1;
+      
       for (let frameIdx = 0; frameIdx < split.frames.length; frameIdx++) {
         if (this.disposed) return; // Check before processing each frame
         
@@ -696,6 +732,8 @@ export class PlayAloneController {
         await this.options.wait(sliceDuration);
         
         if (this.disposed) return; // Check after wait
+        
+        actualFramesPlayed++;
 
         // Check if human cursed during this wait
         const humanJustCursed = this.curseUsed && this.state.roles[0] === 'Possessed' && !this.wasCursed;
@@ -717,21 +755,27 @@ export class PlayAloneController {
             const result = reassembler.feed(frame);
             if (result?.status === 'complete' && !decoded) {
               decoded = result.payload;
+              messageComplete = true;
               // FR11.4: Emit message-complete the moment CRC-32 passes
               this.emit('message-complete', {});
             }
           }
         }
 
-        // Emit frame-heard (pass 1-indexed, index 0-indexed within pass)
+        // Emit frame-heard (pass 0-indexed, index 0-indexed within pass, using actualFramesPlayed for total)
         this.emit('frame-heard', {
           pass,
           index: frameIdx,
-          total: totalFrames,
+          total: actualFramesPlayed, // Updated to reflect actual frames played so far
           ok: frameOk,
         });
 
         sliceIndex++;
+      }
+      
+      // Part E: Exit early if message is complete after this pass
+      if (messageComplete) {
+        break;
       }
     }
 
@@ -1001,6 +1045,7 @@ export class PlayAloneController {
 
     const alive = this.aliveSet();
     const votes: Map<number, number> = new Map();
+    const voteList: Array<{ from: number; to: number }> = []; // R43: collect all votes
 
     // If human is alive, wait for their vote.
     if (alive.has(0)) {
@@ -1016,6 +1061,7 @@ export class PlayAloneController {
       // Validate human vote: must be alive, not self, not banished. -1 means abstain (timeout).
       if (humanVote !== -1 && alive.has(humanVote) && humanVote !== 0 && !this.state.banished.has(humanVote)) {
         this.emit('vote-cast', { from: 0, to: humanVote });
+        voteList.push({ from: 0, to: humanVote }); // R43
         votes.set(humanVote, (votes.get(humanVote) ?? 0) + 1);
         await this.wait(500);
         if (this.disposed) return 0;
@@ -1032,13 +1078,14 @@ export class PlayAloneController {
       if (alive.has(bot)) {
         const vote = this.bots.vote(bot, alive);
         this.emit('vote-cast', { from: bot, to: vote });
+        voteList.push({ from: bot, to: vote }); // R43
         votes.set(vote, (votes.get(vote) ?? 0) + 1);
         await this.wait(400);
         if (this.disposed) return 0;
       }
     }
 
-    // Tally votes: find max, then break ties randomly.
+    // Bug 2 fix: Tally votes and determine chosen and tied BEFORE emitting
     let maxVotes = 0;
     for (const count of votes.values()) {
       if (count > maxVotes) {
@@ -1053,20 +1100,29 @@ export class PlayAloneController {
       }
     }
 
-    let banished: number;
+    let chosen: number;
     if (tied.length > 1) {
       // Tie: Ghost breaks it randomly among tied seats only.
-      this.emit('tie', { seats: tied });
       const idx = Math.floor(this.options.rng() * tied.length);
-      banished = tied[idx]!;
+      chosen = tied[idx]!;
     } else {
-      banished = tied[0] ?? 0;
+      chosen = tied[0] ?? 0;
     }
+
+    // R43: Emit votes-tally with chosen and tied
+    this.emit('votes-tally', { votes: voteList, chosen, tied });
+    await new Promise<void>((resolve) => {
+      this.resolveAcknowledge = resolve;
+    });
+    
+    if (this.disposed) return 0;
+
+    // Bug 2 fix: Tie event removed (screen shows tie line if tied.length > 1)
 
     // R43: Store votes for end event
     this.lastVotes = votes;
 
-    return banished;
+    return chosen;
   }
 
   /**

@@ -12,6 +12,7 @@ import type { TableController } from './table/types.js';
 
 interface RevealScreenProps {
   seat: number;
+  name: string; // Part F: show name above verdict
   role: Role;
   calm: boolean;
   table: TableController;
@@ -20,17 +21,16 @@ interface RevealScreenProps {
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-export function RevealScreen({ seat, role, calm, table, onDone }: RevealScreenProps) {
+export function RevealScreen({ seat, name, role, calm, table, onDone }: RevealScreenProps) {
   const { t } = useI18n();
-  const [skipped, setSkipped] = useState(false);
+  const [showButton, setShowButton] = useState(false);
+  const [revealed, setRevealed] = useState(false);
 
   useEffect(() => {
     runReveal();
   }, []);
 
   const runReveal = async () => {
-    const startTime = Date.now();
-
     // Dim all except accused
     table.focus(seat);
 
@@ -49,6 +49,8 @@ export function RevealScreen({ seat, role, calm, table, onDone }: RevealScreenPr
       } else {
         sting(false); // bright
       }
+      
+      setRevealed(true);
       
       await sleep(1800);
     } else {
@@ -78,6 +80,8 @@ export function RevealScreen({ seat, role, calm, table, onDone }: RevealScreenPr
         sting(false);
       }
 
+      setRevealed(true);
+
       await sleep(1800);
     }
 
@@ -88,29 +92,32 @@ export function RevealScreen({ seat, role, calm, table, onDone }: RevealScreenPr
 
     await sleep(600);
 
-    // Ensure minimum 3s total duration
-    const elapsed = Date.now() - startTime;
-    const remaining = Math.max(0, 3000 - elapsed);
-    if (remaining > 0) {
-      await sleep(remaining);
-    }
+    // R43.1: Wait at least 2s, then show Continue button
+    await sleep(2000);
+    setShowButton(true);
+  };
 
+  const handleContinue = () => {
     onDone();
   };
 
-  // Task 13: User may tap anywhere to skip
-  const handleSkip = () => {
-    if (!skipped) {
-      setSkipped(true);
-      onDone();
-    }
-  };
-
   return (
-    <div class="layer on reveal-screen" onClick={handleSkip} onTouchStart={handleSkip}>
-      <div class={`verdict big ${role === 'Living' ? 'human' : 'possessed'}`}>
-        {role === 'Living' ? t.revealHuman : t.revealPossessed}
-      </div>
+    <div class="layer on reveal-screen">
+      {revealed && (
+        <div class="verdict-container">
+          <div class="verdict-name">
+            {name} was…
+          </div>
+          <div class={`verdict big ${role === 'Living' ? 'human' : 'possessed'}`}>
+            {role === 'Living' ? t.revealHuman : t.revealPossessed}
+          </div>
+        </div>
+      )}
+      {showButton && (
+        <button class="btn reveal-continue-btn" onClick={handleContinue}>
+          {t.continue}
+        </button>
+      )}
     </div>
   );
 }

@@ -58,6 +58,16 @@ export function EndScreen({
   const [countdownCancelled, setCountdownCancelled] = useState(false);
   const countdownTimerRef = useRef<number | null>(null);
   
+  // Task 24: Load night number from sessionStorage
+  const night = (() => {
+    try {
+      const stored = sessionStorage.getItem('hush.night');
+      return stored ? parseInt(stored, 10) : 1;
+    } catch {
+      return 1;
+    }
+  })();
+  
   // Task 16: Load and update memory
   const [memory, setMemory] = useState(() => loadMemory((k) => {
     try {
@@ -155,6 +165,18 @@ export function EndScreen({
       }
     }
   };
+  
+  // Task 24: Increment night when Play again is tapped
+  const handlePlayAgain = () => {
+    try {
+      sessionStorage.setItem('hush.night', String(night + 1));
+    } catch {
+      // sessionStorage unavailable, ignore
+    }
+    if (onPlayAgain) {
+      onPlayAgain();
+    }
+  };
 
   const oldLevel = levelOf(oldXp);
   const newLevel = levelOf(progress.xp);
@@ -177,6 +199,11 @@ export function EndScreen({
   return (
     <div class="layer on dim end-screen" onClick={handleCancelCountdown}>
       <div class="end-content">
+        {/* Task 24: Display night number */}
+        <div class="night-number">
+          {t.nightN ? t.nightN(night) : `Night ${night}`}
+        </div>
+        
         <h1 class={winner === 'living' ? 'green' : 'red'}>{title}</h1>
         <p class="subtitle">{subtitle}</p>
 
@@ -279,7 +306,7 @@ export function EndScreen({
             onClick={(e) => {
               e.stopPropagation();
               if (countdownCancelled) {
-                onPlayAgain();
+                handlePlayAgain();
               }
             }}
           >
@@ -288,7 +315,7 @@ export function EndScreen({
               : `${t.nextNightButton} (${countdown})`}
           </button>
         ) : (
-          <button class="btn" onClick={onPlayAgain}>
+          <button class="btn" onClick={handlePlayAgain}>
             {t.endPlayAgain}
           </button>
         )}

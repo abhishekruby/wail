@@ -2,47 +2,61 @@
 
 **Status:** Dec 4, 2026. Visual and interaction design for the three parts: Break the Seal (HoldToSee), Tricky Clues (phrase pools + journal), and Rituals (6 challenges).
 
-## Part A: Break the Seal (HoldToSee)
+## Part A: The Ghost's Letter
 
 ### Visual Flow
 
-1. **Initial state:** Dim layer (`--panel` with 88% opacity), wax seal in the centre (SVG: round seal with a carved "H" or skull icon, `--blood` wax, `--brass` metallic glint).
-2. **On pointer down:** A brass ring appears around the seal and starts filling clockwise (progress from 0% to 100% over 1 s). Heartbeat sound plays (looping, 70 bpm, 0.7 volume).
-3. **If released before 1 s:** The seal shakes horizontally (3px offset, 3 oscillations in 200 ms), the ring fades out, a small label appears below the seal: "The seal holds" (Cormorant Garamond 500, 15px, `--muted`), vibrate(50), then the label fades after 800 ms.
-4. **At 1 s (seal breaks):**
-   - The ring completes.
-   - The seal cracks (SVG path draws a jagged line through the seal, or the seal splits into two halves that slide apart).
-   - The seal fades out.
-   - A parchment card slides up from behind the seal (or fades in with scale 0.95 → 1.0 over 300 ms).
-   - Parchment background: `--cream`, irregular rounded edges (`border-radius: 4px 2px 6px 3px`), texture (subtle radial gradient), box-shadow.
-5. **Letter-by-letter reveal (~1.2 s):**
-   - If role: show "HUMAN" or "POSSESSED" in large IM Fell English SC (48px, `--brass` for HUMAN, `--blood` for POSSESSED), letter-spacing 0.1em, each letter appears with a 100 ms delay (12 letters × 100 ms = 1.2 s). Below it, the subtitle appears word by word (Cormorant Garamond 500, 20px, #1a110b ink).
-   - If clue: show the eerie phrasing in IM Fell English italic (28px, `--spirit`), letter by letter, then the plain wording below in Cormorant Garamond 500, 17px, #1a110b, word by word.
+1. **Initial state:** Dim layer (`--panel` with 88% opacity), sealed envelope in the centre (cream parchment, gold edge `--brass`, red wax seal with planchette mark `--blood`), text below: "Tap the seal three times" (Cormorant Garamond 500, 17px, `--muted`).
+
+2. **First tap:** 
+   - Seal cracks stage 1 (small crack line appears, SVG path)
+   - Knock sound (low, wood knock)
+   - Vibrate(50)
+
+3. **Second tap:** 
+   - Seal cracks stage 2 (crack extends, more lines)
+   - Knock sound
+   - Vibrate(50)
+
+4. **Third tap:**
+   - Seal breaks completely (cracks cover the seal, pieces separate slightly)
+   - Knock sound
+   - Vibrate(100)
+   - Envelope flap opens (top edge rotates up, 300 ms animation)
+   - Gold-edged card slides up from envelope (scale 0.95 → 1.0, translateY from -20px → 0, 400 ms, ease-out)
+   
+5. **Card appearance:**
+   - Card: cream parchment background (`--cream`), gold border (2px solid `--brass`), border-radius 8px
+   - Header: "The Ghost whispers…" (IM Fell English SC, 14px, `--muted`, letter-spacing 0.08em, all caps)
+   - Content area below header
+
+6. **Letter-by-letter reveal (~1.2 s):**
+   - If role: show "HUMAN" or "POSSESSED" in large IM Fell English SC (42px, `--brass` for HUMAN, `--blood` for POSSESSED), letter-spacing 0.1em, each letter appears with a 100 ms delay. Below it, the subtitle appears word by word (Cormorant Garamond 500, 20px, #1a110b ink).
+   - If clue: show the eerie phrasing in IM Fell English italic (24px, `--spirit`), letter by letter, then the plain wording below in Cormorant Garamond 500, 17px, #1a110b, word by word.
    - Ghost line (if clues are empty): IM Fell English italic, 24px, `--spirit`, letter by letter. E.g., "The night hides your words" (blackout) or "The mist thickens" (lost).
    - Key names (player names, "Possessed") are wrapped in `<span class="key-name">` and styled: Possessed = IM Fell English SC, `--blood`; player names = IM Fell English SC, `--brass`.
-6. **After reveal completes:** A brass button appears at the bottom of the parchment: "I will remember" (Cormorant Garamond 700, 17px, brass plate style from spirit-board.md), or auto-dismiss after 15 s (whichever comes first).
-7. **On "I will remember" tap or 15 s timeout:** The parchment fades out, heartbeat stops, then `onDone()` is called.
+
+7. **After reveal completes:** A brass button appears at the bottom of the card: "I will remember" (Cormorant Garamond 700, 17px, brass plate style from spirit-board.md). No timeout shorter than 30 s (effectively: stays until tapped).
+
+8. **On "I will remember" tap:** Card fades out, envelope fades out, dim layer fades out (300 ms), then `onDone()` is called.
 
 ### Calm Mode
 
-- No ring animation (instant fill at 1 s).
-- No seal crack animation (seal disappears, parchment appears instantly).
+- No crack animations (cracks appear instantly on each tap).
+- No envelope opening animation (flap opens instantly).
+- No card slide animation (card appears instantly).
 - No letter-by-letter (text appears instantly).
-- Reveal still stays until tapped or 15 s pass.
+- Still requires three taps, card stays until "I will remember" tapped.
 
 ### CSS Fix for Desktop
 
-The bug is that `.fate` has `position: fixed; inset: 0` but renders in a 400px-wide box because an ancestor (`.hold-to-see` or `.layer.dim`) has `transform`, `filter`, or `contain`, creating a containing block.
+The bug is that `position: fixed` elements can be trapped by ancestors with `transform`, `filter`, or `contain`, creating a containing block.
 
-**Solution 1 (portal):** Render `.fate` as a portal to `document.body` using Preact's `createPortal`. The portal bypasses the ancestor's containing block.
+**Solution:** Render the envelope and card as a portal to `document.body` using Preact's `createPortal`. The portal bypasses the ancestor's containing block and ensures the envelope is centred over the entire viewport.
 
-**Solution 2 (remove trapping property):** Remove `transform`, `filter`, and `contain` from `.hold-to-see` and `.layer.dim`. Use `opacity` and `background` only for the dim effect.
+### Pointer Events
 
-**Chosen:** Solution 1 (portal) is safer because it doesn't affect other layers. The `.fate` div is rendered as `createPortal(<div class="fate">...</div>, document.body)`.
-
-### Pointer Capture
-
-Use `element.setPointerCapture(pointerId)` on `pointerdown` so the pointer stays captured even if the user drags off the seal. Release on `pointerup` or `pointercancel`.
+Use pointer events (`onPointerDown`, not `onClick`) to handle both mouse and touch consistently. No pointer capture needed (each tap is independent, not a hold gesture).
 
 ## Part B: Tricky and Eerie Clues
 
@@ -386,6 +400,65 @@ function checkWispsNearMiss(paleTapped: number, redTapped: number, data: WispsDa
 - All sounds respect the sound setting.
 - All vibrations respect the device's vibration setting.
 - Screen reader labels for every interactive element.
+
+## Part D: The Verdict
+
+### Visual Flow
+
+After all players have voted (or time runs out), the game transitions to the **vote tally screen** before the reveal.
+
+1. **Vote tally screen:**
+   - Wood panel background (`--wood`), centred card (max-width 600px).
+   - Header: "The votes are cast" (IM Fell English SC, 28px, `--cream`, letter-spacing 0.08em).
+   - Each vote appears one by one (~0.9 s each):
+     - A brass arrow (SVG, 32px wide, `--brass` stroke, pointing right) fades in from voter's side to target's side of the card.
+     - A tally line appears below the header: "Mia → Sam" (Cormorant Garamond 500, 20px, `--cream`).
+     - The name plates (brass rectangles, IM Fell English SC, 14px, #1a110b text) on the sides of the card update with running counts: e.g., "Sam: 2", "Ravi: 1".
+     - Tick sound and vibrate(30) for each vote reveal.
+   - After all votes are revealed, the tally holds for 1.5 s.
+   - Final line appears at the bottom: "The table has chosen… Sam" (IM Fell English italic, 24px, `--spirit`), drumroll or heartbeat sound (3 beats, low, 300 ms each).
+   - If tied, show "The Ghost breaks the tie" (IM Fell English italic, 24px, `--spirit`) for 1.5 s, then "The table has chosen… Sam".
+   - Tally stays visible until the player taps 'Continue' (brass button, Cormorant Garamond 700, 17px, appears at bottom after the final line is shown).
+
+2. **Reveal screen (HUMAN/POSSESSED):**
+   - Existing dim + heartbeat + big text reveal, but now:
+     - After the reveal is shown (HUMAN or POSSESSED), wait at least 2 s, then show 'Continue' button (brass plate style).
+     - The reveal stays until the player taps 'Continue'.
+
+3. **Challenge result screen:**
+   - After a challenge ends (success or failure), the result card shows (from Part C), but now:
+     - Wait at least 2 s, then show 'Continue' button (brass plate style).
+     - The result stays until the player taps 'Continue'.
+
+4. **Status messages (e.g., "Your clue will be foggy"):**
+   - Any status message that currently auto-skips now waits at least 2 s, then shows 'Continue' button.
+   - The message stays until the player taps 'Continue'.
+
+### Calm Mode
+
+- Vote arrows fade in instantly (no animation).
+- Final line appears instantly (no drumroll sound in calm mode).
+- Continue button appears after minimum wait (2 s), no longer.
+
+### Controller Events
+
+The play-alone controller emits a new event type:
+
+```ts
+type ControllerEvent =
+  | { kind: 'votes-tally'; votes: Array<{ from: number; to: number }> }
+  | ... // existing events
+```
+
+The UI listens for `'votes-tally'`, displays the tally screen, and calls `controller.acknowledge()` when the player taps 'Continue'.
+
+The existing `'reveal'` and `'challenge-result'` events now also wait for `acknowledge()` before proceeding.
+
+### Implementation Strategy
+
+- Add `acknowledge()` calls in the controller after emitting `'votes-tally'`, `'reveal'`, and `'challenge-result'`.
+- Update the UI components (PlayAlone.tsx, RevealScreen.tsx, ChallengeScreen.tsx) to show a 'Continue' button after the minimum wait (2 s), and call `controller.acknowledge()` when tapped.
+- Update the R26 test helpers (`tests/app/play-alone-helpers.test.ts`) to auto-acknowledge these new wait points in tests.
 
 ## Implementation Notes
 

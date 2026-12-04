@@ -5,8 +5,10 @@ import {
   checkSong,
   generateKnocks,
   checkKnocks,
-  generateCatch,
-  checkCatch,
+  generateWisps,
+  checkWisps,
+  pickRitual,
+  CHALLENGES,
 } from '../../src/game/challenges.js';
 import { seededRNG } from '../../src/game/rng.js';
 
@@ -61,25 +63,62 @@ describe('R28: challenge validation', () => {
     );
   });
 
-  it('catch challenge: wins if caught >= 3', () => {
+  it('wisps challenge: wins if pale >= target and no red tapped', () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 1_000_000 }), (seed) => {
         const rng = seededRNG(seed);
-        const data = generateCatch(rng);
+        const data = generateWisps(1, rng);
 
-        // Catching 3 or 4 wins
-        const win3 = checkCatch(data, 3);
-        const win4 = checkCatch(data, 4);
-        if (!win3 || !win4) return false;
+        // Exact pale count with no red wins
+        const winExact = checkWisps(data.pale, 0, data);
+        if (!winExact) return false;
 
-        // Catching 2 or fewer loses
-        const lose2 = checkCatch(data, 2);
-        const lose1 = checkCatch(data, 1);
-        const lose0 = checkCatch(data, 0);
-        if (lose2 || lose1 || lose0) return false;
+        // More pale than target with no red wins
+        const winMore = checkWisps(data.pale + 1, 0, data);
+        if (!winMore) return false;
+
+        // Fewer pale than target loses
+        const loseFewer = checkWisps(data.pale - 1, 0, data);
+        if (loseFewer) return false;
+
+        // Any red tapped loses
+        const loseRed = checkWisps(data.pale, 1, data);
+        if (loseRed) return false;
 
         return true;
       }),
+      { numRuns: 300 }
+    );
+  });
+
+  it('pickRitual avoids both entries in lastTwo when 3+ remain (Part F: rotation)', () => {
+    // Part F: rotation is spell, flame, sigil, lying, knocks (wisps and song excluded)
+    const rotation = ['spell', 'flame', 'sigil', 'lying', 'knocks'] as const;
+    
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 1_000_000 }),
+        fc.integer({ min: 0, max: rotation.length - 1 }),
+        fc.integer({ min: 0, max: rotation.length - 1 }),
+        (seed, idx1, idx2) => {
+          const rng = seededRNG(seed);
+          const ritual1 = rotation[idx1]!;
+          const ritual2 = rotation[idx2]!;
+          const lastTwo = [ritual1, ritual2];
+          
+          const picked = pickRitual(1, lastTwo, rng);
+
+          // If 3+ rituals remain after excluding both, picked should not match either
+          if (rotation.length >= 3) {
+            if (picked === ritual1 || picked === ritual2) return false;
+          }
+
+          // Picked must be in the rotation array
+          if (!rotation.includes(picked as any)) return false;
+
+          return true;
+        }
+      ),
       { numRuns: 300 }
     );
   });

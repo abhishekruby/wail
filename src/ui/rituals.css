@@ -1,0 +1,433 @@
+/* Ritual Challenges CSS (Part F: Ritual Polish 1 of 2) */
+
+/* Shared Ritual Stage */
+.ritual-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: min(100vw, 844px);
+  padding: 0 max(18px, env(safe-area-inset-left)) 0 max(18px, env(safe-area-inset-right));
+}
+
+.ritual-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.ritual-title-small {
+  font: 400 22px var(--display);
+  letter-spacing: 0.08em;
+  color: var(--brass);
+}
+
+.ritual-rule-small {
+  font: 500 16px var(--font);
+  color: var(--cream);
+}
+
+/* Play Area: square, centred, brass border, darker wood inside */
+.ritual-play-area {
+  position: relative;
+  width: min(86vw, 62vh, 520px);
+  height: min(86vw, 62vh, 520px);
+  background: var(--bg-2);
+  border: 1px solid var(--brass);
+  border-radius: 8px;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+/* Feedback line under play area */
+.ritual-feedback {
+  font: 600 17px var(--font);
+  color: var(--brass);
+  text-align: center;
+  min-height: 24px;
+}
+
+/* Spell the Name */
+.spell-play-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  height: 100%;
+}
+
+.spell-board {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.spell-board > svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 95%;
+  height: auto;
+}
+
+.spell-hit-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  z-index: 10;
+}
+
+.spell-planchette {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 20;
+  transition: all 0.8s ease-in-out;
+}
+
+body.calm .spell-planchette {
+  transition: none;
+}
+
+.spell-word-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  font: 400 24px var(--display);
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.spell-word-row span {
+  min-width: 20px;
+  text-align: center;
+  transition: color 0.2s;
+}
+
+.spell-word-row span.filled {
+  color: var(--brass);
+}
+
+body.calm .spell-word-row span {
+  transition: none;
+}
+
+/* Shake animation for wrong answer */
+@keyframes shake-board {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-4px); }
+}
+
+.spell-board.shake {
+  animation: shake-board 0.4s ease;
+}
+
+body.calm .spell-board.shake {
+  animation: none;
+}
+
+/* Steady the Flame */
+.flame-play-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  overflow: hidden;
+}
+
+.flame-target-glow {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  transition: left 0.1s linear, top 0.1s linear;
+}
+
+/* Target glow circle (soft warm glow, visible) */
+.target-glow-circle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 112px;
+  height: 112px;
+  background: radial-gradient(circle, rgba(255, 179, 71, 0.4) 0%, rgba(255, 179, 71, 0.2) 50%, transparent 70%);
+  border-radius: 50%;
+  z-index: 0;
+}
+
+/* Real CSS candle */
+.candle-wax {
+  width: 36px;
+  height: 120px;
+  background: linear-gradient(to bottom, #f5e6d3 0%, #e8d4ba 50%, #dcc3a8 100%);
+  border-radius: 2px 2px 4px 4px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+  position: relative;
+  z-index: 2;
+}
+
+.candle-wick {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 3px;
+  height: 10px;
+  background: var(--bg-2);
+  border-radius: 1px;
+  z-index: 3;
+}
+
+/* Flame glow with flicker */
+.candle-flame-glow {
+  position: absolute;
+  top: -24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 56px;
+  background: radial-gradient(ellipse at 50% 60%, var(--candle) 0%, var(--candle) 30%, transparent 70%);
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  animation: flame-flicker 0.3s ease-in-out infinite;
+  filter: drop-shadow(0 0 12px rgba(255, 179, 71, 0.6)) drop-shadow(0 0 24px rgba(255, 179, 71, 0.4));
+  z-index: 4;
+}
+
+@keyframes flame-flicker {
+  0%, 100% { transform: translateX(-50%) scaleY(1); }
+  50% { transform: translateX(-50%) scaleY(1.08); }
+}
+
+body.calm .candle-flame-glow {
+  animation: none;
+}
+
+/* Progress ring (always visible, fills when holding) */
+.flame-progress-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Trace the Sigil (Part F polish) */
+.sigil-play {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.sigil-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+/* Pulsing start marker animation */
+@keyframes sigil-start-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.2); }
+}
+
+.sigil-start-pulse {
+  animation: sigil-start-pulse 1.2s ease-in-out infinite;
+}
+
+body.calm .sigil-start-pulse {
+  animation: none;
+}
+
+/* The Lying Candle (Part F polish) */
+.lying-candle-play {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+  position: relative;
+}
+
+.candles-arc {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.candle-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 48px;
+  min-height: 48px;
+}
+
+.candle-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.candle-btn.tapped {
+  opacity: 0.5;
+}
+
+.candle-btn.liar {
+  /* Visual indication after tap - could add a glow or border */
+}
+
+.candle-flame {
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Count the Knocks (Part F polish) */
+.knocks-play {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+}
+
+.door-panel {
+  position: relative;
+  width: min(80%, 320px);
+  height: min(60%, 420px);
+  background: linear-gradient(to bottom, #3a2616 0%, #2a1810 100%);
+  border: 3px solid var(--brass-border);
+  border-radius: 8px;
+  box-shadow: 
+    inset 0 2px 8px rgba(0, 0, 0, 0.6),
+    0 4px 16px rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Door knock pulse animation */
+@keyframes door-knock-pulse {
+  0% { transform: scale(1); box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6), 0 4px 16px rgba(0, 0, 0, 0.5); }
+  50% { transform: scale(1.02); box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.8), 0 6px 20px rgba(0, 0, 0, 0.7); }
+  100% { transform: scale(1); box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6), 0 4px 16px rgba(0, 0, 0, 0.5); }
+}
+
+.door-panel.knocking {
+  animation: door-knock-pulse 0.3s ease-out;
+}
+
+body.calm .door-panel.knocking {
+  animation: none;
+}
+
+.knock-answer-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  width: min(90%, 280px);
+}
+
+.knock-number-plate {
+  min-width: 72px;
+  min-height: 72px;
+  font: 700 24px var(--font);
+  color: var(--ink);
+  background: linear-gradient(to bottom, var(--brass-hi), var(--brass));
+  border: 2px solid var(--brass-border);
+  border-radius: 8px;
+  box-shadow: 
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 2px 8px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.knock-number-plate:hover {
+  transform: translateY(-2px);
+  box-shadow: 
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.knock-number-plate:active {
+  transform: translateY(0);
+  box-shadow: 
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+body.calm .knock-number-plate:hover {
+  transform: none;
+}
+
+/* Responsive layout checks at 390x844 and 1600x900 */
+@media (max-width: 400px) {
+  .ritual-title-small {
+    font-size: 20px;
+  }
+  
+  .ritual-rule-small {
+    font-size: 15px;
+  }
+  
+  .candles-row {
+    gap: 12px;
+  }
+  
+  .knock-answer-grid {
+    gap: 8px;
+  }
+  
+  .knock-number-plate {
+    min-width: 60px;
+    min-height: 60px;
+    font-size: 20px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .ritual-title-small {
+    font-size: 24px;
+  }
+  
+  .ritual-rule-small {
+    font-size: 17px;
+  }
+}

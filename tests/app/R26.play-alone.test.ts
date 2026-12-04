@@ -6,14 +6,20 @@ import type { HushClue } from '../../src/game/types.js';
 
 /**
  * Helper: auto-acknowledge all gates for a controller.
- * Subscribes to 'roles-assigned', 'clue-ready', and 'reveal' events
- * and calls controller.acknowledge() for each.
+ * Subscribes to 'roles-assigned', 'clue-ready', 'challenge-result', 'votes-tally', and 'reveal' events
+ * and calls controller.acknowledge() for each. (R43.3)
  */
 function autoAck(c: PlayAloneController): void {
   c.on('roles-assigned', () => {
     setTimeout(() => c.acknowledge(), 10);
   });
+  c.on('challenge-result', () => {
+    setTimeout(() => c.acknowledge(), 10);
+  });
   c.on('clue-ready', () => {
+    setTimeout(() => c.acknowledge(), 10);
+  });
+  c.on('votes-tally', () => {
     setTimeout(() => c.acknowledge(), 10);
   });
   c.on('reveal', () => {
@@ -475,7 +481,7 @@ describe('R26: Play alone integration', () => {
     expect(cursedFlag).toBe(true); // Cursed flag is true
   }, 60_000);
 
-  it('frame-heard events arrive in order and count equals frames × 3 (FR11.2, FR11.3)', async () => {
+  it('frame-heard events arrive in order and passes played between 1-3, message-complete emitted (FR11.2, FR11.3, Part E)', async () => {
     const rng = seededRNG(777);
     const controller = new PlayAloneController({
       rng,
@@ -488,10 +494,24 @@ describe('R26: Play alone integration', () => {
     const frameHeardEvents: Array<{ pass: number; index: number; total: number; ok: boolean }> = [];
     let clueReadyTime: number | null = null;
     let lastFrameTime: number | null = null;
+    let messageCompleteEmitted = false;
+    let messageCompleteTime: number | null = null;
+    let hushStartTotalFrames = 0;
+    let hushStartFramesPerPass = 0;
+
+    controller.on('hush-start', (e) => {
+      hushStartTotalFrames = e.totalFrames;
+      hushStartFramesPerPass = e.framesPerPass;
+    });
 
     controller.on('frame-heard', (e) => {
       frameHeardEvents.push(e);
       lastFrameTime = Date.now();
+    });
+
+    controller.on('message-complete', () => {
+      messageCompleteEmitted = true;
+      messageCompleteTime = Date.now();
     });
 
     controller.on('clue-ready', () => {
@@ -511,14 +531,21 @@ describe('R26: Play alone integration', () => {
     // Assert: frame-heard events arrived.
     expect(frameHeardEvents.length).toBeGreaterThan(0);
 
-    // Assert: total count matches across all events.
-    const totalCount = frameHeardEvents[0]?.total ?? 0;
-    expect(totalCount).toBeGreaterThan(0);
-    expect(frameHeardEvents.length).toBeLessThanOrEqual(totalCount);
+    // Assert: message-complete was emitted
+    expect(messageCompleteEmitted).toBe(true);
 
-    // Assert: each event's total is consistent.
-    for (const e of frameHeardEvents) {
-      expect(e.total).toBe(totalCount);
+    // Part E: Assert number of passes played is between 1 and 3
+    const maxPass = Math.max(...frameHeardEvents.map((e) => e.pass));
+    const passesPlayed = maxPass + 1; // passes are 0-indexed
+    expect(passesPlayed).toBeGreaterThanOrEqual(1);
+    expect(passesPlayed).toBeLessThanOrEqual(3);
+
+    // Part E: Assert frame-heard count equals framesPerPass × passesPlayed
+    expect(frameHeardEvents.length).toBe(hushStartFramesPerPass * passesPlayed);
+
+    // Assert: message-complete arrives before clue-ready
+    if (messageCompleteTime !== null && clueReadyTime !== null) {
+      expect(messageCompleteTime).toBeLessThanOrEqual(clueReadyTime);
     }
 
     // Assert: clue-ready arrives within 100ms of the last frame-heard.

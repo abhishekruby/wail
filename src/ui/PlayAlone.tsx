@@ -24,6 +24,7 @@ import { HoldToSee } from './HoldToSee.js';
 import { ChallengeScreen } from './ChallengeScreen.js';
 import { HushOverlay } from './HushOverlay.js';
 import { RevealScreen } from './RevealScreen.js';
+import { VoteTallyScreen } from './VoteTallyScreen.js';
 import { EndScreen } from './EndScreen.js';
 import { GhostError } from './GhostError.js';
 import { initAudio, playSamples, vibrate, getAudioCtx } from './sound.js';
@@ -80,12 +81,14 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
   const [currentEvent, setCurrentEvent] = useState<Event | null>(null);
   const [challengeKind, setChallengeKind] = useState<ChallengeType | null>(null);
   const [challengeData, setChallengeData] = useState<ChallengeData | null>(null);
-  const [challengeResultShown, setChallengeResultShown] = useState<boolean | null>(null); // Bug 3 fix: null = not shown, true = won, false = lost
+  const [night, setNight] = useState(1); // R42.6: track night number for difficulty
+  const [round, setRound] = useState(0); // Track current round for journal
   const [clues, setClues] = useState<HushClue[]>([]);
   const [cursed, setCursed] = useState(false);
   const [clueReason, setClueReason] = useState<'blackout' | 'lost' | null>(null); // Bug 2 fix
   const [won, setWon] = useState(false);
   const [currentClue, setCurrentClue] = useState<HushClue | null>(null);
+  const [clueJournal, setClueJournal] = useState<Array<{ round: number; clue: HushClue | null; cursed: boolean }>>([]);
   const [talkDuration, setTalkDuration] = useState(0);
   const [talkElapsed, setTalkElapsed] = useState(0);
   const [revealSeat, setRevealSeat] = useState<number | null>(null);
@@ -110,6 +113,7 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
   const [greeting, setGreeting] = useState<string>(''); // Task 12, 23: Store greeting from controller
   const [votes, setVotes] = useState<Map<number, number> | null>(null); // Task 15: votes for near-miss
   const [myVote, setMyVote] = useState<number | null>(null); // Task 15: my vote for near-miss
+  const [voteTally, setVoteTally] = useState<{ votes: Array<{ from: number; to: number }>; chosen: number; tied: number[] } | null>(null); // R43: vote tally list with chosen and tied
   const voteTimerRef = useRef<number | null>(null);
 
   const controllerRef = useRef<PlayAloneController | null>(null);
@@ -139,6 +143,33 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
       tableRef.current?.showTags();
     }
   }, [phase, hushActive]);
+
+  // Apply tappable/dimmed classes to tags during vote phase
+  useEffect(() => {
+    if (phase === 'vote' && picking === 'vote') {
+      // Tappable: alive, not you, not banished
+      // Dimmed: you or banished
+      for (let i = 0; i < 5; i++) {
+        const btn = document.querySelector(`.tags button:nth-child(${i + 1})`) as HTMLButtonElement | null;
+        if (!btn) continue;
+
+        btn.classList.remove('tappable', 'dimmed');
+
+        if (i === 0 || banished.has(i)) {
+          btn.classList.add('dimmed');
+        } else {
+          btn.classList.add('tappable');
+        }
+      }
+    } else {
+      // Clear classes when not voting
+      for (let i = 0; i < 5; i++) {
+        const btn = document.querySelector(`.tags button:nth-child(${i + 1})`) as HTMLButtonElement | null;
+        if (!btn) continue;
+        btn.classList.remove('tappable', 'dimmed');
+      }
+    }
+  }, [phase, picking, banished]);
 
   // Apply tappable/dimmed classes to tags during vote phase
   useEffect(() => {
@@ -288,6 +319,7 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
 
       // Create controller (Bug 1 fix: pass night number from sessionStorage)
       const currentNight = getNightNumber();
+      setNight(currentNight); // R42.6: sync night state
       const controller = new PlayAloneController({
         rng: seededRNG(seed),
         wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -331,6 +363,8 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
       controller.on('round-start', (e) => {
         // Fix bug 5: Clear vote arrows at start of each round
         tableRef.current?.clearArrows();
+        // Increment round number for journal
+        setRound((prev) => prev + 1);
       });
 
       controller.on('challenge-start', (e) => {
@@ -340,13 +374,17 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
       });
 
       // Bug 3 fix: Handle challenge-result event
+      // Player already saw the result card and pressed Continue on the ritual.
+      // Unmount ChallengeScreen and call acknowledge() on next tick.
       controller.on('challenge-result', (e) => {
-        setChallengeResultShown(e.won);
+        setPhase('wait');
+        setTimeout(() => {
+          controllerRef.current?.acknowledge();
+        }, 0);
       });
 
       controller.on('hush-start', (e) => {
         const live = liveRef.current;
-        setChallengeResultShown(null); // Bug 3 fix: clear result overlay
         setHushActive(true);
         setHushCanCurse(live.myRole === 'Possessed' && !live.cursedUsed);
         setPhase('hush');
@@ -398,6 +436,16 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
         if (e.clues.length > 0) {
           setCurrentClue(e.clues[0]!);
         }
+        
+        // Append to clue journal
+        setClueJournal((prev) => [
+          ...prev,
+          {
+            round,
+            clue: e.clues.length > 0 ? e.clues[0]! : null,
+            cursed: e.cursed && e.clues.length === 0,
+          },
+        ]);
       });
 
       controller.on('truth', (e) => {
@@ -492,6 +540,11 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
         vibrate(40);
       });
 
+      // R43: Handle votes-tally event
+      controller.on('votes-tally', (e) => {
+        setVoteTally({ votes: e.votes, chosen: e.chosen, tied: e.tied });
+      });
+
       controller.on('tie', (e) => {
         addChat('ghost', '', t.ghostLineTie);
       });
@@ -562,7 +615,7 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
           const other = otherAlive[Math.floor(Math.random() * otherAlive.length)]!;
           const fakeClue: HushClue = { kind: 'one-of', ids: [Math.min(seat, other), Math.max(seat, other)] };
           controllerRef.current.say({ kind: 'claim', s: fakeClue });
-          addChat('me', t.you, t.myClue(clueText(fakeClue, live.names, t)));
+          addChat('me', t.you, t.myClue(clueText(fakeClue, live.names, t).text));
         }
         setPicking(null);
       } else if (live.picking === 'vote' && live.phase === 'vote') {
@@ -596,7 +649,7 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
   const handleShare = () => {
     if (currentClue && controllerRef.current) {
       controllerRef.current.say({ kind: 'claim', s: currentClue });
-      addChat('me', t.you, t.myClue(clueText(currentClue, names, t)));
+      addChat('me', t.you, t.myClue(clueText(currentClue, names, t).text));
     }
   };
 
@@ -683,7 +736,7 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
           </div>
 
           <div class="bottom">
-            <CluePanel clue={currentClue} cursed={cursed && clues.length === 0} names={names} />
+            <CluePanel roundClues={clueJournal} names={names} />
             <Chat />
             {phase === 'talk' && alive && (
               <div class="timer-bar" ref={talkTimerRef} />
@@ -746,21 +799,13 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
         <ChallengeScreen
           kind={challengeKind}
           data={challengeData}
+          night={night}
           onResult={(won: boolean) => {
             if (controllerRef.current) {
               controllerRef.current.submitChallenge(won);
             }
           }}
         />
-      )}
-
-      {/* Bug 3 fix: Challenge result overlay */}
-      {challengeResultShown !== null && (
-        <div class="challenge-result-overlay">
-          <div class={`challenge-result-content ${challengeResultShown ? 'won' : 'lost'}`}>
-            {challengeResultShown ? t.challengeResultWon : t.challengeResultLost}
-          </div>
-        </div>
       )}
 
       {hushActive && (
@@ -783,9 +828,24 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
         />
       )}
 
+      {/* R43: Vote tally screen */}
+      {voteTally && (
+        <VoteTallyScreen
+          votes={voteTally.votes}
+          names={names}
+          chosen={voteTally.chosen}
+          tied={voteTally.tied}
+          onContinue={() => {
+            setVoteTally(null);
+            controllerRef.current?.acknowledge();
+          }}
+        />
+      )}
+
       {phase === 'reveal' && revealSeat !== null && revealRole && (
         <RevealScreen
           seat={revealSeat}
+          name={names[revealSeat] || `Seat ${revealSeat + 1}`} // Part F: pass name
           role={revealRole}
           calm={loadSettings(
             (k) => localStorage.getItem(k),
@@ -878,7 +938,7 @@ function formatLine(
 
   switch (line.kind) {
     case 'claim': {
-      const clueTextStr = clueText(line.s, names, t);
+      const clueTextStr = clueText(line.s, names, t).text;
       const fn = pickVariant(`bot${bot}-claim`, t.botClaimVariants);
       return fn(clueTextStr);
     }

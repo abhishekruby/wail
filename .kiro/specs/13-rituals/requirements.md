@@ -14,19 +14,17 @@ The owner playtested Play alone on a laptop (1600×900) and found three issues:
 
 ## Requirements
 
-### Part A: Break the Seal (Hold to see, R39)
+### Part A: The Ghost's Letter (R39)
 
-**R39** WHEN the player holds on the wax seal for 1 s, THE seal SHALL break with a visible crack animation (a ring fills around it, calm mode: instant), the parchment SHALL open, and the role or clue text SHALL appear letter by letter over ~1.2 s (IM Fell English SC for key names, Possessed in `--blood`, names in `--brass`, Ghost's voice line in IM Fell English italic), AND the reveal SHALL stay on screen until the player taps "I will remember" or 15 s pass, THEN `onDone` is called.
+**R39** A sealed envelope (cream parchment, gold edge, red wax seal with planchette mark) SHALL sit in the centre of the screen with 'Tap the seal three times' message. EACH tap SHALL crack the seal progressively (3 stages), with a knock sound and short vibration. AFTER the third tap, THE seal SHALL break, the flap SHALL open, and a gold-edged card SHALL slide up out of the envelope like an award-show winner card ('The Ghost whispers…' at the top in small caps). THE role or clue SHALL be written on the card letter by letter (~1.2 s), with names highlighted (Possessed in blood red, player names in brass). THE card SHALL stay until the player taps 'I will remember' (no timeout shorter than 30 s).
 
-**R39.1** IF the player releases the pointer before 1 s, THEN the seal SHALL show a small shake and the message "The seal holds", AND the hold timer SHALL reset to 0.
+**R39.1** THE envelope and card SHALL be centred and fully readable on a 1600×900 laptop window and a 390×844 phone. It SHALL render via a portal to `document.body` to avoid ancestor containing-block traps.
 
-**R39.2** THE `.fate` reveal SHALL be positioned to cover the entire viewport at all screen sizes (1600×900 desktop, 390×844 phone), never trapped in a narrow ancestor box. It SHALL render as a portal to `document.body` or by removing the containing-block property from ancestors.
+**R39.2** THE component SHALL work with mouse clicks and touch taps using pointer events (`onPointerDown`, `onPointerUp`, `onPointerCancel`).
 
-**R39.3** WHEN calm mode is enabled, THE seal break and letter-by-letter animations SHALL be instant (no transitions), but the reveal SHALL still stay until tapped or 15 s pass.
+**R39.3** WHEN calm mode is enabled, THE seal crack and letter-by-letter animations SHALL be instant, but the same three taps are required and the card stays until tapped.
 
-**R39.4** THE HoldToSee component SHALL work with mouse and touch input, using pointer events (`onPointerDown`, `onPointerUp`, `onPointerCancel`, `setPointerCapture`).
-
-**R39.5** WHEN the reveal is a clue and `clues.length === 0` (blackout or challenge lost), THE Ghost SHALL speak one line in IM Fell English italic (`--spirit`): "The night hides your words" for blackout, "The mist thickens" for challenge lost.
+**R39.4** WHEN the reveal is a clue and `clues.length === 0` (blackout or challenge lost), THE Ghost SHALL speak one line in IM Fell English italic (`--spirit`): "The night hides your words" for blackout, "The mist thickens" for challenge lost.
 
 ### Part B: Tricky and Eerie Clues (R40, R41)
 
@@ -93,11 +91,22 @@ The owner playtested Play alone on a laptop (1600×900) and found three issues:
 
 **R42.7** WHEN a ritual ends, THE ChallengeScreen SHALL show the result card for 1.5 s, then call `onResult(won)` where `won` is determined by the ritual's checker.
 
+### Part D: The Verdict (R43)
+
+**R43** AFTER everyone has voted, THE table SHALL display a vote tally that reveals each vote one by one (~0.9 s per vote) as a brass arrow from voter to target plus a line in a tally list (e.g., "Mia → Sam"), with running counts displayed on each name plate. AFTER all votes are shown, THE tally SHALL hold for 1.5 s on a final line: "The table has chosen… Sam" with a drumroll or heartbeat sound. WHEN votes are tied, THE Ghost breaks the tie and shows "The Ghost breaks the tie" before the final line. THE tally SHALL stay visible until the reveal starts.
+
+**R43.1** PACING: THE reveal screen (HUMAN/POSSESSED), challenge result screen, and status messages like "your clue will be foggy" SHALL stay on screen until the player taps a 'Continue' button (minimum 2 s before the button appears). They SHALL never auto-skip faster than the player can read.
+
+**R43.2** THE play-alone controller (`src/app/play-alone.ts`) SHALL wait for UI acknowledgement after the vote tally and after the reveal, using the existing `acknowledge()` pattern. The controller SHALL emit one `'votes-tally'` event containing the full list of votes `Array<{ from: number; to: number }>`. Bot vote logic SHALL remain unchanged (bots vote in `Bots.vote`).
+
+**R43.3** THE helper functions in `tests/app/play-alone-helpers.test.ts` (R26 test infrastructure) SHALL be updated to acknowledge the new wait points (after tally, after reveal), so existing property tests pass.
+
 ## Out of Scope
 
 - Animating the planchette's glide to letters in Spell (show letters statically in an arc, the player taps them).
 - Rituals over real sound in multiplayer (challenges stay local on each phone; spec 05 already sends per-player clue boxes).
 - More than 7 rituals (6 is enough variety for the first ship).
+- Vote tally in multiplayer PlayerScreen (Part D is Play alone only; multiplayer can follow the same pattern later).
 
 ## Success Criteria
 

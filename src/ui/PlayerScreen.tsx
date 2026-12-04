@@ -8,9 +8,9 @@ import { useState, useEffect, useRef } from 'preact/hooks';
 import { useI18n } from './i18n/use-i18n.js';
 import { PlayerController } from '../app/multiplayer.js';
 import type { PlayerControllerEvents } from '../app/multiplayer.js';
-import type { Role, HushClue, ChallengeType } from '../game/types.js';
-import type { ChallengeData } from '../game/challenges.js';
-import { generateSong, generateKnocks, generateCatch } from '../game/challenges.js';
+import type { Role, HushClue } from '../game/types.js';
+import type { ChallengeData, ChallengeType } from '../game/challenges.js';
+import { generateRitual, pickRitual } from '../game/challenges.js';
 import { seededRNG } from '../game/rng.js';
 import { initAudio, playSamples, vibrate, getAudioCtx } from './sound.js';
 import { resumeAudio } from '../audio/index.js';
@@ -65,6 +65,7 @@ export function PlayerScreen({ navigate }: PlayerScreenProps) {
   const [needsAudioWake, setNeedsAudioWake] = useState(false);
 
   const controllerRef = useRef<PlayerController | null>(null);
+  const lastTwoRef = useRef<ChallengeType[]>([]);
 
   const settings = loadSettings(
     (k) => localStorage.getItem(k),
@@ -175,17 +176,17 @@ export function PlayerScreen({ navigate }: PlayerScreenProps) {
         setClearClues(e.clear);
         setFoggyClues(e.foggy);
 
-        // Generate challenge
+        // Generate challenge using pickRitual with lastTwoRef
         const rng = seededRNG(Date.now() + e.round);
-        const kind: ChallengeType = ['song', 'knocks', 'catch'][Math.floor(rng() * 3)] as ChallengeType;
-        let data: ChallengeData;
-        if (kind === 'song') {
-          data = generateSong(rng);
-        } else if (kind === 'knocks') {
-          data = generateKnocks(rng);
-        } else {
-          data = generateCatch(rng);
+        const kind = pickRitual(1, lastTwoRef.current, rng);
+        
+        // Update lastTwoRef: push new kind, keep only last 2
+        lastTwoRef.current.push(kind);
+        if (lastTwoRef.current.length > 2) {
+          lastTwoRef.current.shift();
         }
+        
+        const data = generateRitual(kind, 1, rng);
 
         setChallengeKind(kind);
         setChallengeData(data);
@@ -405,6 +406,7 @@ export function PlayerScreen({ navigate }: PlayerScreenProps) {
             <ChallengeScreen
               kind={challengeKind}
               data={challengeData}
+              night={1}
               onResult={handleChallengeResult}
             />
           )}
@@ -424,6 +426,7 @@ export function PlayerScreen({ navigate }: PlayerScreenProps) {
           {phase === 'reveal' && revealSeat !== null && revealRole && (
             <RevealScreen
               seat={revealSeat}
+              name={t.playerN(revealSeat + 1)}
               role={revealRole}
               calm={settings.calm}
               table={{} as any} // No table in player view

@@ -6,58 +6,69 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-## Part A: Break the Seal (HoldToSee)
+## Part A: The Ghost's Letter
 
-### 1. Fix HoldToSee positioning and flow (R39, R39.1, R39.2, R39.4)
+### [x] 1. Build the envelope and three-tap interaction (R39, R39.1, R39.2)
 
 **Files:** `src/ui/HoldToSee.tsx`, `src/ui/hold-to-see.css` (new or in `theme.css`)
 
 **Changes:**
 
-- Render `.fate` as a portal to `document.body` using Preact's `createPortal` so it is not trapped by ancestor containing blocks.
-- Use pointer events (`onPointerDown`, `onPointerUp`, `onPointerCancel`) and `setPointerCapture(pointerId)` on the button element.
-- On pointer down: start timer, show brass ring filling around seal, play heartbeat loop.
-- If released before 1 s: shake seal horizontally (3px, 3 oscillations, 200 ms), show "The seal holds" label below seal (Cormorant Garamond 500, 15px, `--muted`), vibrate(50), fade label after 800 ms, reset timer.
-- At 1 s: ring completes, seal cracks (SVG path or split halves slide apart), seal fades, parchment card slides up or fades in (scale 0.95 → 1.0, 300 ms).
-- Parchment styling: `--cream` background, irregular rounded edges (`border-radius: 4px 2px 6px 3px`), texture (subtle radial gradient), box-shadow.
+- Render entire component as a portal to `document.body` using Preact's `createPortal` to avoid ancestor containing-block traps.
+- Show dim layer (`--panel` with 88% opacity), sealed envelope in centre (cream parchment, gold edge `--brass`, red wax seal with planchette mark `--blood`).
+- Text below envelope: "Tap the seal three times" (Cormorant Garamond 500, 17px, `--muted`).
+- Use pointer events (`onPointerDown`, not `onClick`) to handle taps.
+- Track tap count (0-3). Each tap:
+  - Increments tap count
+  - Adds crack to seal (3 stages, SVG paths)
+  - Plays knock sound (low wood knock)
+  - Vibrate(50) for taps 1-2, vibrate(100) for tap 3
+- After third tap:
+  - Seal breaks (cracks cover seal, pieces separate)
+  - Envelope flap opens (top edge rotates up, 300 ms, calm mode: instant)
+  - Card slides up from envelope (scale 0.95 → 1.0, translateY -20px → 0, 400 ms ease-out, calm mode: instant)
+- Card styling: cream parchment (`--cream`), gold border (2px solid `--brass`), border-radius 8px
+- Card header: "The Ghost whispers…" (IM Fell English SC, 14px, `--muted`, letter-spacing 0.08em, all caps)
 
 **Acceptance:**
 
-- At 1600×900 and 390×844, the parchment is centred and covers the whole viewport (not trapped in a 400px box).
-- Releasing before 1 s resets the timer and shows "The seal holds".
-- At 1 s, the seal breaks and the parchment appears.
+- At 1600×900 and 390×844, envelope and card are centred over entire viewport (not trapped in ancestor box).
+- Three taps required; each tap cracks the seal progressively.
+- After third tap, card appears with header.
+- Works with mouse clicks and touch taps.
 
-**Tests:** Manual check at both resolutions. Unit test for timer logic (hold < 1 s resets, hold >= 1 s proceeds).
+**Tests:** Manual check at both resolutions. Unit test for tap count logic (0 → 1 → 2 → 3, then card appears).
 
 ---
 
-### 2. Letter-by-letter reveal and auto-dismiss (R39, R39.3, R39.5)
+### [x] 2. Letter-by-letter reveal and dismiss button (R39, R39.3, R39.4)
 
 **Files:** `src/ui/HoldToSee.tsx`, `src/ui/hold-to-see.css`
 
 **Changes:**
 
-- After parchment appears, show role or clue text letter by letter (100 ms per letter, ~1.2 s total).
-- Role: IM Fell English SC, 48px, `--brass` for HUMAN, `--blood` for POSSESSED, letter-spacing 0.1em. Subtitle below (Cormorant Garamond 500, 20px, #1a110b ink) appears word by word.
-- Clue: eerie phrasing in IM Fell English italic, 28px, `--spirit`, letter by letter. Plain wording below (Cormorant Garamond 500, 17px, #1a110b ink) appears word by word after eerie line completes.
+- After card appears, show role or clue text letter by letter (100 ms per letter, ~1.2 s total).
+- Role: IM Fell English SC, 42px, `--brass` for HUMAN, `--blood` for POSSESSED, letter-spacing 0.1em. Subtitle below (Cormorant Garamond 500, 20px, #1a110b ink) appears word by word.
+- Clue: eerie phrasing in IM Fell English italic, 24px, `--spirit`, letter by letter. Plain wording below (Cormorant Garamond 500, 17px, #1a110b ink) appears word by word after eerie line completes.
 - Key names wrapped in `<span class="key-name">`: "Possessed" = IM Fell English SC, `--blood`; player names = IM Fell English SC, `--brass`.
-- Ghost line (clues empty, blackout or lost): IM Fell English italic, 24px, `--spirit`, letter by letter. E.g., "The night hides your words" (blackout) or "The mist thickens" (lost).
+- Ghost line (clues empty, blackout or lost): IM Fell English italic, 24px, `--spirit`, letter by letter. "The night hides your words" (blackout) or "The mist thickens" (lost).
 - After text completes, show "I will remember" button (brass plate style, Cormorant Garamond 700, 17px).
-- Start 15 s timeout; if button is tapped or timeout expires, fade parchment out, stop heartbeat, call `onDone()`.
-- Calm mode: no animations (text appears instantly, parchment appears instantly), but reveal still stays until tapped or 15 s pass.
+- When button is tapped, fade card, envelope, and dim layer out (300 ms), call `onDone()`. No timeout (stays until tapped).
+- Calm mode: no animations (text appears instantly, envelope/card appear instantly), but still requires three taps and button tap.
 
 **Acceptance:**
 
 - Role text animates letter by letter over ~1.2 s (calm mode: instant).
 - Clue text animates eerie line, then plain line (calm mode: instant).
 - Ghost line appears when clues are empty (blackout or lost).
-- Reveal stays until "I will remember" is tapped or 15 s pass, then `onDone` is called.
+- Card stays until "I will remember" is tapped, then `onDone` is called.
+- Calm mode: instant, but same interaction flow.
 
-**Tests:** Manual check in calm mode and normal mode. Unit test for auto-dismiss timer (15 s).
+**Tests:** Manual check in calm mode and normal mode. Unit test for letter-by-letter timing.
 
 ---
 
-### 3. Update HoldToSee call sites with new props (R39.5)
+### [x] 3. Update HoldToSee call sites with reason prop (R39.4)
 
 **Files:** `src/ui/PlayAlone.tsx`, `src/ui/PlayerScreen.tsx`
 
@@ -79,7 +90,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ## Part B: Tricky and Eerie Clues
 
-### 4. Add phrase pools to clue-text.ts (R40)
+### [x] 4. Add phrase pools to clue-text.ts (R40)
 
 **Files:** `src/ui/clue-text.ts`, `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`
 
@@ -103,7 +114,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 5. Extend HushClue type with 'apart' and 'far-from' (R40.2)
+### [x] 5. Extend HushClue type with 'apart' and 'far-from' (R40.2)
 
 **Files:** `src/game/types.ts`, `src/game/messages.ts`
 
@@ -242,7 +253,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 10. Build clue journal in CluePanel (R41)
+### [x] 10. Build clue journal in CluePanel (R41)
 
 **Files:** `src/ui/CluePanel.tsx`, `src/ui/clue-panel.css` (new or in `theme.css`)
 
@@ -266,7 +277,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 11. Update PlayAlone and PlayerScreen to pass clue journal to CluePanel (R41)
+### [x] 11. Update PlayAlone and PlayerScreen to pass clue journal to CluePanel (R41)
 
 **Files:** `src/ui/PlayAlone.tsx`, `src/ui/PlayerScreen.tsx`
 
@@ -287,7 +298,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ## Part C: Rituals
 
-### 12. Extend ChallengeType and remove 'catch' (R42.5)
+### [x] 12. Extend ChallengeType and remove 'catch' (R42.5)
 
 **Files:** `src/game/types.ts`, `src/game/challenges.ts`
 
@@ -306,7 +317,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 13. Add pickRitual function (R42.3)
+### [x] 13. Add pickRitual function (R42.3)
 
 **Files:** `src/game/challenges.ts`
 
@@ -326,7 +337,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 14. Add generators and checkers for 6 rituals (R42.4)
+### [x] 14. Add generators and checkers for 6 rituals (R42.4)
 
 **Files:** `src/game/challenges.ts`
 
@@ -374,7 +385,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 15. Build ritual intro cards and result cards (R42)
+### [x] 15. Build ritual intro cards and result cards (R42)
 
 **Files:** `src/ui/ChallengeScreen.tsx`, `src/ui/challenge-screen.css` (new or in `theme.css`)
 
@@ -396,7 +407,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 16. Build Spell the Name ritual (R42.1, R42.2)
+### [x] 16. Build Spell the Name ritual (R42.1, R42.2)
 
 **Files:** `src/ui/ChallengeScreen.tsx`, `src/ui/challenge-screen.css`
 
@@ -424,7 +435,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 17. Build Steady the Flame ritual (R42.1, R42.2)
+### [x] 17. Build Steady the Flame ritual (R42.1, R42.2)
 
 **Files:** `src/ui/ChallengeScreen.tsx`, `src/ui/challenge-screen.css`
 
@@ -449,7 +460,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 18. Build Trace the Sigil ritual (R42.1, R42.2)
+### [x] 18. Build Trace the Sigil ritual (R42.1, R42.2)
 
 **Files:** `src/ui/ChallengeScreen.tsx`, `src/ui/challenge-screen.css`
 
@@ -474,7 +485,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 19. Build The Lying Candle ritual (R42.1, R42.2)
+### [x] 19. Build The Lying Candle ritual (R42.1, R42.2)
 
 **Files:** `src/ui/ChallengeScreen.tsx`, `src/ui/challenge-screen.css`
 
@@ -496,7 +507,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 20. Build Banish the Wisps ritual (R42.1, R42.2)
+### [x] 20. Build Banish the Wisps ritual (R42.1, R42.2)
 
 **Files:** `src/ui/ChallengeScreen.tsx`, `src/ui/challenge-screen.css`
 
@@ -520,7 +531,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 21. Restyle Keep Count and Song (R42.1, R42.6)
+### [x] 21. Restyle Keep Count and Song (R42.1, R42.6)
 
 **Files:** `src/ui/ChallengeScreen.tsx`, `src/ui/challenge-screen.css`
 
@@ -545,7 +556,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 22. Update PlayAlone to use pickRitual and pass night number (R42.3, R42.6)
+### [x] 22. Update PlayAlone to use pickRitual and pass night number (R42.3, R42.6)
 
 **Files:** `src/app/play-alone.ts`, `src/ui/PlayAlone.tsx`
 
@@ -565,7 +576,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 23. Update PlayerScreen to use pickRitual (R42.3, R42.6)
+### [x] 23. Update PlayerScreen to use pickRitual (R42.3, R42.6)
 
 **Files:** `src/ui/PlayerScreen.tsx`
 
@@ -585,7 +596,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 24. Update EndScreen to use night number and show rituals (R42.2)
+### [x] 24. Update EndScreen to use night number and show rituals (R42.2)
 
 **Files:** `src/ui/EndScreen.tsx`
 
@@ -603,7 +614,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 25. Add i18n strings for rituals and clues (R40, R42)
+### [x] 25. Add i18n strings for rituals and clues (R40, R42)
 
 **Files:** `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`
 
@@ -624,7 +635,7 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
-### 26. Test all tests pass and CSS is valid (final task)
+### [ ] 26. Test all tests pass and CSS is valid (final task)
 
 **Files:** all files, `src/ui/theme.css`, `src/ui/challenge-screen.css`, `src/ui/hold-to-see.css`, `src/ui/clue-panel.css`
 
@@ -644,10 +655,375 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 
 ---
 
+## Part D: The Verdict
+
+### [x] 27. Add votes-tally event and acknowledge wait in play-alone.ts (R43, R43.2)
+
+**Files:** `src/app/play-alone.ts`
+
+**Changes:**
+
+- After all players vote (or vote timer ends), collect all votes into an array `votes: Array<{ from: number; to: number }>`.
+- Emit a new event `{ kind: 'votes-tally', votes }`.
+- Call `await this.acknowledge()` to wait for the UI to show the tally and the player to tap 'Continue'.
+- After the tally acknowledgement, proceed to the banish logic (determine who has the most votes, tie-break if needed).
+- After emitting the `'reveal'` event (HUMAN or POSSESSED), call `await this.acknowledge()` to wait for the player to tap 'Continue' on the reveal screen.
+- After emitting the `'challenge-result'` event (success or failure), call `await this.acknowledge()` to wait for the player to tap 'Continue' on the challenge result screen.
+- After emitting status messages like "your clue will be foggy" or "your clue will be clear", call `await this.acknowledge()` to wait for the player to tap 'Continue'.
+
+**Acceptance:**
+
+- The controller emits `'votes-tally'` with the full list of votes.
+- The controller waits for `acknowledge()` after tally, reveal, challenge result, and status messages.
+- The game does not proceed until the player taps 'Continue' on each screen.
+
+**Tests:** Unit test: mock the controller, emit `'votes-tally'`, check that it waits for acknowledgement. Property test: for any game state, the controller emits events in the correct order (tally → reveal → next round).
+
+---
+
+## Part F: Ritual Polish 1 of 2
+
+### [x] F1. Build shared ritual stage with consistent layout (R42.7)
+
+**Files:** `src/ui/ChallengeScreen.tsx`, `src/ui/rituals.css` (new)
+
+**Changes:**
+
+- Create a shared ritual stage that wraps every ritual's play phase:
+  - Full-screen walnut layer (`--bg`)
+  - At the top: ritual title (IM Fell English SC, 22px, `--brass`), one-line rule (Cormorant Garamond 16px, `--cream`)
+  - Brass timer bar that depletes over the ritual's time limit (not implemented yet, placeholder)
+  - In the middle: square play area of size `min(86vw, 62vh, 520px)`, centred, subtle brass border (1px solid `--brass`), darker wood inside (`--bg-2`)
+  - Under it: one feedback line (progress like "2 / 4", "So close", etc., Cormorant Garamond 600, 17px, `--brass`)
+- Everything centred at 390×844 and 1600×900; nothing stuck to left edge.
+- Add `onProgress` callback to all ritual components so they can update the feedback line.
+
+**Acceptance:**
+
+- Every ritual uses the same stage wrapper.
+- Play area is a perfect square, centred, with brass border.
+- Feedback line shows ritual-specific progress.
+- Layout is centred at both 390×844 (portrait phone) and 1600×900 (desktop).
+
+**Tests:** Manual check at both resolutions. All rituals appear centred with consistent layout.
+
+---
+
+### [x] F2. Polish Spell the Name with BoardHeader and hit targets (R42.1, R42.8)
+
+**Files:** `src/ui/ChallengeScreen.tsx`, `src/ui/rituals.css`
+
+**Changes:**
+
+- Replace the custom arc with the composed `BoardHeader` SVG from `src/ui/board-motifs.tsx`, scaled to the play area width.
+- Each letter gets an invisible circular hit target (36px diameter) at its exact arc position, computed from the same geometry as board-motifs (arc radius, start angle, span).
+- Show phase: planchette (about 56px) glides to each letter of the word (0.8 s each, ease-in-out), that letter glows (`--brass` glow circle, 40px diameter, opacity 0.4). Rule reads "Watch the planchette".
+- Input phase: rule reads "Your turn". Tapping a letter makes it glow brass and fills a word row under the board (shown as underscores from the start, e.g. `V E _ _`, IM Fell English SC, 24px, `--muted` → `--brass`).
+- Wrong letter: shake the board (4px left-right, 0.4s, calm mode off), flash it blood-red (border-color), end ritual as lost with "So close: n of N letters".
+- Feedback line shows "Watch the planchette", then "Your turn", then "n / N".
+
+**Acceptance:**
+
+- BoardHeader arc is used, letters are evenly spaced.
+- Hit targets are invisible circles, 36px diameter, centred on each letter.
+- Planchette glides smoothly (or instantly in calm mode).
+- Word row fills as letters are tapped.
+- Wrong letter shakes the board and flashes blood-red.
+
+**Tests:** Manual check: play spell ritual, see BoardHeader arc, tap letters, see word fill. Try wrong letter, see shake and red flash.
+
+---
+
+### [x] F3. Polish Steady the Flame with real CSS candle (R42.1, R42.8)
+
+**Files:** `src/ui/ChallengeScreen.tsx`, `src/ui/rituals.css`
+
+**Changes:**
+
+- Replace the emoji/SVG candle with a real CSS candle:
+  - Wax body: 36px wide, 120px tall, linear gradient (ivory to beige), bottom-centre of target area, `border-radius: 2px 2px 4px 4px`, `box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4)`
+  - Wick: 3px wide, 10px tall, `--bg-2`, centred at top of wax
+  - Flame: 28px wide, 56px tall, radial gradient (`--candle` at centre, transparent at edges), `border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%`, animated flicker (scaleY 1.0 → 1.08), warm glow (`filter: drop-shadow(0 0 12px rgba(255, 179, 71, 0.6))`)
+- Target glow (soft circle, radius 56px) drifts smoothly (smooth noise or sine wave path).
+- Sudden gusts (jumps) more often on later nights (data.gusts).
+- Ring around target fills while pointer is on-target (strokeDashoffset animation), drains while off (2× speed).
+- Win when 5.0 s total on-target before 10 s limit.
+- Feedback line shows "n.n s / 5.0 s".
+- Rule reads "Keep your finger on the flame".
+
+**Acceptance:**
+
+- Candle looks like a real candle (wax, wick, flame glow).
+- Flame drifts smoothly, gusts jerk it.
+- Brass ring fills while holding, drains while off.
+- Feedback line updates in real-time.
+
+**Tests:** Manual check: play flame ritual, see real candle, hold finger on flame, see ring fill. Try letting go, see ring drain.
+
+---
+
+### [ ] F4. Update i18n strings for new ritual rules (R42.8)
+
+**Files:** `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`
+
+**Changes:**
+
+- Update ritual rule strings:
+  - `ritualSpellRule`: "Watch the planchette" (en), "प्लैंचेट को देखो" (hi)
+  - `ritualFlameRule`: "Keep your finger on the flame" (en), "लौ पर अपनी उंगली रखो" (hi)
+
+**Acceptance:**
+
+- Updated strings appear in both en.ts and hi.ts.
+- Kiro hook keeps the files in sync.
+
+**Tests:** Manual check: switch language, see new strings.
+
+---
+
+## Part D: The Verdict
+
+---
+
+### [x] 28. Build VoteTallyScreen component (R43)
+
+**Files:** `src/ui/VoteTallyScreen.tsx`, `src/ui/play-alone.css`
+
+**Changes:**
+
+- Create a new `VoteTallyScreen` component that receives `{ votes: Array<{ from: number; to: number }>, names: string[], onContinue: () => void }`.
+- Show a wood panel background (`--wood`), centred card (max-width 600px).
+- Header: "The votes are cast" (IM Fell English SC, 28px, `--cream`, letter-spacing 0.08em).
+- Reveal each vote one by one (~0.9 s each):
+  - A brass arrow (SVG, 32px wide, `--brass` stroke, pointing right) fades in.
+  - A tally line appears: "Mia → Sam" (Cormorant Garamond 500, 20px, `--cream`).
+  - Name plates (brass rectangles, IM Fell English SC, 14px, #1a110b text) update with running counts: "Sam: 2", "Ravi: 1".
+  - Tick sound and vibrate(30) for each vote reveal.
+- After all votes are revealed, hold for 1.5 s.
+- Determine who has the most votes. If tied, the Ghost picks one (use the same tie-break logic as the controller).
+- Show final line: "The table has chosen… Sam" (IM Fell English italic, 24px, `--spirit`), drumroll or heartbeat sound (3 beats, low, 300 ms each).
+- If tied, show "The Ghost breaks the tie" (IM Fell English italic, 24px, `--spirit`) for 1.5 s before the final line.
+- After the final line is shown, wait 1.5 s, then show 'Continue' button (brass plate style, Cormorant Garamond 700, 17px).
+- When 'Continue' is tapped, call `onContinue()`.
+- Calm mode: instant reveal (no arrow animation, no drumroll sound), but same interaction flow.
+
+**Acceptance:**
+
+- VoteTallyScreen shows each vote one by one with arrows and tally lines.
+- Name plates update with running counts.
+- Final line appears after all votes, with drumroll sound.
+- If tied, "The Ghost breaks the tie" appears before the final line.
+- 'Continue' button appears after the final line, and the tally stays until tapped.
+- Calm mode: instant reveal, no animations.
+
+**Tests:** Manual check: play a game, vote, see tally screen. Check that votes appear one by one, name plates update, final line appears. Check tie-break logic (create a game with a tie, see that the Ghost breaks the tie).
+
+---
+
+### [x] 29. Update PlayAlone.tsx to show VoteTallyScreen (R43.2)
+
+**Files:** `src/ui/PlayAlone.tsx`
+
+**Changes:**
+
+- Listen for the `'votes-tally'` event from the controller.
+- When the event is received, set state to show `VoteTallyScreen` with the votes and names.
+- When the player taps 'Continue' on the tally screen, call `controller.acknowledge()` and hide the tally screen.
+- The game proceeds to the reveal screen.
+
+**Acceptance:**
+
+- After voting, the tally screen appears.
+- After the player taps 'Continue', the tally screen disappears and the game proceeds.
+
+**Tests:** Manual check: play a game, vote, see tally screen, tap 'Continue', see reveal screen.
+
+---
+
+### [x] 30. Update RevealScreen to wait for Continue button (R43.1)
+
+**Files:** `src/ui/RevealScreen.tsx`, `src/ui/play-alone.css`
+
+**Changes:**
+
+- After the reveal (HUMAN or POSSESSED) is shown, wait at least 2 s, then show 'Continue' button (brass plate style, Cormorant Garamond 700, 17px).
+- The reveal stays until the player taps 'Continue'.
+- When 'Continue' is tapped, call `onContinue()` (which calls `controller.acknowledge()`).
+
+**Acceptance:**
+
+- The reveal screen shows HUMAN or POSSESSED, waits at least 2 s, then shows 'Continue' button.
+- The reveal stays until the player taps 'Continue'.
+
+**Tests:** Manual check: play a game, see reveal screen, wait 2 s, see 'Continue' button, tap it, proceed to next round.
+
+---
+
+### [x] 31. Update ChallengeScreen to wait for Continue button (R43.1)
+
+**Files:** `src/ui/ChallengeScreen.tsx`, `src/ui/challenge-screen.css`
+
+**Changes:**
+
+- After the challenge result card (success or failure) is shown, wait at least 2 s, then show 'Continue' button (brass plate style, Cormorant Garamond 700, 17px).
+- The result card stays until the player taps 'Continue'.
+- When 'Continue' is tapped, call `onResult(won)` (which eventually calls `controller.acknowledge()`).
+
+**Acceptance:**
+
+- The challenge result card shows success or failure, waits at least 2 s, then shows 'Continue' button.
+- The result card stays until the player taps 'Continue'.
+
+**Tests:** Manual check: play a challenge, see result card, wait 2 s, see 'Continue' button, tap it, proceed to next step.
+
+---
+
+### [x] 32. Add i18n strings for vote tally (R43)
+
+**Files:** `src/ui/i18n/en.ts`, `src/ui/i18n/hi.ts`
+
+**Changes:**
+
+- Add strings for vote tally screen:
+  - `votesCast`: "The votes are cast"
+  - `tableChosen`: "The table has chosen… {name}"
+  - `ghostBreaksTie`: "The Ghost breaks the tie"
+  - `continue`: "Continue"
+- Add strings for reveal and challenge result screens (if not already present):
+  - `tapToContinue`: "Tap to continue" (unused, we use a button instead)
+
+**Acceptance:**
+
+- All vote tally strings are in en.ts and hi.ts.
+- Kiro hook keeps en.ts and hi.ts in sync (same keys).
+
+**Tests:** Manual check: switch language to Hindi, see that vote tally strings are in Hindi.
+
+---
+
+### [x] 33. Update R26 test helpers to acknowledge new wait points (R43.3)
+
+**Files:** `tests/app/play-alone-helpers.test.ts`
+
+**Changes:**
+
+- Update the `autoAcknowledge` helper (or equivalent) to automatically acknowledge the new wait points:
+  - After `'votes-tally'` event, call `controller.acknowledge()`.
+  - After `'reveal'` event, call `controller.acknowledge()`.
+  - After `'challenge-result'` event, call `controller.acknowledge()`.
+  - After status message events (e.g., "your clue will be foggy"), call `controller.acknowledge()`.
+- This ensures that existing property tests (R26) continue to pass without manual intervention.
+
+**Acceptance:**
+
+- Existing R26 property tests pass with the new acknowledge wait points.
+- The helper automatically acknowledges all new wait points.
+
+**Tests:** Run `npm test tests/app/play-alone-helpers.test.ts` (or equivalent), check that all tests pass.
+
+---
+
 ## Task Count
 
-26 tasks total:
+33 tasks total:
 
 - **Part A (live bug):** 3 tasks (1-3)
 - **Part B (tricky clues):** 8 tasks (4-11)
 - **Part C (rituals):** 15 tasks (12-26)
+- **Part D (the verdict):** 7 tasks (27-33)
+
+
+---
+
+## Part F: Ritual Polish 2 of 2
+
+### [x] F1. Update Trace the Sigil with larger path, start label, and glow (Part F)
+
+**Changes:**
+- Sigil path fills play area with 24px padding via `touch-action: none; padding: 24px` on container
+- Start marker: larger pulsing brass dot (r=0.02) with "start" label below using SVG text element
+- Traced ink line: thicker (stroke-width 0.005) with spirit glow using SVG filter (feGaussianBlur + merge)
+- Feedback line shows "Traced N%" updating live as player traces
+- Pulsing animation via CSS keyframes (disabled in calm mode)
+
+**Acceptance:** Sigil path larger, start dot pulses with label, traced ink glows spirit color, feedback shows percentage.
+
+---
+
+### [x] F2. Update The Lying Candle with arc layout, no white boxes, watch phase (Part F)
+
+**Changes:**
+- Candles placed on 120° arc using absolute positioning with calculated x/y percentages
+- Smaller candles (36×72px), no background boxes, transparent button backgrounds
+- Phase 1 (4s): "Watch the rhythm…", candles flicker, player cannot tap
+- Phase 2 (8s): "Which candle lies?", candles keep flickering, player can tap
+- Correct tap: keep candle lit, vibrate(200), delay 800ms before onDone
+- Wrong tap: gutter out wrong candle, show liar lit, vibrate(100), delay 800ms
+- Calm mode: candles stay lit but phases still happen
+
+**Acceptance:** 5-7 candles on arc, no white boxes, 4s watch then 8s answer, feedback line updates.
+
+---
+
+### [x] F3. Update Count the Knocks with door panel and 3x3 grid (Part F)
+
+**Changes:**
+- Replace brass plate with large wooden door panel (dark wood gradient, brass border, inset shadow)
+- Door pulses on each knock (scale + shadow animation, calm mode: none)
+- Knock count shown on door (48px brass text with shadow)
+- After knocks: 3x3 grid of brass number plates (1-9), not [count-1, count, count+1]
+- Each plate: 72×72px brass gradient, engraved number, hover lift effect
+- Feedback: "Listen" → "n knocks" → "Which number?"
+
+**Acceptance:** Door panel pulses, count shown, 3x3 grid appears, all 9 numbers visible.
+
+---
+
+### [x] F4. Remove 'wisps' and 'song' from pickRitual rotation (Part F)
+
+**Changes:**
+- Updated `pickRitual` to use fixed rotation: `['spell', 'flame', 'sigil', 'lying', 'knocks']`
+- Excluded 'wisps' and 'song' from rotation (code kept but never picked)
+- Updated R28 test to use rotation array instead of CHALLENGES
+
+**Acceptance:** pickRitual returns only spell/flame/sigil/lying/knocks, test passes.
+
+---
+
+### [x] F5. Show "{name} was…" above verdict in RevealScreen (Part F)
+
+**Changes:**
+- Added `name: string` prop to RevealScreenProps
+- Show "{name} was…" above verdict in brass (600 24px Cormorant Garamond)
+- Wrapped in verdict-container with flex column layout
+- Updated PlayAlone to pass name prop: `names[revealSeat] || `Seat ${revealSeat + 1}``
+- Added CSS for verdict-container and verdict-name to theme.css
+
+**Acceptance:** Reveal shows name above HUMAN/POSSESSED verdict in brass color, centred.
+
+---
+
+**Part F Summary:** All 5 ritual polish tasks completed. Trace the Sigil now shows traced percentage with pulsing start dot and glowing ink trail. The Lying Candle has proper arc layout with 4s watch phase before 8s answer phase. Count the Knocks shows a wooden door that pulses, then a 3x3 grid of all numbers 1-9. Rotation excludes wisps and song. Reveal screen shows player name above verdict.
+
+
+---
+
+### [x] F6. Fix three ritual issues at 390×844 (Part F follow-up)
+
+**Files:** `src/ui/ChallengeScreen.tsx`, `src/ui/rituals.css`
+
+**Changes:**
+
+1. **Steady the Flame:** Add visible glow target - a soft warm radial gradient circle (112px diameter, candle-coloured rgba(255, 179, 71, 0.4→0.2→transparent), visible against dark background). Progress ring always visible (empty brass ring at opacity 0.3, fills with brass-hi stroke when holding, drains when off). Candle flame (wax, wick, flickering flame glow) sits inside the glow target.
+
+2. **The Lying Candle:** Place all 5-7 candles evenly on one 120° arc across play area (absolute positioning with calculated x/y percentages). Two phases: watch phase (4s, "Watch the rhythm…", player cannot tap, candles flicker), answer phase (8s, "Which candle lies?", player can tap, candles keep flickering). All flames stay lit and flickering until player taps. After tap: correct one stays lit and flares (vibrate 200), wrong one gutters out and liar is shown lit (vibrate 100). 800ms delay before onDone.
+
+3. **Trace the Sigil:** Move hint text ("Trace from brass to light") out of play area into feedback line (shown before tracing starts, then replaced with "Traced N% · Ns" while tracing). Play area uses full square with 24px padding.
+
+**Acceptance:**
+
+- Steady the Flame: glow target circle and progress ring always visible, candle drifts inside glow.
+- The Lying Candle: 5-7 candles on arc, 4s watch phase then 8s answer, flames stay lit until tap, correct/wrong visual feedback.
+- Trace the Sigil: hint in feedback line (not covering sigil), percentage and time shown while tracing.
+
+**Tests:** Manual check at 390×844: all three rituals match design intent, no overlapping text, clear visual targets.

@@ -210,15 +210,148 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 26;
-  font-size: 14px;
-  line-height: 1.3;
-  max-width: min(88vw, 420px);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 8px 12px;
-  background: rgba(241, 228, 198, 0.1);
+  max-width: min(88vw, 480px);
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 12px;
+  background: var(--panel);
   border: 1px solid var(--brass);
+  border-radius: 8px;
+  backdrop-filter: blur(6px);
+}
+
+/* Clue panel journal (R41) */
+.clue-panel {
+  font: 500 17px/1.4 var(--font);
+  color: var(--cream);
+}
+
+.clue-round {
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+
+.clue-round:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.clue-round.current .round-label {
+  color: var(--brass);
+}
+
+.round-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--muted);
+  font: 600 15px/1 var(--font);
+  text-align: left;
+}
+
+.round-header:hover {
+  color: var(--brass);
+}
+
+.round-header:focus-visible {
+  outline: 2px solid var(--candle);
+  outline-offset: 2px;
+}
+
+.toggle-icon {
+  font-size: 12px;
+  color: var(--brass);
+}
+
+.round-content {
+  padding: 8px 0 0 0;
+}
+
+.clue-eerie {
+  font: 400 italic 20px/1.3 var(--ghost);
+  color: var(--spirit);
+  margin-bottom: 6px;
+}
+
+.clue-plain {
+  font: 500 15px/1.3 var(--font);
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.cursed {
+  font: 500 17px/1.4 var(--font);
+  color: var(--blood);
+}
+
+.name-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.name-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding: 4px 10px;
+  background: transparent;
+  border: 1px solid var(--brass);
+  border-radius: 999px;
+  color: var(--ink);
+  font: 600 14px/1 var(--font);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.1s;
+  background: linear-gradient(to bottom, var(--brass-hi), var(--brass));
+}
+
+.name-chip:hover {
+  background: linear-gradient(to bottom, #e5c478, #c49958);
+  transform: translateY(-1px);
+}
+
+.name-chip:active {
+  transform: translateY(1px);
+}
+
+.name-chip:focus-visible {
+  outline: 2px solid var(--candle);
+  outline-offset: 2px;
+}
+
+.name-chip .mark {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 14px;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 50%;
+  border: 1px solid var(--bg);
+}
+
+.name-chip .mark.trusted {
+  background: var(--spirit);
+  color: white;
+}
+
+.name-chip .mark.suspect {
+  background: var(--blood);
+  color: white;
 }
 
 /* Vote countdown bar shown below step bar during vote */
@@ -1274,45 +1407,6 @@ body.calm *::before {
 }
 
 
-/* === Challenge Result Overlay === */
-/* Bug 3 fix: Show result for 2s after challenge */
-.challenge-result-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: radial-gradient(ellipse at center, rgba(5, 6, 5, 0.3), rgba(5, 6, 5, 0.75));
-  backdrop-filter: blur(4px);
-}
-
-.challenge-result-content {
-  font: 700 clamp(20px, 5vw, 24px)/1.3 var(--display);
-  text-align: center;
-  padding: 24px;
-  max-width: 28ch;
-}
-
-.challenge-result-content.won {
-  color: var(--spirit);
-  text-shadow: 0 0 18px rgba(168, 220, 200, 0.5);
-}
-
-.challenge-result-content.lost {
-  color: var(--muted);
-}
-
-/* Calm mode: no animation */
-body.calm .challenge-result-overlay {
-  animation: none !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .challenge-result-overlay {
-    animation: none !important;
-  }
-}
 .chip:focus-visible {
   outline: 2px solid var(--spirit);
   outline-offset: 2px;
@@ -1504,4 +1598,145 @@ body.calm .challenge-result-overlay {
 .seat-name {
   font-weight: 700;
   color: var(--candle);
+}
+
+
+/* R43: Vote tally screen */
+.vote-tally-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel);
+  backdrop-filter: blur(6px);
+}
+
+.vote-tally-card {
+  background: var(--wood);
+  border: 2px solid var(--brass);
+  border-radius: 12px;
+  padding: 32px 24px;
+  max-width: 600px;
+  width: 90%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.vote-tally-header {
+  font: 400 28px/1.2 var(--display);
+  color: var(--cream);
+  letter-spacing: 0.08em;
+  text-align: center;
+  margin: 0;
+}
+
+.vote-tally-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100px;
+}
+
+.vote-tally-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 500 20px/1.3 var(--font);
+  color: var(--cream);
+  animation: vote-appear 0.3s ease-out;
+}
+
+@keyframes vote-appear {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.vote-arrow {
+  font-size: 32px;
+  color: var(--brass);
+}
+
+.vote-text {
+  font: 500 20px/1.3 var(--font);
+  color: var(--cream);
+}
+
+.vote-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: center;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.vote-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: linear-gradient(to bottom, var(--brass-hi), var(--brass));
+  border: 1px solid #8b6f3a;
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.vote-count-name {
+  font: 400 14px/1 var(--display);
+  color: var(--ink);
+  letter-spacing: 0.08em;
+}
+
+.vote-count-value {
+  font: 700 18px/1 var(--font);
+  color: var(--ink);
+}
+
+.vote-final-line {
+  font: 400 italic 24px/1.3 var(--ghost);
+  color: var(--spirit);
+  text-align: center;
+  margin-top: 12px;
+  animation: final-appear 0.5s ease-out;
+}
+
+.vote-final-line.tie-line {
+  margin-bottom: 8px;
+}
+
+@keyframes final-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.vote-continue-btn {
+  margin-top: 12px;
+  min-width: 200px;
+  align-self: center;
+}
+
+
+/* R43.1: Continue button for reveal screen */
+.reveal-continue-btn {
+  position: fixed;
+  bottom: max(32px, env(safe-area-inset-bottom) + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  min-width: 200px;
 }

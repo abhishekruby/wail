@@ -102,6 +102,10 @@ export interface Strings {
 
   holdToSeeRole: string;
   holdToSeeClue: string;
+  envelopeAddress: string; // R39: calligraphic address on envelope flap
+  tapSealThreeTimes: string; // Ghost's letter (R39)
+  ghostWhispers: string; // Ghost's letter card header (R39)
+  iWillRemember: string; // Ghost's letter dismiss button (R39)
   roleHuman: string;
   rolePossessed: string;
   roleHumanSubtitle: string;
@@ -118,6 +122,29 @@ export interface Strings {
   challengeLose: string;
   challengeResultWon: string; // Bug 3 fix
   challengeResultLost: string; // Bug 3 fix
+  
+  // R42: Ritual challenges
+  ritualSpellTitle: string;
+  ritualSpellRule: string;
+  ritualFlameTitle: string;
+  ritualFlameRule: string;
+  ritualSigilTitle: string;
+  ritualSigilRule: string;
+  ritualSigilHint: string;
+  ritualLyingTitle: string;
+  ritualLyingRule: string;
+  ritualWispsTitle: string;
+  ritualWispsRule: string;
+  ritualSuccess: string;
+  ritualFailure: string;
+  ritualNearMissSpell: (correct: number, total: number) => string;
+  ritualNearMissFlame: (seconds: number) => string;
+  ritualNearMissSigil: (percent: number) => string;
+  ritualNearMissWisps: (pale: number, target: number, red: number) => string;
+  ritualNearMissSong: (correct: number, total: number) => string; // Task 21: Song near-miss
+  ritualWispsScore: string; // Task 20: Wisps score display
+  continueBtnLabel: string; // R43.1: Continue button
+  nightN: (n: number) => string; // Task 24: Night number display
 
   clueYour: string;
   clueCursed: string;
@@ -182,6 +209,8 @@ export interface Strings {
   clueOneOf3Names: (a: string, b: string, c: string) => string;
   clueNextToName: (name: string) => string;
   clueSameSideNames: (a: string, b: string) => string;
+  clueApartNames: (a: string, b: string) => string;
+  clueFarFromName: (name: string) => string;
 
   eventBlackout: string;
   eventTruth: string;
@@ -245,6 +274,12 @@ export interface Strings {
   rankMedium: string;
   rankSpiritReader: string;
   rankExorcist: string;
+
+  // R43: Vote tally screen
+  votesCast: string;
+  tableChosen: (name: string) => string;
+  ghostBreaksTie: string;
+  continue: string;
 }
 
 export const en: Strings = {
@@ -383,6 +418,10 @@ export const en: Strings = {
 
   holdToSeeRole: "Hold to see your role",
   holdToSeeClue: "Hold to see your clue",
+  envelopeAddress: "For the one who listens",
+  tapSealThreeTimes: "Tap the seal three times",
+  ghostWhispers: "The Ghost whispers…",
+  iWillRemember: "I will remember",
   roleHuman: "HUMAN",
   rolePossessed: "POSSESSED",
   roleHumanSubtitle: "Find the Possessed. Vote them out before dawn.",
@@ -399,6 +438,29 @@ export const en: Strings = {
   challengeLose: "Too bad. Your clue will be foggy.",
   challengeResultWon: "You won. Your clue will be clear.", // Bug 3 fix
   challengeResultLost: "You lost. Your clue will be foggy.", // Bug 3 fix
+  
+  // R42: Ritual challenges
+  ritualSpellTitle: "Spell the Name",
+  ritualSpellRule: "Watch the planchette",
+  ritualFlameTitle: "Steady the Flame",
+  ritualFlameRule: "Keep your finger on the flame",
+  ritualSigilTitle: "Trace the Sigil",
+  ritualSigilRule: "Trace the sigil before it fades.",
+  ritualSigilHint: "Trace from brass to light",
+  ritualLyingTitle: "The Lying Candle",
+  ritualLyingRule: "Find the candle that lies.",
+  ritualWispsTitle: "Banish the Wisps",
+  ritualWispsRule: "Banish the pale wisps only.",
+  ritualSuccess: "The seal breaks!",
+  ritualFailure: "The Ghost laughs",
+  ritualNearMissSpell: (correct, total) => `So close: ${correct} of ${total} correct`,
+  ritualNearMissFlame: (seconds) => `So close: ${seconds} of 5 seconds`,
+  ritualNearMissSigil: (percent) => `So close: ${percent}% traced`,
+  ritualNearMissWisps: (pale, target, red) => `So close: ${pale} of ${target} pale, ${red} red struck`,
+  ritualNearMissSong: (correct, total) => `So close: ${correct} of ${total} correct`, // Task 21
+  ritualWispsScore: "Pale wisps banished", // Task 20
+  continueBtnLabel: "Continue", // R43.1
+  nightN: (n) => `Night ${n}`, // Task 24
 
   clueYour: "Your clue:",
   clueCursed: "Cursed. No clue this round.",
@@ -457,12 +519,14 @@ export const en: Strings = {
   clueNextTo: "A Possessed sits next to",
   clueSameSide: "are on the same side",
 
-  // Clue formatting with names (FR7.3)
+  // Clue formatting with names (FR7.3, R40)
   clueHumanName: (name: string) => `${name} is human.`,
   clueOneOf2Names: (a: string, b: string) => `One of them is Possessed: ${a}, ${b}`,
   clueOneOf3Names: (a: string, b: string, c: string) => `One of them is Possessed: ${a}, ${b}, ${c}`,
   clueNextToName: (name: string) => `A Possessed sits next to ${name}.`,
   clueSameSideNames: (a: string, b: string) => `${a} and ${b} are on the same side.`,
+  clueApartNames: (a: string, b: string) => `${a} and ${b} stand on opposite sides.`,
+  clueFarFromName: (name: string) => `The Possessed does not sit beside ${name}.`,
 
   eventBlackout: "Blackout",
   eventTruth: "Gift of truth",
@@ -570,4 +634,10 @@ export const en: Strings = {
   rankMedium: "Medium",
   rankSpiritReader: "Spirit-reader",
   rankExorcist: "Exorcist",
+
+  // R43: Vote tally screen
+  votesCast: "The votes are cast",
+  tableChosen: (name: string) => `The table has chosen… ${name}`,
+  ghostBreaksTie: "The Ghost breaks the tie",
+  continue: "Continue",
 };

@@ -136,6 +136,10 @@ export const hi: Strings = {
 
   holdToSeeRole: "अपना रोल देखने के लिए दबाएँ रखें",
   holdToSeeClue: "अपना सुराग देखने के लिए दबाएँ रखें",
+  envelopeAddress: "उसके लिए जो सुनता है",
+  tapSealThreeTimes: "मुहर पर तीन बार टैप करें",
+  ghostWhispers: "भूत फुसफुसाता है…",
+  iWillRemember: "मुझे याद रहेगा",
   roleHuman: "इंसान",
   rolePossessed: "प्रेतग्रस्त",
   roleHumanSubtitle: "प्रेतग्रस्त को ढूँढो। भोर से पहले उसे बाहर करो।",
@@ -152,6 +156,29 @@ export const hi: Strings = {
   challengeLose: "अफ़सोस। तुम्हारा सुराग धुंधला होगा।",
   challengeResultWon: "तुम जीते। तुम्हारा सुराग साफ़ होगा।", // Bug 3 fix
   challengeResultLost: "तुम हारे। तुम्हारा सुराग धुंधला होगा।", // Bug 3 fix
+  
+  // R42: Ritual challenges
+  ritualSpellTitle: "नाम की जादू",
+  ritualSpellRule: "प्लैंचेट को देखो",
+  ritualFlameTitle: "लौ को स्थिर रखो",
+  ritualFlameRule: "लौ पर अपनी उंगली रखो",
+  ritualSigilTitle: "निशान खींचो",
+  ritualSigilRule: "निशान मिटने से पहले खींचो।",
+  ritualSigilHint: "पीतल से रोशनी तक खींचो",
+  ritualLyingTitle: "झूठी मोमबत्ती",
+  ritualLyingRule: "वह मोमबत्ती ढूँढो जो झूठ बोलती है।",
+  ritualWispsTitle: "भूत-प्रेतों को भगाओ",
+  ritualWispsRule: "सिर्फ़ पीले भूतों को भगाओ।",
+  ritualSuccess: "मुहर टूट गई!",
+  ritualFailure: "भूत हँस रहा है",
+  ritualNearMissSpell: (correct, total) => `बस थोड़ा और: ${total} में से ${correct} सही`,
+  ritualNearMissFlame: (seconds) => `बस थोड़ा और: 5 में से ${seconds} सेकंड`,
+  ritualNearMissSigil: (percent) => `बस थोड़ा और: ${percent}% खींचा`,
+  ritualNearMissWisps: (pale, target, red) => `बस थोड़ा और: ${target} में से ${pale} पीले, ${red} लाल छुए`,
+  ritualNearMissSong: (correct, total) => `बस थोड़ा और: ${total} में से ${correct} सही`, // Task 21
+  ritualWispsScore: "पीले भूत भगाए गए", // Task 20
+  continueBtnLabel: "आगे", // R43.1
+  nightN: (n) => `रात ${n}`, // Task 24
 
   clueYour: "तुम्हारा सुराग:",
   clueCursed: "शाप। इस राउंड में कोई सुराग नहीं।",
@@ -216,6 +243,8 @@ export const hi: Strings = {
   clueOneOf3Names: (a: string, b: string, c: string) => `इनमें से एक प्रेतग्रस्त है: ${a}, ${b}, ${c}`,
   clueNextToName: (name: string) => `एक प्रेतग्रस्त ${name} के बगल में बैठा है।`,
   clueSameSideNames: (a: string, b: string) => `${a} और ${b} एक ही तरफ़ हैं।`,
+  clueApartNames: (a: string, b: string) => `${a} और ${b} विपरीत पक्षों पर खड़े हैं।`,
+  clueFarFromName: (name: string) => `प्रेतग्रस्त ${name} के बगल में नहीं बैठा है।`,
 
   eventBlackout: "अँधेरा",
   eventTruth: "सच का तोहफ़ा",
@@ -323,4 +352,10 @@ export const hi: Strings = {
   rankMedium: "माध्यम",
   rankSpiritReader: "आत्मा-पाठक",
   rankExorcist: "भूत-निकाल",
+
+  // R43: Vote tally screen
+  votesCast: "वोट डाले गए",
+  tableChosen: (name: string) => `मेज़ ने चुना है… ${name}`,
+  ghostBreaksTie: "भूत बराबरी तोड़ता है",
+  continue: "जारी रखें",
 };
