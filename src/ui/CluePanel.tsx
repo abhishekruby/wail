@@ -6,7 +6,7 @@
  */
 
 import { h } from 'preact';
-import { useState } from 'preact/hooks';
+import { useState, useEffect } from 'preact/hooks';
 import { useI18n } from './i18n/use-i18n.js';
 import { clueText, clueTextPlain } from './clue-text.js';
 import type { HushClue } from '../game/types.js';
@@ -42,7 +42,17 @@ function extractNames(clue: HushClue): number[] {
 export function CluePanel({ roundClues, names }: CluePanelProps) {
   const { t, lang } = useI18n();
   const [marks, setMarks] = useState<Map<string, NameMark>>(new Map());
-  const [openRounds, setOpenRounds] = useState<Set<number>>(new Set([roundClues.length]));
+  
+  // Bug 3 fix: Initialize openRounds with the latest round number, re-open it when new clues arrive
+  const latestRound = roundClues.length > 0 ? roundClues[roundClues.length - 1]!.round : 0;
+  const [openRounds, setOpenRounds] = useState<Set<number>>(new Set([latestRound]));
+
+  // Bug 3 fix: When a new clue arrives (latestRound changes), ensure it's open
+  useEffect(() => {
+    if (latestRound > 0) {
+      setOpenRounds((prev) => new Set(prev).add(latestRound));
+    }
+  }, [latestRound]);
 
   if (roundClues.length === 0) return null;
 

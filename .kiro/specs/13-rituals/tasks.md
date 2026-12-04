@@ -1051,3 +1051,36 @@ Each task names exact files, acceptance checks, and test requirements. Do not ma
 **Acceptance:** Every ritual ends by its time limit no matter what the player does. Timeout callbacks use the real current state (via refs). `onDone` is called exactly once per ritual.
 
 **Tests:** Manual check: start each ritual, do nothing, see it end after the correct timeout with the correct near-miss line.
+
+
+---
+
+### [x] F8. Fix five bugs at 390×844 (Part F follow-up)
+
+**Files:** `src/ui/EndScreen.tsx`, `src/ui/PlayAlone.tsx`, `src/ui/CluePanel.tsx`, `src/game/ranks.ts`, `tests/game/ranks.test.ts`, `tests/game/memory.test.ts`
+
+**Changes:**
+
+1. **EndScreen clue text (bug 1):** `clueTextForSeat` now returns `{ text, index }`, but EndScreen used it as a string. Fixed: use `.text` property.
+
+2. **Clue journal round numbers (bug 2):** 'clue-ready' handler read `round` from closure, so every entry was "ROUND 0". Fixed: keep round in a ref (`roundRef`), update on 'round-start', use `roundRef.current` in 'clue-ready'.
+
+3. **Clue journal collapsed (bug 3):** `openRounds` was initialized with `new Set([roundClues.length])` at mount (when it's 0), so the latest round was never open. Fixed: initialize with `roundClues[roundClues.length - 1]!.round`, add `useEffect` to open the latest round when new clues arrive.
+
+4. **End screen score (bug 4):** After a game, "Humans 0 · Ghost 0" was shown because `scoreLine` used initial `memory` state, not updated memory. Fixed: calculate `updatedMemory` immediately (before render), use it for `scoreLine`, save it in the effect.
+
+5. **End screen XP bar (bug 5):** After "+250 XP gained" at Skeptic, the bar fill was 0% because it used `(xp % 300) / 300`, which is wrong for ranks with different ranges (Seeker: 600, Medium: 1100, Spirit-reader: 2000). Fixed: add `rankProgress(xp)` helper in `ranks.ts` that returns `{ rank, pct }` where pct is progress within the current rank (0-100%). Added tests for `rankProgress`.
+
+**Acceptance:**
+
+- EndScreen shows each seat's clues correctly (not empty).
+- Clue journal shows "ROUND 1", "ROUND 2", etc., not all "ROUND 0".
+- Latest round in clue journal is open by default during talk.
+- End screen shows the correct score after the game just played (e.g., "Humans 1 · Ghost 0" after a Living win).
+- XP bar shows progress within the current rank (e.g., 250 XP at Skeptic = 83%).
+
+**Tests:**
+
+- Existing `tests/game/memory.test.ts` already covers `updateMemory` incrementing humanWins/ghostWins.
+- Added tests for `rankProgress` in `tests/game/ranks.test.ts`: 0% at start of rank, 50% at middle, 83% for 250/300, 100% at Exorcist, correct percentages for all ranks.
+

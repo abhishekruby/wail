@@ -82,7 +82,7 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
   const [challengeKind, setChallengeKind] = useState<ChallengeType | null>(null);
   const [challengeData, setChallengeData] = useState<ChallengeData | null>(null);
   const [night, setNight] = useState(1); // R42.6: track night number for difficulty
-  const [round, setRound] = useState(0); // Track current round for journal
+  const roundRef = useRef(0); // Bug 2 fix: round number in a ref so clue-ready handler sees latest value
   const [clues, setClues] = useState<HushClue[]>([]);
   const [cursed, setCursed] = useState(false);
   const [clueReason, setClueReason] = useState<'blackout' | 'lost' | null>(null); // Bug 2 fix
@@ -363,8 +363,8 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
       controller.on('round-start', (e) => {
         // Fix bug 5: Clear vote arrows at start of each round
         tableRef.current?.clearArrows();
-        // Increment round number for journal
-        setRound((prev) => prev + 1);
+        // Bug 2 fix: Increment round number in ref for journal
+        roundRef.current += 1;
       });
 
       controller.on('challenge-start', (e) => {
@@ -437,11 +437,11 @@ export function PlayAlone({ navigate }: PlayAloneProps) {
           setCurrentClue(e.clues[0]!);
         }
         
-        // Append to clue journal
+        // Bug 2 fix: Append to clue journal using roundRef
         setClueJournal((prev) => [
           ...prev,
           {
-            round,
+            round: roundRef.current,
             clue: e.clues.length > 0 ? e.clues[0]! : null,
             cursed: e.cursed && e.clues.length === 0,
           },

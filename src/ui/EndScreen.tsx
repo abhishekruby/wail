@@ -12,7 +12,7 @@ import { clueTextForSeat } from './clue-text.js';
 import { isClueTrue } from '../game/clues.js';
 import { nearMiss } from '../game/near-miss.js';
 import { loadMemory, saveMemory, updateMemory } from '../game/memory.js';
-import { rankName } from '../game/ranks.js';
+import { rankName, rankProgress } from '../game/ranks.js';
 
 interface RoundClueRecord {
   round: number;
@@ -90,6 +90,16 @@ export function EndScreen({
   // Task 15: Find possessed seat
   const possessedSeat = roles.findIndex((r) => r === 'Possessed');
 
+  // Bug 4 fix: Calculate updated memory immediately so scoreLine uses it
+  const updatedMemory = possessedSeat !== -1 ? updateMemory(
+    memory,
+    winner,
+    myRole,
+    myVote ?? null,
+    possessedSeat,
+    greeting
+  ) : memory;
+
   useEffect(() => {
     // Update progress
     const updated = {
@@ -113,16 +123,8 @@ export function EndScreen({
       saveProgress(withBadges);
     }
 
-    // Task 16: Update memory
+    // Bug 4 fix: Save the updated memory
     if (possessedSeat !== -1) {
-      const updatedMemory = updateMemory(
-        memory,
-        winner,
-        myRole,
-        myVote ?? null,
-        possessedSeat,
-        greeting
-      );
       setMemory(updatedMemory);
       saveMemory(updatedMemory, (k, v) => {
         try {
@@ -180,8 +182,9 @@ export function EndScreen({
 
   const oldLevel = levelOf(oldXp);
   const newLevel = levelOf(progress.xp);
-  const oldPct = ((oldXp % LEVEL_XP) / LEVEL_XP) * 100;
-  const newPct = ((progress.xp % LEVEL_XP) / LEVEL_XP) * 100;
+  
+  // Bug 5 fix: Use rankProgress to calculate percentage within current rank
+  const { pct: newPct } = rankProgress(progress.xp);
 
   const wonGame = (winner === 'living' && myRole === 'Living') || (winner === 'possessed' && myRole === 'Possessed');
   const title = winner === 'living' ? t.endWinnerLiving : t.endWinnerPossessed;
@@ -193,8 +196,8 @@ export function EndScreen({
   // Task 17: Get rank name
   const rank = rankName(progress.xp, lang);
 
-  // Task 17: Get score line
-  const scoreLine = t.ghostScoreLine(memory.humanWins, memory.ghostWins, memory.streak);
+  // Bug 4 fix: Get score line from updated memory, not initial memory
+  const scoreLine = t.ghostScoreLine(updatedMemory.humanWins, updatedMemory.ghostWins, updatedMemory.streak);
 
   return (
     <div class="layer on dim end-screen" onClick={handleCancelCountdown}>
@@ -244,7 +247,7 @@ export function EndScreen({
                         clueDisplay = (
                           <>
                             {record.clues.map((c, idx) => {
-                              const text = clueTextForSeat(c, names, record.seat, t);
+                              const text = clueTextForSeat(c, names, record.seat, t).text;
                               const isLie = !isClueTrue(c, roles);
                               return (
                                 <span key={idx}>
